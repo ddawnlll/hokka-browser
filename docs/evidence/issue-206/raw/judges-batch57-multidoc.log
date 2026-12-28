@@ -1,0 +1,889 @@
+Running as unit: run-p1472579-i118893170.scope; invocation ID: b342ba4876964ff9be3e6ea042c5cc6a
+core/hokka.goose:436: warning: redundant `as u64`: a u8 converts to u64 implicitly here
+    if op == 2 { return eng.js_enabled as u64; }
+                        ^~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:437: warning: redundant `as u64`: a u8 converts to u64 implicitly here
+    if op == 3 { return eng.preferred_dark as u64; }
+                        ^~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:440: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 6 { return eng.limits.max_nodes as u64; }
+                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:441: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 7 { return eng.limits.max_attrs as u64; }
+                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:442: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 8 { return eng.limits.max_text_bytes as u64; }
+                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:443: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 9 { return eng.limits.max_atoms as u64; }
+                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:444: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 10 { return eng.limits.max_depth as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:445: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 11 { return eng.limits.max_tokens as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:446: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 12 { return eng.limits.max_css_rules as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:447: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 13 { return eng.limits.max_css_decls as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:448: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 14 { return eng.limits.max_css_bytes as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:449: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 15 { return eng.limits.max_stylesheets as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:450: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 16 { return eng.limits.max_import_depth as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:451: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 17 { return eng.limits.max_display_cmds as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:452: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 18 { return eng.limits.max_display_text_bytes as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:453: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 19 { return eng.limits.max_layout_boxes as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:454: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 20 { return eng.limits.max_layout_lines as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:455: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 21 { return eng.limits.max_layout_runs as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:1572: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            return hokka_input_at__doc(eng_page, (arg1 as f32) / 1000.0, (arg2 as f32) / 1000.0);
+                                                  ^~~~~~~~~~~
+core/hokka.goose:1572: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            return hokka_input_at__doc(eng_page, (arg1 as f32) / 1000.0, (arg2 as f32) / 1000.0);
+                                                                          ^~~~~~~~~~~
+core/hokka.goose:1575: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            return hokka_input_at__doc(eng_chrome, (arg1 as f32) / 1000.0, (arg2 as f32) / 1000.0);
+                                                    ^~~~~~~~~~~
+core/hokka.goose:1575: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            return hokka_input_at__doc(eng_chrome, (arg1 as f32) / 1000.0, (arg2 as f32) / 1000.0);
+                                                                            ^~~~~~~~~~~
+core/hokka.goose:1597: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+        return hokka_input_at__doc(eng, (arg1 as f32) / 1000.0, (arg2 as f32) / 1000.0);
+                                         ^~~~~~~~~~~
+core/hokka.goose:1597: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+        return hokka_input_at__doc(eng, (arg1 as f32) / 1000.0, (arg2 as f32) / 1000.0);
+                                                                 ^~~~~~~~~~~
+core/hokka.goose:1714: warning: redundant `as u64`: a u8 converts to u64 implicitly here
+    if op == 0 { return n.kind as u64; }
+                        ^~~~~~~~~~~~~
+core/hokka.goose:1720: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 6 { return n.attr_count as u64; }
+                        ^~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2877: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 9 { return tabs_sleep_background(eng, arg1) as u64; }
+                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2878: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 10 { return tab_register(eng, arg_bytes) as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2879: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 11 { return tab_transition(eng, arg1, arg2 as u8) as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2880: warning: redundant `as u64`: a u8 converts to u64 implicitly here
+    if op == 12 { return tab_get_state(eng, arg1) as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2882: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 14 { return tab_set_reason(eng, arg1, arg2 as u8) as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2883: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 15 { return tab_set_gpu_bytes(eng, arg1, arg_bytes) as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2890: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return hokka_layout__doc(eng, width) as u64;
+               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2894: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return hokka_append_css__doc(eng, "", width) as u64;
+               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2896: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 23 { return hokka_compact__doc(eng) as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2905: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 26 { return eng.canvas_bg as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2909: warning: redundant `as u64`: a u8 converts to u64 implicitly here
+        return eng.script_flags[arg1] as u64;
+               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2913: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return hokka_recompute_and_layout__doc(eng, width) as u64;
+               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2919: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 31 { return hokka_step__doc(eng) as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2924: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return hokka_layout__doc_h(eng, width, height) as u64;
+               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2929: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return hokka_recompute_and_layout__doc_h(eng, width, height) as u64;
+               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2952: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 38 { return eng.pending_intent as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2953: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 39 { return eng.next_lis_id as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2954: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 40 { return eng.next_frame_id as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2966: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 41 { return eng.orphan_frames as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:2967: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 42 { return eng.default_runs as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3063: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 65 { return eng.layout_text_base as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3064: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 66 { return eng.layout_text_end as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3099: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 77 { return eng.tree_depth as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3100: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 78 { return eng.doc_root as u64; }
+                         ^~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3120: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 79 { return eng.doc_meta.title_off as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3121: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 80 { return eng.doc_meta.title_len as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3122: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 81 { return eng.doc_meta.lang_off as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3123: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 82 { return eng.doc_meta.lang_len as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3124: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 83 { return eng.doc_meta.desc_off as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3125: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 84 { return eng.doc_meta.desc_len as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3126: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 85 { return eng.doc_meta.canonical_off as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3127: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 86 { return eng.doc_meta.canonical_len as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3128: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 87 { return eng.doc_meta.robots_off as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3129: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 88 { return eng.doc_meta.robots_len as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3149: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 89 { return eng.hover_dense as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3150: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 90 { return eng.focus_dense as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3151: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 91 { return eng.canvas_bg_node as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3153: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 93 { return eng.doc_tag as u64; }
+                         ^~~~~~~~~~~~~~~~~~
+core/hokka.goose:3154: warning: redundant `as u64`: a u16 converts to u64 implicitly here
+    if op == 94 { return eng.doc_id as u64; }
+                         ^~~~~~~~~~~~~~~~~
+core/hokka.goose:3168: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 95 { return rec.id as u64; }
+                             ^~~~~~~~~~~~~
+core/hokka.goose:3169: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 96 { return rec.slot_id as u64; }
+                             ^~~~~~~~~~~~~~~~~~
+core/hokka.goose:3170: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 97 { return rec.kind as u64; }
+                             ^~~~~~~~~~~~~~~
+core/hokka.goose:3199: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 101 { return frame.frame_id as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3200: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 102 { return frame.kind as u64; }
+                              ^~~~~~~~~~~~~~~~~
+core/hokka.goose:3201: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 103 { return frame.target as u64; }
+                              ^~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3202: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 104 { return frame.path_start as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3203: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 105 { return frame.path_len as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3204: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 106 { return frame.path_idx as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3205: warning: redundant `as u64`: a u8 converts to u64 implicitly here
+        if op == 107 { return frame.phase as u64; }
+                              ^~~~~~~~~~~~~~~~~~
+core/hokka.goose:3206: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 108 { return frame.lis_cursor as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3207: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 109 { return frame.lis_limit as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3232: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 112 { return image.img_id as u64; }
+                              ^~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3233: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 113 { return image.nat_w as u64; }
+                              ^~~~~~~~~~~~~~~~~~
+core/hokka.goose:3234: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 114 { return image.nat_h as u64; }
+                              ^~~~~~~~~~~~~~~~~~
+core/hokka.goose:3235: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 115 { return image.dec_w as u64; }
+                              ^~~~~~~~~~~~~~~~~~
+core/hokka.goose:3236: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 116 { return image.dec_h as u64; }
+                              ^~~~~~~~~~~~~~~~~~
+core/hokka.goose:3237: warning: redundant `as u64`: a u8 converts to u64 implicitly here
+        if op == 117 { return image.failed as u64; }
+                              ^~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3238: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return image.dom_dense as u64;
+               ^~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3255: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 119 { return rule.sel_off as u64; }
+                              ^~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3256: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 120 { return rule.sel_len as u64; }
+                              ^~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3257: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 121 { return rule.decl_off as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3258: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 122 { return rule.decl_len as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3259: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 123 { return rule.spec as u64; }
+                              ^~~~~~~~~~~~~~~~
+core/hokka.goose:3260: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 124 { return rule.order as u64; }
+                              ^~~~~~~~~~~~~~~~~
+core/hokka.goose:3261: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 125 { return rule.layer_order as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3262: warning: redundant `as u64`: a u8 converts to u64 implicitly here
+        return rule.pseudo as u64;
+               ^~~~~~~~~~~~~~~~~~
+core/hokka.goose:3278: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 127 { return doctype.name_start as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3279: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 128 { return doctype.name_len as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3280: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 129 { return doctype.pub_start as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3281: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 130 { return doctype.pub_len as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3282: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        if op == 131 { return doctype.sys_start as u64; }
+                              ^~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3283: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return doctype.sys_len as u64;
+               ^~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3382: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            eng.viewport_h = (arg1 as f32) / 1000.0;
+                              ^~~~~~~~~~~
+core/hokka.goose:3490: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 0 { return hokka_pointer_move__doc(eng, point_x, point_y) as u64; }
+                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3492: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 2 { return hokka_pointer_needs_layout__doc(eng) as u64; }
+                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3495: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return hokka_pointer_select_click__doc(eng, point_x, point_y, click_count) as u64;
+               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3497: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 4 { return hokka_pointer_begin_select__doc(eng, point_x, point_y) as u64; }
+                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3498: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 5 { return hokka_pointer_extend_select__doc(eng, point_x, point_y) as u64; }
+                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3499: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 6 { return hokka_selection_all__doc(eng) as u64; }
+                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3501: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 8 { return hokka_selection_rect_count__doc(eng) as u64; }
+                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3515: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 13 { return eng.sel_anchor_item as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3516: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 14 { return eng.sel_anchor_off as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3517: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 15 { return eng.sel_focus_item as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3518: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 16 { return eng.sel_focus_off as u64; }
+                         ^~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3837: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return hokka_load_html__doc(eng, "", width) as u64;
+               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3840: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return hokka_parse_html_only__doc(eng, "") as u64;
+               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3851: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return hokka_stress_alloc__doc(eng, arg1) as u64;
+               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/hokka.goose:3856: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return hokka_load_html__doc_h(eng, "", width, height) as u64;
+               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/form.goose:43: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard dense != NONE_U32 && (dense as i64) < eng.nodes.len else { return false; }
+                                ^~~~~~~~~~~~
+core/form.goose:62: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard dense != NONE_U32 && (dense as i64) < eng.nodes.len else { return false; }
+                                ^~~~~~~~~~~~
+core/form.goose:89: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+                while cur != NONE_U32 && (cur as i64) < eng.nodes.len && hops < 128 {
+                                          ^~~~~~~~~~
+core/form.goose:133: warning: redundant `as u32`: va.val_len is already u32
+    if (va.val_len as u32) >= FORM_MAX_VALUE { return ""; }
+        ^~~~~~~~~~~~~~~~~
+core/form.goose:223: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (dense as i64) < eng.nodes.len else { return; }
+           ^~~~~~~~~~~~
+core/form.goose:268: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    while cur != NONE_U32 && (cur as i64) < eng.nodes.len && hops < 128 {
+                              ^~~~~~~~~~
+core/lifecycle.goose:187: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+            b += ((im.nat_w as u64) * (im.nat_h as u64)) * 4;
+                                       ^~~~~~~~~~~~~~~
+core/semantic.goose:191: warning: redundant `as i64`: (i * 4) is already i64
+        let k = (i * 4) as i64;
+                 ^~~~~~~~~~~~~
+core/layout.goose:515: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            nat_w = im.nat_w as f32;
+                    ^~~~~~~~~~~~~~~
+core/layout.goose:516: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            nat_h = im.nat_h as f32;
+                    ^~~~~~~~~~~~~~~
+core/layout.goose:517: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            dec_w = im.dec_w as f32;
+                    ^~~~~~~~~~~~~~~
+core/layout.goose:518: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            dec_h = im.dec_h as f32;
+                    ^~~~~~~~~~~~~~~
+core/layout.goose:531: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+                if eng.text_buf[(im.src_off as i64) + b] != want[b] { eq = false; break; }
+                                 ^~~~~~~~~~~~~~~~~
+core/layout.goose:535: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+                nat_w = im.nat_w as f32;
+                        ^~~~~~~~~~~~~~~
+core/layout.goose:536: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+                nat_h = im.nat_h as f32;
+                        ^~~~~~~~~~~~~~~
+core/layout.goose:537: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+                dec_w = im.dec_w as f32;
+                        ^~~~~~~~~~~~~~~
+core/layout.goose:538: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+                dec_h = im.dec_h as f32;
+                        ^~~~~~~~~~~~~~~
+core/layout.goose:573: warning: redundant `as f32`: an i64 converts to f32 implicitly here
+        first_x = px - ((px / iw) as i64) as f32 * iw;
+                         ^~~~~~~~~~~~~~~~~~~~~~~
+core/layout.goose:577: warning: redundant `as f32`: an i64 converts to f32 implicitly here
+        first_y = py - ((py / ih) as i64) as f32 * ih;
+                         ^~~~~~~~~~~~~~~~~~~~~~~
+core/layout.goose:621: warning: redundant `as f32`: a u8 converts to f32 implicitly here
+            v = v * 10.0 + ((c - 48) as f32);
+                             ^~~~~~~~~~~~~~
+core/layout.goose:822: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+                if da.val_len > 0 && (da.val_off as i64) < eng.text_buf.len {
+                                      ^~~~~~~~~~~~~~~~~
+core/layout.goose:824: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+                    hokka_svg_path(eng.text_buf[da.val_off as i64], da.val_len as i64, ox, oy, sx, sy, paint.fill, eo);
+                                                                    ^~~~~~~~~~~~~~~~~
+core/layout.goose:827: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+                    hokka_svg_stroke(eng.text_buf[da.val_off as i64], da.val_len as i64, ox, oy, sx, sy,
+                                                                      ^~~~~~~~~~~~~~~~~
+core/layout.goose:913: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            nat_w = eng.images[k].nat_w as f32;
+                    ^~~~~~~~~~~~~~~~~~~~~~~~~~
+core/layout.goose:914: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            nat_h = eng.images[k].nat_h as f32;
+                    ^~~~~~~~~~~~~~~~~~~~~~~~~~
+core/layout.goose:974: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+    if (n as f32) < capped { n + 1 } else { n }
+        ^~~~~~~~
+core/layout.goose:1026: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    ((tw as u64) << 32) | (th as u64)
+                           ^~~~~~~~~
+core/layout.goose:1246: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+                var cp: u32 = b0 as u32;
+                              ^~~~~~~~~
+core/layout.goose:1248: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+                    cp = ((b0 & 0x1F) as u32 << 6) | ((eng.text_buf[wend + 1] & 0x3F) as u32);
+                                                       ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/layout.goose:1251: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+                    cp = ((b0 & 0x0F) as u32 << 12) | ((eng.text_buf[wend + 1] & 0x3F) as u32 << 6) | ((eng.text_buf[wend + 2] & 0x3F) as u32);
+                                                                                                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/layout.goose:1254: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+                    cp = ((b0 & 0x07) as u32 << 18) | ((eng.text_buf[wend + 1] & 0x3F) as u32 << 12) | ((eng.text_buf[wend + 2] & 0x3F) as u32 << 6) | ((eng.text_buf[wend + 3] & 0x3F) as u32);
+                                                                                                                                                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/layout.goose:1738: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    let value = css_trim_ws(eng.text_buf[start..start + (attribute.val_len as i64)]);
+                                                         ^~~~~~~~~~~~~~~~~~~~~~~~
+core/layout.goose:1748: warning: redundant `as i64`: a u8 converts to i64 implicitly here
+        span = span * 10 + ((value[index] - '0') as i64);
+                             ^~~~~~~~~~~~~~~~~~~~~~~~~~
+core/layout.goose:1862: warning: redundant `as f32`: an i64 converts to f32 implicitly here
+                let extra = (preferred - width) / (span as f32);
+                                                   ^~~~~~~~~~~
+core/layout.goose:2178: warning: redundant `as i64`: a u16 converts to i64 implicitly here
+            col_cnt = cnt as i64;
+                      ^~~~~~~~~~
+core/layout.goose:2186: warning: redundant `as i64`: a u16 converts to i64 implicitly here
+        if ok && cnt > 0 { explicit_rows = cnt as i64; }
+                                           ^~~~~~~~~~
+core/layout.goose:2366: warning: redundant `as f32`: an i64 converts to f32 implicitly here
+    var used_col_w: f32 = if col_cnt > 1 { st.gap * ((col_cnt - 1) as f32) } else { 0.0 };
+                                                      ^~~~~~~~~~~~~~~~~~~
+core/layout.goose:2877: warning: redundant `as f32`: an i64 converts to f32 implicitly here
+                let each = free_h / (auto_cnt as f32);
+                                     ^~~~~~~~~~~~~~~
+core/css.goose:65: warning: redundant `as f32`: a u8 converts to f32 implicitly here
+        val = val * 10.0 + ((t[i] - 48) as f32);
+                             ^~~~~~~~~~~~~~~~~
+core/css.goose:72: warning: redundant `as f32`: a u8 converts to f32 implicitly here
+            val += ((t[i] - 48) as f32) * frac;
+                     ^~~~~~~~~~~~~~~~~
+core/css.goose:398: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    (1 as u64 << 32) | (argb_val as u64)
+                        ^~~~~~~~~~~~~~~
+core/css.goose:821: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return (1 as u64 << 32) | (c as u64);
+                                   ^~~~~~~~
+core/css.goose:825: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return (1 as u64 << 32) | (c as u64);
+                                   ^~~~~~~~
+core/css.goose:2577: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+        h = (h ^ (c as u32)) * 16777619;
+                  ^~~~~~~~
+core/css.goose:2865: warning: redundant `as i64`: eng.css_layers.len is already i64
+            var rev_l = (eng.css_layers.len as i64) - 1;
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~
+core/css.goose:2869: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+                    if rule.pseudo != 0 || (rule.layer_order as i64) != rev_l { continue; }
+                                            ^~~~~~~~~~~~~~~~~~~~~~~
+core/css.goose:2900: warning: redundant `as i64`: a u8 converts to i64 implicitly here
+                if (eng.css_rules[matched[m]].pseudo as i64) == pk { has_p = true; break; }
+                    ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+core/css.goose:2924: warning: redundant `as i64`: a u8 converts to i64 implicitly here
+                if (rule.pseudo as i64) != pk { continue; }
+                    ^~~~~~~~~~~~~~~~~~
+core/css.goose:2930: warning: redundant `as i64`: a u8 converts to i64 implicitly here
+                if (rule.pseudo as i64) != pk { continue; }
+                    ^~~~~~~~~~~~~~~~~~
+core/html.goose:266: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+                            if c >= 48 && c <= 57 { cp = cp * 16 + ((c - 48) as u32); }
+                                                                     ^~~~~~~~~~~~~~
+core/html.goose:267: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+                            else if c >= 97 && c <= 102 { cp = cp * 16 + ((c - 87) as u32); }
+                                                                           ^~~~~~~~~~~~~~
+core/html.goose:268: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+                            else if c >= 65 && c <= 70 { cp = cp * 16 + ((c - 55) as u32); }
+                                                                          ^~~~~~~~~~~~~~
+core/html.goose:274: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+                            if c >= 48 && c <= 57 { cp = cp * 10 + ((c - 48) as u32); }
+                                                                     ^~~~~~~~~~~~~~
+core/dispatch.goose:77: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    while cur != NONE_U32 && (cur as i64) < eng.nodes.len && hops < 4096 {
+                              ^~~~~~~~~~
+core/dom.goose:39: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    ((tagged as u64) << 32) | (slot_id as u64)
+                               ^~~~~~~~~~~~~~
+core/dom.goose:53: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (sid as i64) < eng.slots.len else { return NONE_U32; }
+           ^~~~~~~~~~
+core/dom.goose:57: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    if s.dense == NONE_U32 || (s.dense as i64) >= eng.nodes.len { return NONE_U32; }
+                               ^~~~~~~~~~~~~~
+core/dom.goose:64: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (dense as i64) < eng.nodes.len else { return 0; }
+           ^~~~~~~~~~~~
+core/dom.goose:66: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (sid as i64) < eng.slots.len else { return 0; }
+           ^~~~~~~~~~
+core/dom.goose:112: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (parent as i64) < eng.nodes.len && (child as i64) < eng.nodes.len else { return; }
+           ^~~~~~~~~~~~~
+core/dom.goose:112: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (parent as i64) < eng.nodes.len && (child as i64) < eng.nodes.len else { return; }
+                                              ^~~~~~~~~~~~
+core/dom.goose:176: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (dense as i64) < eng.nodes.len else { return false; }
+           ^~~~~~~~~~~~
+core/dom.goose:203: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (dense as i64) < eng.nodes.len else { return false; }
+           ^~~~~~~~~~~~
+core/dom.goose:210: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    if (sid as i64) < eng.slots.len {
+        ^~~~~~~~~~
+core/dom.goose:275: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+        if (dst as i64) != i {
+            ^~~~~~~~~~
+core/dom.goose:294: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+        if (sid as i64) < eng.slots.len && eng.slots[sid as i64].alive {
+            ^~~~~~~~~~
+core/dom.goose:298: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    if eng.doc_root != NONE_U32 && (eng.doc_root as i64) < remap.len {
+                                    ^~~~~~~~~~~~~~~~~~~
+core/dom.goose:462: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (dense as i64) < eng.nodes.len else { return Attr { .. }; }
+           ^~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/two_docs_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/two_docs_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/scene_doc_id_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/scene_doc_id_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/ledger_doc_bytes_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/ledger_doc_bytes_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/node_doc_id_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/node_doc_id_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/sem_doc_id_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/sem_doc_id_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/node_info_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/node_info_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/node_read_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/node_read_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/node_write_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/node_write_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/handle_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/handle_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/dispatch_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/dispatch_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/dispatch_teardown_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/dispatch_teardown_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_query_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_query_route_doc_test
+judges/multidoc/doc_query_route_doc_test.c: In function ‘main’:
+judges/multidoc/doc_query_route_doc_test.c:412:89: warning: ‘%s’ directive output may be truncated writing up to 255 bytes into a region of size 204 [-Wformat-truncation=]
+  412 |     snprintf(label, sizeof(label), "focus_op SUBMIT page form from page selection (got '%s')", got);
+      |                                                                                         ^~     ~~~
+judges/multidoc/doc_query_route_doc_test.c:412:5: note: ‘snprintf’ output between 55 and 310 bytes into a destination of size 256
+  412 |     snprintf(label, sizeof(label), "focus_op SUBMIT page form from page selection (got '%s')", got);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_state_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_state_route_doc_test
+judges/multidoc/doc_state_route_doc_test.c: In function ‘main’:
+judges/multidoc/doc_state_route_doc_test.c:327:82: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 211 [-Wformat-truncation=]
+  327 |     snprintf(label, sizeof(label), "text title(page) from chrome selection (got '%s')", buf);
+      |                                                                                  ^~     ~~~
+judges/multidoc/doc_state_route_doc_test.c:327:5: note: ‘snprintf’ output between 48 and 8239 bytes into a destination of size 256
+  327 |     snprintf(label, sizeof(label), "text title(page) from chrome selection (got '%s')", buf);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/doc_state_route_doc_test.c:331:84: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 209 [-Wformat-truncation=]
+  331 |     snprintf(label, sizeof(label), "text title(chrome) from chrome selection (got '%s')", buf);
+      |                                                                                    ^~     ~~~
+judges/multidoc/doc_state_route_doc_test.c:331:5: note: ‘snprintf’ output between 50 and 8241 bytes into a destination of size 256
+  331 |     snprintf(label, sizeof(label), "text title(chrome) from chrome selection (got '%s')", buf);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/pointer_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/pointer_route_doc_test
+judges/multidoc/pointer_route_doc_test.c: In function ‘main’:
+judges/multidoc/pointer_route_doc_test.c:357:74: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 219 [-Wformat-truncation=]
+  357 |     snprintf(label, sizeof(label), "page selection text names page (got '%s')", buf);
+      |                                                                          ^~     ~~~
+judges/multidoc/pointer_route_doc_test.c:357:5: note: ‘snprintf’ output between 40 and 8231 bytes into a destination of size 256
+  357 |     snprintf(label, sizeof(label), "page selection text names page (got '%s')", buf);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/pointer_route_doc_test.c:375:78: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 215 [-Wformat-truncation=]
+  375 |     snprintf(label, sizeof(label), "chrome selection text names chrome (got '%s')", buf);
+      |                                                                              ^~     ~~~
+judges/multidoc/pointer_route_doc_test.c:375:5: note: ‘snprintf’ output between 44 and 8235 bytes into a destination of size 256
+  375 |     snprintf(label, sizeof(label), "chrome selection text names chrome (got '%s')", buf);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/pointer_route_doc_test.c:392:71: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 222 [-Wformat-truncation=]
+  392 |     snprintf(label, sizeof(label), "word select(page) is 'page' (got '%s')", buf);
+      |                                                                       ^~     ~~~
+judges/multidoc/pointer_route_doc_test.c:392:5: note: ‘snprintf’ output between 37 and 8228 bytes into a destination of size 256
+  392 |     snprintf(label, sizeof(label), "word select(page) is 'page' (got '%s')", buf);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_lifecycle_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_lifecycle_route_doc_test
+judges/multidoc/doc_lifecycle_route_doc_test.c: In function ‘main’:
+judges/multidoc/doc_lifecycle_route_doc_test.c:222:20: warning: variable ‘slice’ set but not used [-Wunused-but-set-variable]
+  222 |     const uint8_t *slice = 0;
+      |                    ^~~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c: At top level:
+judges/multidoc/doc_lifecycle_route_doc_test.c:176:13: warning: ‘routed_layout’ defined but not used [-Wunused-function]
+  176 | static void routed_layout(uint32_t doc_id) {
+      |             ^~~~~~~~~~~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c:130:12: warning: ‘slice_eq’ defined but not used [-Wunused-function]
+  130 | static int slice_eq(const uint8_t *ptr, int64_t len, const char *want) {
+      |            ^~~~~~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c: In function ‘main’:
+judges/multidoc/doc_lifecycle_route_doc_test.c:250:69: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 228 [-Wformat-truncation=]
+  250 |         snprintf(label, sizeof(label), "page title is page-v2 (got '%s')", buf);
+      |                                                                     ^~     ~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c:250:9: note: ‘snprintf’ output between 31 and 8222 bytes into a destination of size 256
+  250 |         snprintf(label, sizeof(label), "page title is page-v2 (got '%s')", buf);
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c:254:61: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 214 [-Wformat-truncation=]
+  254 |                  "chrome title untouched by page load (got '%s')", buf);
+      |                                                             ^~     ~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c:253:9: note: ‘snprintf’ output between 45 and 8236 bytes into a destination of size 256
+  253 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  254 |                  "chrome title untouched by page load (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c:271:73: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 224 [-Wformat-truncation=]
+  271 |         snprintf(label, sizeof(label), "chrome title is chrome-v2 (got '%s')", buf);
+      |                                                                         ^~     ~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c:271:9: note: ‘snprintf’ output between 35 and 8226 bytes into a destination of size 256
+  271 |         snprintf(label, sizeof(label), "chrome title is chrome-v2 (got '%s')", buf);
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/scene_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/scene_route_doc_test
+judges/multidoc/scene_route_doc_test.c: In function ‘main’:
+judges/multidoc/scene_route_doc_test.c:222:62: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 213 [-Wformat-truncation=]
+  222 |                  "scene_text(chrome,0) is chrome words (got '%s')", buf);
+      |                                                              ^~     ~~~
+judges/multidoc/scene_route_doc_test.c:221:9: note: ‘snprintf’ output between 46 and 8237 bytes into a destination of size 256
+  221 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  222 |                  "scene_text(chrome,0) is chrome words (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/scene_route_doc_test.c:285:75: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 200 [-Wformat-truncation=]
+  285 |                  "page scene text is mutated after routed recompute (got '%s')", buf);
+      |                                                                           ^~     ~~~
+judges/multidoc/scene_route_doc_test.c:284:9: note: ‘snprintf’ output between 59 and 8250 bytes into a destination of size 256
+  284 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  285 |                  "page scene text is mutated after routed recompute (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/scene_route_doc_test.c:289:71: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 204 [-Wformat-truncation=]
+  289 |                  "chrome scene text untouched by page recompute (got '%s', before '%s')",
+      |                                                                       ^~
+  290 |                  buf, chrome_before);
+      |                  ~~~                                                   
+judges/multidoc/scene_route_doc_test.c:288:9: note: ‘snprintf’ output between 66 and 8512 bytes into a destination of size 256
+  288 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  289 |                  "chrome scene text untouched by page recompute (got '%s', before '%s')",
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  290 |                  buf, chrome_before);
+      |                  ~~~~~~~~~~~~~~~~~~~
+judges/multidoc/scene_route_doc_test.c:364:57: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 218 [-Wformat-truncation=]
+  364 |                  "tab_reason(page,1) is idle text (got '%s')", buf);
+      |                                                         ^~     ~~~
+judges/multidoc/scene_route_doc_test.c:363:9: note: ‘snprintf’ output between 41 and 8232 bytes into a destination of size 256
+  363 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  364 |                  "tab_reason(page,1) is idle text (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/scene_route_doc_test.c:368:68: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 207 [-Wformat-truncation=]
+  368 |                  "tab_reason(chrome,1) is opened-asleep text (got '%s')", buf);
+      |                                                                    ^~     ~~~
+judges/multidoc/scene_route_doc_test.c:367:9: note: ‘snprintf’ output between 52 and 8243 bytes into a destination of size 256
+  367 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  368 |                  "tab_reason(chrome,1) is opened-asleep text (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/residue_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/residue_route_doc_test
+judges/multidoc/residue_route_doc_test.c: In function ‘main’:
+judges/multidoc/residue_route_doc_test.c:410:59: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 216 [-Wformat-truncation=]
+  410 |                  "url_resolve(chrome) root-relative (got '%s')", buf);
+      |                                                           ^~     ~~~
+judges/multidoc/residue_route_doc_test.c:409:9: note: ‘snprintf’ output between 43 and 8234 bytes into a destination of size 256
+  409 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  410 |                  "url_resolve(chrome) root-relative (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/residue_route_doc_test.c:413:70: warning: ‘%s’ directive output may be truncated writing up to 255 bytes into a region of size 205 [-Wformat-truncation=]
+  413 |                  "page tokens bytes survive chrome url_resolve (got '%s', before '%s')",
+      |                                                                      ^~
+  414 |                  tokens_before, tokens_before);
+      |                  ~~~~~~~~~~~~~                                        
+judges/multidoc/residue_route_doc_test.c:412:9: note: ‘snprintf’ output between 65 and 575 bytes into a destination of size 256
+  412 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  413 |                  "page tokens bytes survive chrome url_resolve (got '%s', before '%s')",
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  414 |                  tokens_before, tokens_before);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/residue_route_doc_test.c:457:48: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 227 [-Wformat-truncation=]
+  457 |                  "tokens(chrome, rcdata) (got '%s')", buf2);
+      |                                                ^~     ~~~~
+judges/multidoc/residue_route_doc_test.c:456:9: note: ‘snprintf’ output between 32 and 8223 bytes into a destination of size 256
+  456 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  457 |                  "tokens(chrome, rcdata) (got '%s')", buf2);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/residue_route_doc_test.c:499:59: warning: ‘%s’ directive output may be truncated writing up to 255 bytes into a region of size 216 [-Wformat-truncation=]
+  499 |                  "page value is hi after KEY_IN_DOC (got '%s')", val);
+      |                                                           ^~     ~~~
+judges/multidoc/residue_route_doc_test.c:498:9: note: ‘snprintf’ output between 43 and 298 bytes into a destination of size 256
+  498 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  499 |                  "page value is hi after KEY_IN_DOC (got '%s')", val);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/residue_route_doc_test.c:508:45: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 230 [-Wformat-truncation=]
+  508 |                  "SUBMIT_IN_DOC(page) (got '%s')", buf);
+      |                                             ^~     ~~~
+judges/multidoc/residue_route_doc_test.c:507:9: note: ‘snprintf’ output between 29 and 8220 bytes into a destination of size 256
+  507 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  508 |                  "SUBMIT_IN_DOC(page) (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/residue_route_doc_test.c:539:47: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 228 [-Wformat-truncation=]
+  539 |                  "SUBMIT_IN_DOC(chrome) (got '%s')", buf);
+      |                                               ^~     ~~~
+judges/multidoc/residue_route_doc_test.c:538:9: note: ‘snprintf’ output between 31 and 8222 bytes into a destination of size 256
+  538 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  539 |                  "SUBMIT_IN_DOC(chrome) (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/stage_timings_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/stage_timings_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/content_height_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/content_height_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/root_mint_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/root_mint_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/create_node2_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/create_node2_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/append_css_width_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/append_css_width_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/image_full_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/image_full_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/viewport_height_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/viewport_height_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/image_dims_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/image_dims_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/viewport_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/viewport_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/root_font_size_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/root_font_size_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_mode_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_mode_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/preferred_dark_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/preferred_dark_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/semantic_epoch_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/semantic_epoch_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/budget_bytes_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/budget_bytes_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/sandbox_limits_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/sandbox_limits_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_meta_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_meta_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_charset_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_charset_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/canvas_bg_node_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/canvas_bg_node_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/hover_node_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/hover_node_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/focused_node_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/focused_node_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/selection_active_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/selection_active_route_doc_test
+judges/multidoc/selection_active_route_doc_test.c:136:12: warning: ‘slice_eq’ defined but not used [-Wunused-function]
+  136 | static int slice_eq(const uint8_t *p, int64_t len, const char *want) {
+      |            ^~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/hover_rules_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/hover_rules_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/dirty_flags_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/dirty_flags_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/selection_endpoint_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/selection_endpoint_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/trampoline_counters_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/trampoline_counters_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/dispatch_counters_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/dispatch_counters_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/collection_counts_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/collection_counts_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/storage_lengths_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/storage_lengths_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/secondary_lengths_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/secondary_lengths_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/transient_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/transient_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_meta_stamps_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_meta_stamps_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_residue_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_residue_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/listener_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/listener_record_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/frame_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/frame_record_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/image_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/image_record_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/css_rule_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/css_rule_record_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doctype_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doctype_record_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/core_snapshot.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/core_snapshot
+gcc -O1 -g -Wall -Wextra -DHOKKA_WITH_V8 -Ibuild -Ihost -Icore judges/multidoc/v8_forged_handle_test.c build/libhokka_v8.a build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lcurl -lstdc++ -lpthread -ldl -lm -o build/v8_forged_handle_test
+./build/two_docs_test fixtures/welcome.html
+chrome cycles: private 6036 KiB after 20, 6036 KiB after 200 (growth 0 KiB)
+two_docs (#206) PASS: page 142 items, chrome 7 items, isolation and close verified
+./build/scene_doc_id_test fixtures/welcome.html
+scene_doc_id (#206) PASS: page items doc_id 0, chrome items doc_id 1
+./build/ledger_doc_bytes_test fixtures/welcome.html
+ledger_doc_bytes (#206) PASS: page=39781 chrome=2608 bytes, close returns 0
+./build/node_doc_id_test fixtures/welcome.html
+node_doc_id (#206) PASS: page nodes/attrs doc 0, chrome nodes/attrs doc 1, selection-independent
+./build/sem_doc_id_test fixtures/welcome.html
+sem_doc_id (#206) PASS: page semantic nodes doc_id 0, chrome semantic nodes doc_id 1
+./build/node_info_doc_test fixtures/welcome.html
+node_info_doc (#206) PASS: node_info resolves in the handle's owning document, selection-independent
+./build/node_read_doc_test fixtures/welcome.html
+node_read_doc (#206) PASS: node reads resolve in the handle's owning document, selection-independent
+./build/node_write_doc_test fixtures/welcome.html
+node_write_doc (#206) PASS: node writes resolve in the handle's owning document, selection-independent
+./build/handle_route_doc_test fixtures/welcome.html
+handle_route_doc (#206) PASS: create_element, listener_add and semantic refs resolve in the handle's document
+./build/dispatch_route_doc_test fixtures/welcome.html
+dispatch_route_doc (#206) PASS: dispatch begin/next/end and listener_remove resolve in the owning document
+./build/dispatch_teardown_doc_test fixtures/welcome.html
+dispatch_teardown_doc (#206) PASS: dispatch teardown resolves in the frame's document
+./build/doc_query_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/doc_state_route_doc_test fixtures/welcome.html
+INFO timings legacy page html=957.684082 css=33.695312 layout=177.372559
+RESULT PASS
+./build/pointer_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/doc_lifecycle_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/scene_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/residue_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/stage_timings_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/content_height_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/root_mint_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/create_node2_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/append_css_width_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/image_full_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/viewport_height_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/image_dims_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/viewport_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/root_font_size_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/doc_mode_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/preferred_dark_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/semantic_epoch_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/budget_bytes_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/sandbox_limits_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/doc_meta_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/doc_charset_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/canvas_bg_node_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/hover_node_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/focused_node_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/selection_active_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/hover_rules_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/dirty_flags_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/selection_endpoint_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/trampoline_counters_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/dispatch_counters_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/collection_counts_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/storage_lengths_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/secondary_lengths_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/transient_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/doc_meta_stamps_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/doc_residue_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/listener_record_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/frame_record_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/image_record_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/css_rule_record_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/doctype_record_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/core_snapshot fixtures/welcome.html
+welcome.html dom=afd8f0618564a522 scene=4ca1509b333d7406 sem=efd68a939062bed7 n=142
+./build/v8_forged_handle_test
+[{"level":"info","message":"PROBE own alive=1 tag=p text=page-own-text","source":"inline-script-1","line":1,"col":53,"null_origin_expr":"","stack":""},{"level":"info","message":"PROBE forged scan done","source":"inline-script-1","line":1,"col":1299,"null_origin_expr":"","stack":""}][{"level":"info","message":"PROBE chrome own tag=input val=chrome-secret-value text=chrome-tab-text","source":"inline-script-1","line":1,"col":49,"null_origin_expr":"","stack":""}][{"level":"info","message":"PROBE own alive=1 tag=p text=page-own-text","source":"inline-script-1","line":1,"col":53,"null_origin_expr":"","stack":""},{"level":"info","message":"PROBE forged scan done","source":"inline-script-1","line":1,"col":1299,"null_origin_expr":"","stack":""}][{"level":"info","message":"PROBE chrome own tag=input val=chrome-secret-value text=chrome-tab-text","source":"inline-script-1","line":1,"col":49,"null_origin_expr":"","stack":""}]v8_forged_handle (#206/#19) PASS: page JS forged chrome handles read empty and write nothing

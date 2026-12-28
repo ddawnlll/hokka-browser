@@ -3321,3 +3321,61 @@ raw/judges-batch55-rg-help.log,
 raw/judges-batch55-wpt.log, raw/judges-batch55-wpt.json,
 raw/judges-batch55-wpt.html, raw/judges-batch55-jsprims-grep.log,
 raw/judges-batch55-image.log.
+
+## Batch 57 — doctype records resolve in named document
+
+Ops 127-132 on `hokka_doc_state_op`, keyed by the record index in
+`arg1`: ops 127/128 `doctypes[arg1].name_start`/`name_len`, ops
+129/130 `pub_start`/`pub_len`, ops 131/132 `sys_start`/`sys_len`
+(the `text_buf` name/public/system slices stamped contiguously,
+in that order, by `create_doctype`, core/html_dom.goose; an
+absent id stamps length 0 at the append point). Batch 48 routed
+only the doctype count (op 52) and no text op answers a doctype
+slice, so a host composing page+chrome under one selection
+could not audit either document's parsed `<!DOCTYPE ...>`
+declaration without switching selection. All six reads are pure
+(never a re-parse, never a `scene_dirty` stamp); out-of-range
+indices — including the at-length index of a closed document —
+answer 0 for every field, so a closed document answers 0 six
+times over; ops 0-126 keep exact semantics. `dom_reset` clears
+`eng.doctypes`, so no record stands after a reset and reloads
+re-parse fresh records in that document only. No `__hk_*` prim
+exposes it (#19, grep-verified host/js_prims.c: 0). New judge
+`judges/multidoc/doctype_record_route_doc_test.c` (RED `f3b38bb`:
+5 FAIL legs, exit 1; judge amended during GREEN review — the
+first dom-dump binding leg expected doctype names in the dom/
+html5lib dumps, which render neither (core/semantic.goose walks
+skip NODE_DOCTYPE text); replaced by exact stamp pins (page
+name@0 len4 pub@4 len25 sys@29 len37; chrome name@0 len3 pub@3
+len23 sys@26 len0) plus a title-text binding leg, verified by a
+throwaway probe of the stock dumps): record 0 of each document
+named with lengths/contiguity bound to the fixture doctypes,
+selection independence, pure-read control, resets clearing the
+named document only with fresh records on reload, unknown
+doc/op/index answering 0 mutating nothing, batch-16/48 reads
+re-pinned.
+
+Verified (Linux, bases 948c716/f3b38bb): RED judge pre-fix
+RESULT FAIL exit 1 (5 legs); `doctype_record_route_doc` RESULT
+PASS; `make multidoc-test` PASS (43 RESULT PASS legs, two_docs
+200 cycles growth 0 KiB, v8_forged_handle PASS, core_snapshot
+unchanged dom `afd8f0618564a522` scene `4ca1509b333d7406` sem
+`efd68a939062bed7`); `make v8-judge` ALL V0 PASS (10/10);
+`make page-click-test` exit 0; `make form-input-test` ALL PASS;
+`make pointer-selection-test` all checks passed; `make
+citations` PASS (1571); `regression_gate --help` exit 0 +
+`--self-test` PASS; WPT url (--hokka-only) 912/915 identical to
+batch-56 baseline, 0 crashed/timed-out. Full `regression_gate`
+not re-run this batch (the pre-existing m2_net denial-case
+failure documented since batch 51 is unrelated).
+Evidence: docs/evidence/issue-206/raw/judges-batch57*.log.
+#206 stays OPEN: the variable-document record stage remains;
+#243 blocked on it. Not pushed to main.
+
+Raw logs: raw/judges-batch57-red.log,
+raw/judges-batch57-multidoc.log, raw/judges-batch57-v8.log,
+raw/judges-batch57-misc.log, raw/judges-batch57-rg-help.log,
+raw/judges-batch57-rg-selftest.log, raw/judges-batch57-wpt.log,
+raw/judges-batch57-wpt.json, raw/judges-batch57-wpt.html,
+raw/judges-batch57-jsprims-grep.log,
+raw/judges-batch57-doctype.log.

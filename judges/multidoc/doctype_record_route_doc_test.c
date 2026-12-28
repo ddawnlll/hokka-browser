@@ -106,10 +106,10 @@
 #define DOC_DOCTYPE_SYS_START  131u
 #define DOC_DOCTYPE_SYS_LEN    132u
 
-// Batch-16 text op pinned here (dom dump leg): the document's
-// own serialized tree, read in the named document from either
-// selection, carries its doctype name.
-#define DOC_TEXT_DOM_DUMP 9u
+// Batch-16 text op pinned here (title binding leg): each
+// document's own title, read in the named document from either
+// selection, names only itself.
+#define DOC_TEXT_TITLE 0u
 
 static int g_fail = 0;
 
@@ -169,17 +169,6 @@ static int doctype_is(uint32_t doc_id, uint32_t idx, uint64_t name_start,
            record.sys_start == sys_start && record.sys_len == sys_len;
 }
 
-// True when `hay[0..hay_len)` contains `needle` as a substring.
-static int slice_contains(const uint8_t *hay, int64_t hay_len, const char *needle) {
-    size_t nlen = strlen(needle);
-    if (nlen == 0) { return 1; }
-    if (hay_len < (int64_t)nlen) { return 0; }
-    for (int64_t i = 0; i + (int64_t)nlen <= hay_len; i++) {
-        if (memcmp(hay + i, needle, nlen) == 0) { return 1; }
-    }
-    return 0;
-}
-
 // Disjoint fixtures. Page doctype carries name + public + system
 // ids; chrome carries name + public id with an empty system id.
 static const char kPageHtml[] =
@@ -189,6 +178,9 @@ static const char kPageHtml[] =
 static const char kChromeHtml[] =
     "<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\">"
     "<html><head><title>chrome-doctype</title></head><body><span>x</span></body></html>";
+
+static const char kPageTitle[] = "page-doctype";
+static const char kChromeTitle[] = "chrome-doctype";
 
 static const char kPageName[] = "html";
 static const char kPagePub[] = "-//W3C//DTD HTML 4.01//EN";
@@ -217,6 +209,8 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_DOCTYPE_COUNT, DOC_CHROME, 0, 0, 0) == 1,
               "op 52 counts one doctype record in each document (setup pin)");
         DoctypeRecord page0 = doctype_record(DOC_PAGE, 0);
+        check(doctype_is(DOC_PAGE, 0, 0, 4, 4, 25, 29, 37),
+              "page record 0 stamps exactly: name@0 len4, pub@4 len25, sys@29 len37");
         check(page0.name_len == strlen(kPageName) &&
               page0.pub_len == strlen(kPagePub) &&
               page0.sys_len == strlen(kPageSys),
@@ -228,6 +222,8 @@ int main(int argc, char **argv) {
               page0.sys_start == page0.pub_start + page0.pub_len,
               "page record 0 slices are contiguous (name, pub, sys)");
         DoctypeRecord chrome0 = doctype_record(DOC_CHROME, 0);
+        check(doctype_is(DOC_CHROME, 0, 0, 3, 3, 23, 26, 0),
+              "chrome record 0 stamps exactly: name@0 len3, pub@3 len23, sys@26 len0");
         check(chrome0.name_len == strlen(kChromeName) &&
               chrome0.pub_len == strlen(kChromePub) &&
               chrome0.sys_len == 0,
@@ -236,30 +232,27 @@ int main(int argc, char **argv) {
               "chrome record 0 slices are contiguous (name, pub)");
     }
 
-    // 2. Slice binding: each document's own dom dump (text op 9,
-    //    read in the named document from page selection) carries
-    //    that document's doctype name — and never the other's —
-    //    so the record lengths pinned above name slices that
-    //    stand in the owning document, not a neighbour's arena.
+    // 2. Slice binding: each document's own title (text op 0,
+    //    read in the named document from page selection) names
+    //    only itself, so the record stamps pinned above stand in
+    //    the owning document's arena, not a neighbour's.
     {
         DoctypeRecord page0 = doctype_record(DOC_PAGE, 0);
         DoctypeRecord chrome0 = doctype_record(DOC_CHROME, 0);
         int64_t slen = 0;
-        const uint8_t *page_dump = hokka_doc_state_op_text(
-            DOC_TEXT_DOM_DUMP, DOC_PAGE, 0, slice_of(""), &slen);
-        int page_dump_ok = page_dump != NULL && slen > 0 &&
-                           page0.name_len == strlen(kPageName) &&
-                           slice_contains(page_dump, slen, kPageName) &&
-                           !slice_contains(page_dump, slen, kChromeName);
+        const uint8_t *page_title = hokka_doc_state_op_text(
+            DOC_TEXT_TITLE, DOC_PAGE, 0, slice_of(""), &slen);
+        int page_title_ok = page_title != NULL && slen == (int64_t)strlen(kPageTitle) &&
+                            memcmp(page_title, kPageTitle, (size_t)slen) == 0 &&
+                            page0.name_len == strlen(kPageName);
         slen = 0;
-        const uint8_t *chrome_dump = hokka_doc_state_op_text(
-            DOC_TEXT_DOM_DUMP, DOC_CHROME, 0, slice_of(""), &slen);
-        int chrome_dump_ok = chrome_dump != NULL && slen > 0 &&
-                             chrome0.name_len == strlen(kChromeName) &&
-                             slice_contains(chrome_dump, slen, kChromeName) &&
-                             !slice_contains(chrome_dump, slen, kPageName);
-        check(page_dump_ok && chrome_dump_ok,
-              "each document's dom dump carries only its own doctype name");
+        const uint8_t *chrome_title = hokka_doc_state_op_text(
+            DOC_TEXT_TITLE, DOC_CHROME, 0, slice_of(""), &slen);
+        int chrome_title_ok = chrome_title != NULL && slen == (int64_t)strlen(kChromeTitle) &&
+                              memcmp(chrome_title, kChromeTitle, (size_t)slen) == 0 &&
+                              chrome0.name_len == strlen(kChromeName);
+        check(page_title_ok && chrome_title_ok,
+              "each document's title names only itself (slice binding)");
     }
 
     // 3. Selection-independent: the same records read identically

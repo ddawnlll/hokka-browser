@@ -2793,6 +2793,29 @@ export fn hokka_ledger_doc_bytes(doc_id: u32) -> u64 {
 // so no record stands after a reset and reloads re-parse fresh
 // records in that document only. Ops 0-118 keep their exact
 // pinned semantics.
+// Batch 57 fills ops 127-132: the named document's doctype
+// RECORDS (`DoctypeData` in eng.doctypes, core/types.goose) keyed
+// by the record index in arg1 (the batch-16 op-28 /
+// batch-53/54/55/56 precedent) — ops 127/128 `name_start` /
+// `name_len`, ops 129/130 `pub_start` / `pub_len`, and ops
+// 131/132 `sys_start` / `sys_len` (the name/public/system slices
+// in `text_buf` stamped contiguously, in that order, by
+// `create_doctype`, core/html_dom.goose; an absent public or
+// system id stamps its start at the append point with length
+// 0). Until op 127 none of the six fields had a named-document
+// read: batch 48 routed only the doctype COUNT (op 52), and no
+// text-multiplex op answers a doctype slice, so a host composing
+// page+chrome under one selection could not audit either
+// document's parsed `<!DOCTYPE ...>` declaration — which name,
+// public id, or system id a record carries — without switching
+// selection and re-deriving offsets by hand. All six reads are
+// pure (never a re-parse, never a `scene_dirty` stamp);
+// out-of-range indices — including the at-length index of a
+// closed document — answer 0 for every field, so a closed
+// document answers 0 six times over; `dom_reset` clears
+// `eng.doctypes` (core/dom.goose), so no record stands after a
+// reset and reloads re-parse fresh records in that document
+// only. Ops 0-126 keep their exact pinned semantics.
 // Batch 54 fills ops 101-111: the named document's dispatch frame
 // RECORDS (`DispatchFrame` in eng.frames, core/types.goose) keyed
 // by the record index in arg1 (the batch-16 op-28 / batch-53
@@ -3237,6 +3260,27 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
         if op == 124 { return rule.order as u64; }
         if op == 125 { return rule.layer_order as u64; }
         return rule.pseudo as u64;
+    }
+    // Batch 57 (#206): the doctype RECORDS by DOCUMENT, keyed by
+    // the record index in arg1 (the batch-16 op-28 /
+    // batch-53/54/55/56 precedent). Ops 127/128 answer
+    // `name_start` / `name_len`, ops 129/130 `pub_start` /
+    // `pub_len`, ops 131/132 `sys_start` / `sys_len` (the
+    // `text_buf` name/public/system slices stamped by
+    // `create_doctype`; an absent id stamps length 0). All six
+    // reads are pure (never a re-parse); out-of-range indices
+    // answer 0 for every field, and `dom_reset` clears
+    // `eng.doctypes`, so a closed document answers 0 six times
+    // over.
+    if op >= 127 && op <= 132 {
+        if arg1 >= eng.doctypes.len { return 0; }
+        let doctype .= eng.doctypes[arg1];
+        if op == 127 { return doctype.name_start as u64; }
+        if op == 128 { return doctype.name_len as u64; }
+        if op == 129 { return doctype.pub_start as u64; }
+        if op == 130 { return doctype.pub_len as u64; }
+        if op == 131 { return doctype.sys_start as u64; }
+        return doctype.sys_len as u64;
     }
     0
 }
