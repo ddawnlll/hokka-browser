@@ -1,0 +1,15 @@
+FAIL page destroy stacks its slot at position 0 (gen+1, dead)
+FAIL chrome destroy stacks its slot at position 0 (gen+1, dead)
+FAIL chrome destroy leaves page stack and marker pinned
+FAIL second page destroy stacks at the head (LIFO order)
+FAIL stacked ids name dead slots at bumped gens; chrome pins
+FAIL reused marker slot stands live at bumped gen; bottom entry pins
+FAIL page reuse leaves chrome stack pinned
+FAIL second destroy re-stacks the marker slot (setup pin)
+FAIL page compact leaves the free stack untouched
+FAIL chrome re-destroy stacks its slot again (setup pin)
+FAIL page reset leaves chrome stack and dead record pinned
+FAIL page reload leaves chrome stack pinned
+FAIL unknown-doc/op/position reads mutate no words or bytes
+RESULT FAIL
+RED_EXIT:1
