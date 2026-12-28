@@ -1,0 +1,13 @@
+build exit: 0
+run exit: 1
+FAIL page idx 1 failed nat5x5 dec3x7: op 214 page 100, op 215 84 (pinned overlap)
+FAIL page idx 1 restamped dec 0x9: op 214 pinned 100, op 215 falls to 0, op 209 pinned 2
+FAIL page idx 1 failed img0 nat9x1: op 214 falls to 36 (no img_id term), adopted falls out
+FAIL page idx 0 restamped failed: op 214 page 836, op 215 160, adopted pinned (overlap)
+FAIL chrome idx 0 failed nat4x4 dec2x6: op 214 chrome 64, op 215 48, page pinned 836/160
+FAIL out-of-range failed stamp (idx 99) moves no failed figure in either document
+FAIL nonzero failed figures identical from chrome selection (far args ignored)
+FAIL pure reads: failed figures/counts/bytes/out_buf unmoved (page selection)
+FAIL page reset: ops 214/215 fall to 0 with cleared records, chrome pinned 64/48
+FAIL page reload restamps its records (ops 211/214/215 0); chrome pinned 64/48
+RESULT FAIL
