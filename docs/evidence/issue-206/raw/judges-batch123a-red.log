@@ -1,0 +1,15 @@
+FAIL page idx 0 adopted not-failed nat20x10 dec5x8 img7: op 245 page 160 at once (NO failed term here; dec_w*dec_h*4 over img_id records), op 212 pinned 160 (pinned overlap), op 211/224 pinned 0/0 (failed separation, inverted)
+FAIL page idx 1 failed nat5x5 dec3x7 img9: op 245 page 244 (both records carry img_ids: 160+84), op 212 pinned 244, op 222 pinned 1 (failed separation)
+FAIL page idx 1 failed img0 nat9x1 dec2x3: op 245 page 160 (idx 1 falls at img_id 0, adopted idx 0 stands at 160 - the img_id term), op 211 pinned 1, op 215 pinned 24, op 212 pinned 160
+FAIL page idx 1 failed img4 nat0x5 dec3x7: op 245 page 244 in full (NO nat-nonzero terms here), op 212 pinned 160, op 221 pinned 0, op 222 pinned 1 (nat separation)
+FAIL page idx 1 failed nat5x0: op 245 page 244 in full (nat_h 0 likewise - NO nat-nonzero terms here), op 224 pinned 84, op 212 pinned 160
+FAIL page idx 1 failed img4 nat5x5 dec0x9: op 245 page 160 in full (idx 1 charges a zero term - NO dec-nonzero terms here), op 229 pinned 0, op 224 pinned 0 (dec separation)
+FAIL page idx 1 failed img4 nat5x5 dec3x0: op 245 page 160 in full (dec_h 0 likewise, idx 1 charges a zero term - NO dec-nonzero terms here), op 244 pinned 900
+FAIL page idx 0 restamped failed: op 245 page 160 (failed toggle moves nothing here - NO failed term), op 211/222 pinned 2/2
+FAIL chrome idx 0 failed nat4x4 dec2x6: op 245 chrome 48, page pinned 160
+FAIL out-of-range stamp (idx 99) moves no with-img_id decoded bytes
+FAIL nonzero op 245 identical from chrome selection (far args ignored)
+FAIL pure reads: op 245/counts/bytes/out_buf unmoved (page selection)
+FAIL page reset: op 245 falls to 0 with cleared records, chrome pinned 48
+FAIL page reload restamps its records (ops 211/214/215/216/217/218/219/220/221/222/223/224/225/226/227/228/229/230/231/232/233/234/235/236/237/238/239/240/241/242/243/244/245 0); chrome pinned 48
+RESULT FAIL
