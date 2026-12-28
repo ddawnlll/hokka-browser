@@ -4644,3 +4644,57 @@ raw/judges-batch79-citations.log, raw/judges-batch79-rg-help.log,
 raw/judges-batch79-rg-selftest.log, raw/judges-batch79-wpt.log,
 raw/judges-batch79-wpt.json, raw/judges-batch79-wpt.html,
 raw/judges-batch79a-jsprims-grep.log (RED commit).
+
+## Batch 80 — sem_text arena bytes resolve in named document
+
+The SEMANTIC NAME-ARENA bytes (`sem_text[..]`, the arena
+`ensure_semantic` clears then fills by appending each
+projected record's accessible name — the exact concatenation
+of the non-Engine records' name spans, record 0's title span
+living in `text_buf` instead) had no named-document byte
+read: batch 49 routed only the standing LENGTH (numeric op
+61), batch 75 only the per-record name slices (text op 45),
+and batches 76-79 routed the var() scratch, decoded-html
+copy, stress and result buffers, so a host composing
+page+chrome could measure either document's arena and read
+its names one at a time yet never learn the arena's bytes —
+offsets, order and gaps included — without switching
+selection and re-deriving them record by record. New text
+op 51 on `hokka_doc_state_op_text` answers the whole arena
+(arg1 unused — the text-op-0 whole-document precedent), a
+pure read that never builds (`ensure_semantic` is never
+called — the op-61 precedent); a freshly loaded document
+nobody has built yet answers "". `dom_reset` CLEARS
+`sem_text` outright (core/dom.goose), so a closed document
+answers "" (op 61 at 0) and only its next semantic build
+restamps fresh bytes in that document. Text ops 0-50,
+numeric ops 0/8/61 untouched. No `__hk_*` prim (#19,
+grep-verified). Wired into multidoc-test.
+
+Verified (Linux, bases 42719ec/ef7ae62): RED pre-fix RESULT
+FAIL exit 1 (14 legs); semarena_route_doc RESULT PASS;
+multidoc-test PASS (66 RESULT PASS legs, core_snapshot
+unchanged afd8f0618564a522/4ca1509b333d7406/efd68a939062bed7);
+v8-judge ALL V0 REAL-V8 JUDGES PASSED (10/10 — plain `make
+v8-judge` first hit a stale ~/.cache/tetik-target cargo
+cache referencing renamed primitives.c/v8_abi.c, unrelated
+to this change; rerun with the worktree target dir passes);
+page-click exit 0; form-input ALL PASS; pointer-selection
+all checks passed; citations 1694 PASS; regression_gate
+--help exit 0 + --self-test PASS; WPT url (--hokka-only)
+912/915, 3 failed, 0 crashed/timed_out (JSON identical to
+batch 79 modulo the `hokka_duration_ms` key, verified
+programmatically). Full regression_gate not re-run
+(pre-existing m2_net denial failure since batch 51,
+unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch80*.log. #206 stays
+OPEN (variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch80a-red.log,
+raw/judges-batch80-semarena.log, raw/judges-batch80-multidoc.log,
+raw/judges-batch80-v8.log, raw/judges-batch80-pageclick.log,
+raw/judges-batch80-forminput.log, raw/judges-batch80-pointersel.log,
+raw/judges-batch80-citations.log, raw/judges-batch80-rg-help.log,
+raw/judges-batch80-rg-selftest.log, raw/judges-batch80-wpt.log,
+raw/judges-batch80-wpt.json, raw/judges-batch80-wpt.html,
+raw/judges-batch80a-jsprims-grep.log (RED commit).

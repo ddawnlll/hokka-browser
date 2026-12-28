@@ -3928,6 +3928,27 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
 // outright (core/dom.goose), so a closed document answers ""
 // (op 73 at 0) and only its next dump restamps fresh bytes in
 // that document.
+// 51 semantic name arena (batch 80: the whole `sem_text` byte
+// string — arg1 unused, the text-op-0 whole-document
+// precedent; the Semantic IR name arena `ensure_semantic`
+// (core/semantic.goose) clears then fills by appending each
+// projected record's accessible name — the exact concatenation
+// of the non-Engine records' name spans, record 0's title
+// span living in `text_buf` instead). Until op 51 batch 49
+// had routed only the arena LENGTH (numeric op 61) and batch
+// 75 only the per-record name slices (text op 45), so a host
+// composing page+chrome under one selection could measure
+// either document's arena and read its names one at a time
+// yet never learn the arena's bytes — offsets, order and
+// gaps included — without switching selection and
+// re-deriving them record by record. The read is PURE (never
+// an `ensure_semantic` build — the op-61 precedent: a freshly
+// loaded document nobody has built yet answers ""); a
+// cleared arena (fresh load, closed document) answers "".
+// Residue: `dom_reset` CLEARS `sem_text` outright
+// (core/dom.goose), so a closed document answers "" (op 61
+// at 0) and only its next semantic build restamps fresh
+// bytes in that document.
 // Out-of-range indices and unknown ops/doc_ids answer "" and mutate
 // nothing. Script boundary unchanged: no `__hk_*` prim exposes this
 // export (#19).
@@ -4403,6 +4424,32 @@ fn hokka_doc_state_op_text__doc(eng: Engine&, op: u32, arg1: u32, text: const u8
     // Ops 0-49 keep exact semantics. No `__hk_*` prim exposes
     // `hokka_doc_state_op_text` (#19).
     if op == 50 { return eng.out_buf[..]; }
+    // Batch 80 (#206): the SEMANTIC NAME-ARENA bytes by
+    // DOCUMENT — the whole `sem_text[..]` byte string (arg1
+    // unused; the text-op-0 whole-document precedent). The
+    // Semantic IR build (`ensure_semantic`,
+    // core/semantic.goose) clears `sem_text` then appends
+    // each projected record's accessible name in that
+    // document, so the arena stands holding the exact
+    // concatenation of the non-Engine records' name spans
+    // (record 0's title span lives in `text_buf` instead);
+    // `dom_reset` CLEARS it outright (core/dom.goose), so a
+    // closed document answers "" (op 61 at 0) and only its
+    // next semantic build restamps fresh bytes in that
+    // document. Until op 51 batch 49 had routed only the
+    // arena length (numeric op 61) and batch 75 only the
+    // per-record name slices (text op 45), so a host composing
+    // page+chrome under one selection could measure either
+    // document's arena and read its names one at a time yet
+    // never learn the arena's bytes — offsets, order and
+    // gaps included — without switching selection and
+    // re-deriving them record by record. The read is PURE
+    // (never an `ensure_semantic` build — the op-61
+    // precedent: a freshly loaded document nobody has built
+    // yet answers ""); a cleared arena answers "".
+    // Ops 0-50 keep exact semantics. No `__hk_*` prim exposes
+    // `hokka_doc_state_op_text` (#19).
+    if op == 51 { return eng.sem_text[..]; }
     ""
 }
 

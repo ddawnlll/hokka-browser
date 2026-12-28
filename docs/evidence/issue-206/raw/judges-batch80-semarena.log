@@ -1,0 +1,2 @@
+$ ./build/semarena_route_doc_test fixtures/welcome.html  (exit 0)
+RESULT PASS

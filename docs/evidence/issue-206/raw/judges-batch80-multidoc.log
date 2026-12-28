@@ -1,0 +1,411 @@
+$ make multidoc-test  (exit 0)
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/two_docs_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/two_docs_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/scene_doc_id_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/scene_doc_id_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/ledger_doc_bytes_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/ledger_doc_bytes_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/node_doc_id_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/node_doc_id_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/sem_doc_id_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/sem_doc_id_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/node_info_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/node_info_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/node_read_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/node_read_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/node_write_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/node_write_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/handle_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/handle_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/dispatch_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/dispatch_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/dispatch_teardown_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/dispatch_teardown_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_query_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_query_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_state_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_state_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/pointer_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/pointer_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_lifecycle_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_lifecycle_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/scene_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/scene_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/residue_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/residue_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/stage_timings_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/stage_timings_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/content_height_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/content_height_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/root_mint_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/root_mint_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/create_node2_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/create_node2_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/append_css_width_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/append_css_width_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/image_full_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/image_full_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/viewport_height_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/viewport_height_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/image_dims_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/image_dims_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/viewport_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/viewport_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/root_font_size_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/root_font_size_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_mode_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_mode_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/preferred_dark_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/preferred_dark_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/semantic_epoch_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/semantic_epoch_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/budget_bytes_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/budget_bytes_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/sandbox_limits_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/sandbox_limits_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_meta_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_meta_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_charset_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_charset_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/canvas_bg_node_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/canvas_bg_node_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/hover_node_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/hover_node_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/focused_node_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/focused_node_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/selection_active_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/selection_active_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/hover_rules_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/hover_rules_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/dirty_flags_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/dirty_flags_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/selection_endpoint_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/selection_endpoint_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/trampoline_counters_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/trampoline_counters_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/dispatch_counters_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/dispatch_counters_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/collection_counts_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/collection_counts_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/storage_lengths_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/storage_lengths_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/secondary_lengths_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/secondary_lengths_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/transient_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/transient_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_meta_stamps_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_meta_stamps_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_residue_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_residue_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/listener_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/listener_record_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/frame_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/frame_record_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/image_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/image_record_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/css_rule_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/css_rule_record_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doctype_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doctype_record_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/attr_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/attr_record_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/attr_pool_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/attr_pool_record_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/css_var_window_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/css_var_window_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/dispatch_path_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/dispatch_path_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/slot_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/slot_record_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/free_slot_value_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/free_slot_value_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/image_src_range_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/image_src_range_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/atom_bucket_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/atom_bucket_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/semantic_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/semantic_record_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/style_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/style_record_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/node_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/node_record_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/tab_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/tab_record_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/css_rule_text_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/css_rule_text_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doctype_text_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doctype_text_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/style_text_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/style_text_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/attr_text_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/attr_text_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/remaining_slice_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/remaining_slice_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/semantic_text_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/semantic_text_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/varsub_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/varsub_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/decoded_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/decoded_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/stress_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/stress_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/outbuf_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/outbuf_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/core_snapshot.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/core_snapshot
+gcc -O1 -g -Wall -Wextra -DHOKKA_WITH_V8 -Ibuild -Ihost -Icore judges/multidoc/v8_forged_handle_test.c build/libhokka_v8.a build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lcurl -lstdc++ -lpthread -ldl -lm -o build/v8_forged_handle_test
+./build/two_docs_test fixtures/welcome.html
+chrome cycles: private 5656 KiB after 20, 5656 KiB after 200 (growth 0 KiB)
+two_docs (#206) PASS: page 142 items, chrome 7 items, isolation and close verified
+./build/scene_doc_id_test fixtures/welcome.html
+scene_doc_id (#206) PASS: page items doc_id 0, chrome items doc_id 1
+./build/ledger_doc_bytes_test fixtures/welcome.html
+ledger_doc_bytes (#206) PASS: page=39781 chrome=2608 bytes, close returns 0
+./build/node_doc_id_test fixtures/welcome.html
+node_doc_id (#206) PASS: page nodes/attrs doc 0, chrome nodes/attrs doc 1, selection-independent
+./build/sem_doc_id_test fixtures/welcome.html
+sem_doc_id (#206) PASS: page semantic nodes doc_id 0, chrome semantic nodes doc_id 1
+./build/node_info_doc_test fixtures/welcome.html
+node_info_doc (#206) PASS: node_info resolves in the handle's owning document, selection-independent
+./build/node_read_doc_test fixtures/welcome.html
+node_read_doc (#206) PASS: node reads resolve in the handle's owning document, selection-independent
+./build/node_write_doc_test fixtures/welcome.html
+node_write_doc (#206) PASS: node writes resolve in the handle's owning document, selection-independent
+./build/handle_route_doc_test fixtures/welcome.html
+handle_route_doc (#206) PASS: create_element, listener_add and semantic refs resolve in the handle's document
+./build/dispatch_route_doc_test fixtures/welcome.html
+dispatch_route_doc (#206) PASS: dispatch begin/next/end and listener_remove resolve in the owning document
+./build/dispatch_teardown_doc_test fixtures/welcome.html
+dispatch_teardown_doc (#206) PASS: dispatch teardown resolves in the frame's document
+./build/doc_query_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/doc_state_route_doc_test fixtures/welcome.html
+INFO timings legacy page html=758.200684 css=30.225098 layout=138.792969
+RESULT PASS
+./build/pointer_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/doc_lifecycle_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/scene_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/residue_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/stage_timings_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/content_height_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/root_mint_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/create_node2_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/append_css_width_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/image_full_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/viewport_height_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/image_dims_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/viewport_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/root_font_size_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/doc_mode_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/preferred_dark_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/semantic_epoch_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/budget_bytes_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/sandbox_limits_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/doc_meta_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/doc_charset_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/canvas_bg_node_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/hover_node_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/focused_node_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/selection_active_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/hover_rules_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/dirty_flags_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/selection_endpoint_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/trampoline_counters_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/dispatch_counters_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/collection_counts_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/storage_lengths_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/secondary_lengths_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/transient_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/doc_meta_stamps_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/doc_residue_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/listener_record_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/frame_record_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/image_record_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/css_rule_record_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/doctype_record_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/attr_record_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/attr_pool_record_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/css_var_window_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/dispatch_path_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/slot_record_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/free_slot_value_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/image_src_range_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/atom_bucket_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/semantic_record_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/style_record_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/node_record_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/tab_record_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/css_rule_text_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/doctype_text_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/style_text_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/attr_text_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/remaining_slice_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/semantic_text_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/varsub_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/decoded_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/stress_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/outbuf_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/semarena_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/core_snapshot fixtures/welcome.html
+welcome.html dom=afd8f0618564a522 scene=4ca1509b333d7406 sem=efd68a939062bed7 n=142
+./build/v8_forged_handle_test
+[{"level":"info","message":"PROBE own alive=1 tag=p text=page-own-text","source":"inline-script-1","line":1,"col":53,"null_origin_expr":"","stack":""},{"level":"info","message":"PROBE forged scan done","source":"inline-script-1","line":1,"col":1299,"null_origin_expr":"","stack":""}][{"level":"info","message":"PROBE chrome own tag=input val=chrome-secret-value text=chrome-tab-text","source":"inline-script-1","line":1,"col":49,"null_origin_expr":"","stack":""}][{"level":"info","message":"PROBE own alive=1 tag=p text=page-own-text","source":"inline-script-1","line":1,"col":53,"null_origin_expr":"","stack":""},{"level":"info","message":"PROBE forged scan done","source":"inline-script-1","line":1,"col":1299,"null_origin_expr":"","stack":""}][{"level":"info","message":"PROBE chrome own tag=input val=chrome-secret-value text=chrome-tab-text","source":"inline-script-1","line":1,"col":49,"null_origin_expr":"","stack":""}]v8_forged_handle (#206/#19) PASS: page JS forged chrome handles read empty and write nothing
+judges/multidoc/doc_query_route_doc_test.c: In function ‘main’:
+judges/multidoc/doc_query_route_doc_test.c:412:89: warning: ‘%s’ directive output may be truncated writing up to 255 bytes into a region of size 204 [-Wformat-truncation=]
+  412 |     snprintf(label, sizeof(label), "focus_op SUBMIT page form from page selection (got '%s')", got);
+      |                                                                                         ^~     ~~~
+judges/multidoc/doc_query_route_doc_test.c:412:5: note: ‘snprintf’ output between 55 and 310 bytes into a destination of size 256
+  412 |     snprintf(label, sizeof(label), "focus_op SUBMIT page form from page selection (got '%s')", got);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/doc_state_route_doc_test.c: In function ‘main’:
+judges/multidoc/doc_state_route_doc_test.c:327:82: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 211 [-Wformat-truncation=]
+  327 |     snprintf(label, sizeof(label), "text title(page) from chrome selection (got '%s')", buf);
+      |                                                                                  ^~     ~~~
+judges/multidoc/doc_state_route_doc_test.c:327:5: note: ‘snprintf’ output between 48 and 8239 bytes into a destination of size 256
+  327 |     snprintf(label, sizeof(label), "text title(page) from chrome selection (got '%s')", buf);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/doc_state_route_doc_test.c:331:84: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 209 [-Wformat-truncation=]
+  331 |     snprintf(label, sizeof(label), "text title(chrome) from chrome selection (got '%s')", buf);
+      |                                                                                    ^~     ~~~
+judges/multidoc/doc_state_route_doc_test.c:331:5: note: ‘snprintf’ output between 50 and 8241 bytes into a destination of size 256
+  331 |     snprintf(label, sizeof(label), "text title(chrome) from chrome selection (got '%s')", buf);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/pointer_route_doc_test.c: In function ‘main’:
+judges/multidoc/pointer_route_doc_test.c:357:74: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 219 [-Wformat-truncation=]
+  357 |     snprintf(label, sizeof(label), "page selection text names page (got '%s')", buf);
+      |                                                                          ^~     ~~~
+judges/multidoc/pointer_route_doc_test.c:357:5: note: ‘snprintf’ output between 40 and 8231 bytes into a destination of size 256
+  357 |     snprintf(label, sizeof(label), "page selection text names page (got '%s')", buf);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/pointer_route_doc_test.c:375:78: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 215 [-Wformat-truncation=]
+  375 |     snprintf(label, sizeof(label), "chrome selection text names chrome (got '%s')", buf);
+      |                                                                              ^~     ~~~
+judges/multidoc/pointer_route_doc_test.c:375:5: note: ‘snprintf’ output between 44 and 8235 bytes into a destination of size 256
+  375 |     snprintf(label, sizeof(label), "chrome selection text names chrome (got '%s')", buf);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/pointer_route_doc_test.c:392:71: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 222 [-Wformat-truncation=]
+  392 |     snprintf(label, sizeof(label), "word select(page) is 'page' (got '%s')", buf);
+      |                                                                       ^~     ~~~
+judges/multidoc/pointer_route_doc_test.c:392:5: note: ‘snprintf’ output between 37 and 8228 bytes into a destination of size 256
+  392 |     snprintf(label, sizeof(label), "word select(page) is 'page' (got '%s')", buf);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c: In function ‘main’:
+judges/multidoc/doc_lifecycle_route_doc_test.c:222:20: warning: variable ‘slice’ set but not used [-Wunused-but-set-variable]
+  222 |     const uint8_t *slice = 0;
+      |                    ^~~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c: At top level:
+judges/multidoc/doc_lifecycle_route_doc_test.c:176:13: warning: ‘routed_layout’ defined but not used [-Wunused-function]
+  176 | static void routed_layout(uint32_t doc_id) {
+      |             ^~~~~~~~~~~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c:130:12: warning: ‘slice_eq’ defined but not used [-Wunused-function]
+  130 | static int slice_eq(const uint8_t *ptr, int64_t len, const char *want) {
+      |            ^~~~~~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c: In function ‘main’:
+judges/multidoc/doc_lifecycle_route_doc_test.c:250:69: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 228 [-Wformat-truncation=]
+  250 |         snprintf(label, sizeof(label), "page title is page-v2 (got '%s')", buf);
+      |                                                                     ^~     ~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c:250:9: note: ‘snprintf’ output between 31 and 8222 bytes into a destination of size 256
+  250 |         snprintf(label, sizeof(label), "page title is page-v2 (got '%s')", buf);
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c:254:61: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 214 [-Wformat-truncation=]
+  254 |                  "chrome title untouched by page load (got '%s')", buf);
+      |                                                             ^~     ~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c:253:9: note: ‘snprintf’ output between 45 and 8236 bytes into a destination of size 256
+  253 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  254 |                  "chrome title untouched by page load (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c:271:73: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 224 [-Wformat-truncation=]
+  271 |         snprintf(label, sizeof(label), "chrome title is chrome-v2 (got '%s')", buf);
+      |                                                                         ^~     ~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c:271:9: note: ‘snprintf’ output between 35 and 8226 bytes into a destination of size 256
+  271 |         snprintf(label, sizeof(label), "chrome title is chrome-v2 (got '%s')", buf);
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/scene_route_doc_test.c: In function ‘main’:
+judges/multidoc/scene_route_doc_test.c:222:62: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 213 [-Wformat-truncation=]
+  222 |                  "scene_text(chrome,0) is chrome words (got '%s')", buf);
+      |                                                              ^~     ~~~
+judges/multidoc/scene_route_doc_test.c:221:9: note: ‘snprintf’ output between 46 and 8237 bytes into a destination of size 256
+  221 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  222 |                  "scene_text(chrome,0) is chrome words (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/scene_route_doc_test.c:285:75: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 200 [-Wformat-truncation=]
+  285 |                  "page scene text is mutated after routed recompute (got '%s')", buf);
+      |                                                                           ^~     ~~~
+judges/multidoc/scene_route_doc_test.c:284:9: note: ‘snprintf’ output between 59 and 8250 bytes into a destination of size 256
+  284 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  285 |                  "page scene text is mutated after routed recompute (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/scene_route_doc_test.c:289:71: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 204 [-Wformat-truncation=]
+  289 |                  "chrome scene text untouched by page recompute (got '%s', before '%s')",
+      |                                                                       ^~
+  290 |                  buf, chrome_before);
+      |                  ~~~                                                   
+judges/multidoc/scene_route_doc_test.c:288:9: note: ‘snprintf’ output between 66 and 8512 bytes into a destination of size 256
+  288 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  289 |                  "chrome scene text untouched by page recompute (got '%s', before '%s')",
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  290 |                  buf, chrome_before);
+      |                  ~~~~~~~~~~~~~~~~~~~
+judges/multidoc/scene_route_doc_test.c:364:57: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 218 [-Wformat-truncation=]
+  364 |                  "tab_reason(page,1) is idle text (got '%s')", buf);
+      |                                                         ^~     ~~~
+judges/multidoc/scene_route_doc_test.c:363:9: note: ‘snprintf’ output between 41 and 8232 bytes into a destination of size 256
+  363 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  364 |                  "tab_reason(page,1) is idle text (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/scene_route_doc_test.c:368:68: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 207 [-Wformat-truncation=]
+  368 |                  "tab_reason(chrome,1) is opened-asleep text (got '%s')", buf);
+      |                                                                    ^~     ~~~
+judges/multidoc/scene_route_doc_test.c:367:9: note: ‘snprintf’ output between 52 and 8243 bytes into a destination of size 256
+  367 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  368 |                  "tab_reason(chrome,1) is opened-asleep text (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/residue_route_doc_test.c: In function ‘main’:
+judges/multidoc/residue_route_doc_test.c:410:59: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 216 [-Wformat-truncation=]
+  410 |                  "url_resolve(chrome) root-relative (got '%s')", buf);
+      |                                                           ^~     ~~~
+judges/multidoc/residue_route_doc_test.c:409:9: note: ‘snprintf’ output between 43 and 8234 bytes into a destination of size 256
+  409 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  410 |                  "url_resolve(chrome) root-relative (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/residue_route_doc_test.c:413:70: warning: ‘%s’ directive output may be truncated writing up to 255 bytes into a region of size 205 [-Wformat-truncation=]
+  413 |                  "page tokens bytes survive chrome url_resolve (got '%s', before '%s')",
+      |                                                                      ^~
+  414 |                  tokens_before, tokens_before);
+      |                  ~~~~~~~~~~~~~                                        
+judges/multidoc/residue_route_doc_test.c:412:9: note: ‘snprintf’ output between 65 and 575 bytes into a destination of size 256
+  412 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  413 |                  "page tokens bytes survive chrome url_resolve (got '%s', before '%s')",
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  414 |                  tokens_before, tokens_before);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/residue_route_doc_test.c:457:48: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 227 [-Wformat-truncation=]
+  457 |                  "tokens(chrome, rcdata) (got '%s')", buf2);
+      |                                                ^~     ~~~~
+judges/multidoc/residue_route_doc_test.c:456:9: note: ‘snprintf’ output between 32 and 8223 bytes into a destination of size 256
+  456 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  457 |                  "tokens(chrome, rcdata) (got '%s')", buf2);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/residue_route_doc_test.c:499:59: warning: ‘%s’ directive output may be truncated writing up to 255 bytes into a region of size 216 [-Wformat-truncation=]
+  499 |                  "page value is hi after KEY_IN_DOC (got '%s')", val);
+      |                                                           ^~     ~~~
+judges/multidoc/residue_route_doc_test.c:498:9: note: ‘snprintf’ output between 43 and 298 bytes into a destination of size 256
+  498 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  499 |                  "page value is hi after KEY_IN_DOC (got '%s')", val);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/residue_route_doc_test.c:508:45: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 230 [-Wformat-truncation=]
+  508 |                  "SUBMIT_IN_DOC(page) (got '%s')", buf);
+      |                                             ^~     ~~~
+judges/multidoc/residue_route_doc_test.c:507:9: note: ‘snprintf’ output between 29 and 8220 bytes into a destination of size 256
+  507 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  508 |                  "SUBMIT_IN_DOC(page) (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/residue_route_doc_test.c:539:47: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 228 [-Wformat-truncation=]
+  539 |                  "SUBMIT_IN_DOC(chrome) (got '%s')", buf);
+      |                                               ^~     ~~~
+judges/multidoc/residue_route_doc_test.c:538:9: note: ‘snprintf’ output between 31 and 8222 bytes into a destination of size 256
+  538 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  539 |                  "SUBMIT_IN_DOC(chrome) (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/selection_active_route_doc_test.c:136:12: warning: ‘slice_eq’ defined but not used [-Wunused-function]
+  136 | static int slice_eq(const uint8_t *p, int64_t len, const char *want) {
+      |            ^~~~~~~~
