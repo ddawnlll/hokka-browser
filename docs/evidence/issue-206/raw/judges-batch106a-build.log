@@ -1,0 +1,10 @@
+make build/fnate_route_doc_test -> build OK + RED run:
+FAIL page idx 1 failed nat5x5 dec3x7 img9: op 228 page 100 (failed-with-img_id both-dims natural bytes), op 220/227 pinned 100/1
+FAIL page idx 0 restamped failed: op 228 page 800 (idx 0 both-dims nat 20x10, idx 1 at dec_h 0), op 225 pinned 900 (dec separation)
+FAIL chrome idx 0 failed nat4x4 dec2x6: op 228 chrome 64, page pinned 800
+FAIL out-of-range failed stamp (idx 99) moves no failed-with-img_id both-dims natural bytes
+FAIL nonzero op 228 identical from chrome selection (far args ignored)
+FAIL pure reads: op 228/counts/bytes/out_buf unmoved (page selection)
+FAIL page reset: op 228 falls to 0 with cleared records, chrome pinned 64
+FAIL page reload restamps its records (ops 211/214/215/216/217/218/219/220/221/222/223/224/225/226/227/228 0); chrome pinned 64
+RESULT FAIL
