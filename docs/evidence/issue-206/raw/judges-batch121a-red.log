@@ -1,0 +1,15 @@
+FAIL page idx 0 adopted not-failed nat20x10 dec5x8 img7: op 243 page 1 at once (NO failed term here), op 209 pinned 1, op 211/222 pinned 0/0 (failed separation, inverted)
+FAIL page idx 1 failed nat5x5 dec3x7 img9: op 243 page 2 (both records carry img_ids), op 209 pinned 2, op 222 pinned 1 (failed separation)
+FAIL page idx 1 failed img0 nat9x1 dec2x3: op 243 page 1 (idx 1 falls at img_id 0, adopted idx 0 stands - the img_id term), op 211 pinned 1, op 209 pinned 1
+FAIL page idx 1 failed img4 nat0x5 dec3x7: op 243 page 2 in full (NO nat-nonzero terms here), op 218 pinned 0, op 222 pinned 1 (nat separation)
+FAIL page idx 1 failed nat5x0: op 243 page 2 in full (nat_h 0 likewise, NO nat-nonzero terms here), op 239 pinned 84
+FAIL page idx 1 failed img4 nat5x5 dec0x9: op 243 page 2 in full (NO dec-nonzero terms here), op 213 pinned 1 (dec separation)
+FAIL page idx 1 failed img4 nat5x5 dec3x0: op 243 page 2 in full (dec_h 0 likewise, NO dec-nonzero terms here), op 225 pinned 100
+FAIL page idx 0 restamped failed: op 243 page 2 (failed toggle moves nothing here - NO failed term), op 211/222 pinned 2/2
+FAIL chrome idx 0 failed nat4x4 dec2x6: op 243 chrome 1, page pinned 2
+FAIL out-of-range stamp (idx 99) moves no with-img_id count
+FAIL nonzero op 243 identical from chrome selection (far args ignored)
+FAIL pure reads: op 243/counts/bytes/out_buf unmoved (page selection)
+FAIL page reset: op 243 falls to 0 with cleared records, chrome pinned 1
+FAIL page reload restamps its records (ops 211/214/215/216/217/218/219/220/221/222/223/224/225/226/227/228/229/230/231/232/233/234/235/236/237/238/239/240/241/242/243 0); chrome pinned 1
+RESULT FAIL
