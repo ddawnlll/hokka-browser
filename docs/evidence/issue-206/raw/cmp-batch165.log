@@ -1,0 +1,4 @@
+batch164 failures: [('urltestdata[822]: "http://example.org/test?%GH" @ null', 'FAIL'), ('urltestdata[872]: "foo://host/dir/? !\\"$%&\'()*+,-./:;<=>?@[\\\\]^_`{|}~" @ null', 'FAIL'), ('urltestdata[873]: "wss://host/dir/? !\\"$%&\'()*+,-./:;<=>?@[\\\\]^_`{|}~" @ null', 'FAIL')]
+batch165 failures: [('urltestdata[822]: "http://example.org/test?%GH" @ null', 'FAIL'), ('urltestdata[872]: "foo://host/dir/? !\\"$%&\'()*+,-./:;<=>?@[\\\\]^_`{|}~" @ null', 'FAIL'), ('urltestdata[873]: "wss://host/dir/? !\\"$%&\'()*+,-./:;<=>?@[\\\\]^_`{|}~" @ null', 'FAIL')]
+identical modulo duration: True
+{'discovered_html': 0, 'selected_subtests_and_tests': 915, 'executed': 915, 'passed': 912, 'failed': 3, 'crashed': 0, 'timed_out': 0, 'unsupported': 0, 'infra_error': 0, 'not_run': 0}
