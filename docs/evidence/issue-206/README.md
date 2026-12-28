@@ -9705,3 +9705,117 @@ raw/judges-batch158-wpt.log, raw/judges-batch158-wpt.json,
 raw/judges-batch158-wpt.html, raw/cmp-batch158.py/.log,
 raw/probe-batch158.c/log, raw/run-batch158.py.
 raw/judges-batch158-<family>.log (66 prior-family re-runs).
+
+## Batch 159 (#206): op 281 — total decoded-gated decoded bytes
+
+Numeric op 281 on `hokka_doc_state_op` sums dec_w*dec_h*4 over
+records with `dec_w != 0` AND `dec_h != 0` — NO failed term,
+NO img_id term, NO nat-nonzero terms (the ungated twin of
+batch-143 op 265's unfailed decoded-gated decoded bytes and
+op 236's failed twin on the same gate; the ungated parent of
+ops 236/248/265; the decoded-charge twin of batch-158 op 280
+on the same gate; separated from the ungated parent op 250 by
+the dec terms).
+Until op 281 a host auditing image adoption could weigh the
+unfailed records at decoded dims at decoded dims (op 265 —
+the same stamps weigh 160 there while weighing 244 here once
+a failed record stands at decoded dims), weigh the failed
+records at decoded dims at decoded dims (op 236 — the same
+stamps weigh 84 there while weighing 244 here), weigh every
+with-img_id record at decoded dims at decoded dims (op 248 —
+identical figures here wherever every decoded-gated record
+carries an img_id; separated at the img_id-0 stamp, where
+op 248 falls to 160 while this sum holds at 184, its 24
+decoded bytes counted here alone), weigh every record at
+decoded dims with no gate at all (op 250 — a record behind
+dec_w 0 charges a zero decoded term there while falling
+here), weigh every record at both dims at decoded dims
+(op 255 — additionally demanding natural dims: a record at
+nat_w 0 falls there while weighing here), weigh the records
+at decoded dims at natural dims ungated (op 280 — the
+natural-charge twin on this gate: the same stamps weigh 800
+there while weighing 160 here), and count the records at
+decoded dims (op 251) yet never how many DECODED bytes the
+records at decoded dims weigh with no other term.
+This sum resolves op 265 + op 236 == op 281 on EVERY stamp
+(pinned 160+0==160 with the adopted record, 160+84==244
+with one record failed at nat 5x5 dec 3x7 img 9,
+160+24==184 at img_id 0 — the partition HOLDS there against
+op 248 at 160, the pinned img_id separation: the img_id-0
+failed record weighs its 24 decoded bytes here and under
+op 236 alone while standing 0 under the img_id-gated parent
+— beside op 274 + op 242 == 800 == op 244 and
+op 280 == op 264 + op 235 == 800 == op 247 partitioning at
+their parents at the same stamps — 160+84==244 at nat_w 0
+and nat_h 0 (NO nat term gates this sum: the nat-zero failed
+record weighs its 84 decoded bytes here in full beside
+op 280 falling to 800 on its zero natural term — the nat
+separation) — 160+0==160 at dec_w 0 and dec_h 0 (the dec
+gate drops the failed record here and in both split twins
+alike — beside op 280 at 800 with idx 0 alone weighing
+there) — 0+160==160 with idx 0 restamped failed (idx 0
+failed at decoded dims still weighs here in full beside
+idx 1 behind dec_h 0 dropped by the dec gate) — and
+0+48==48 in chrome (the failed chrome record weighs here
+at once)).
+Pure, keyed by nothing.
+
+Probe-verified (probe-batch159.c/.log, op 265/op 236/op 248
+pins): fresh 0/0 (op 256 at 2/1); idx0 adopted not-failed:
+160 with op 265 pinned 160, op 236 pinned 0, op 248 pinned
+160 (partition 160+0==160, op 280 pinned 800); idx1 failed
+img9 nat5x5 dec3x7: 244 with op 265 pinned 160, op 236
+pinned 84, op 248 pinned 244 (partition 160+84==244,
+op 280 pinned 900); failed img0 nat9x1 dec2x3: 184 with
+op 236 pinned 24, op 248 pinned 160 (partition HOLDS
+160+24==184 against op 248 at 160 — the pinned img_id
+separation, op 280 pinned 836); failed img4 nat0x5 /
+nat5x0: 244 still each in full with op 236 pinned 84,
+op 248 pinned 244 (NO nat term — the nat separation beside
+op 280 falling to 800); failed img4 dec0x9 / dec3x0: 160
+still each with op 236 pinned 0 (the dec gate drops the
+failed record here — op 280 pinned 800 there); idx0
+restamp failed: 160 still with ops 265/236 pinned 0/160 —
+the failed toggle moves nothing here (partition 0+160==160;
+idx 1 behind dec_h 0 still falling here by the dec gate,
+op 280 pinned 800); chrome failed img11 nat4x4 dec2x6: 48
+with ops 236/248 pinned 48/48, op 265 pinned 0 (partition
+0+48==48, op 280 pinned 64); OOR stamps move nothing;
+dom_reset gated 0, reload restores the zero sum with
+op 256 back to 2 and chrome still weighing its failed
+record's 48 here.
+Fresh cores with the totaldecdecb titles: page 1376 /
+chrome 1278 (probe-batch159).
+Ops 0-280 untouched. No `__hk_*` prim (#19, grep-verified: 0
+matches for hokka_doc_state_op in host/js_prims.c). Wired into
+multidoc-test (RED judge 071a425).
+
+Verified (Linux, base 071a425 RED): RED pre-fix
+RESULT FAIL exit 1 (13 legs, judges-batch159a-red.log);
+totaldecdecb RESULT PASS;
+multidoc-test PASS (144 RESULT PASS legs incl.
+core_snapshot, 0 FAIL); prior image-family judges re-run
+PASS (67, incl. totaldecnatb + unfailedidnatcnt);
+v8-judge ALL V0 REAL-V8 JUDGES PASSED (deps reused from
+build/cargo127; core changed, V8 deps unchanged);
+page-click exit 0; form-input ALL PASS; pointer-selection
+RESULT: all checks passed; citations PASS (2223 verified);
+regression_gate --help exit 0 + --self-test PASS;
+WPT url (--hokka-only) 912/915, 3 failed, 0 crashed/timed_out
+(identical to batch158 modulo duration/time).
+Full regression_gate not re-run (pre-existing m2_net denial
+failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch159*.log. #206 stays OPEN.
+Not pushed to main.
+
+Raw logs: raw/judges-batch159a-red.log,
+raw/judges-batch159-totaldecdecb.log (in multidoc log),
+raw/judges-batch159-multidoc.log, raw/judges-batch159-v8.log,
+raw/judges-batch159-pageclick.log, raw/judges-batch159-forminput.log,
+raw/judges-batch159-pointersel.log, raw/judges-batch159-citations.log,
+raw/judges-batch159-rg-help.log, raw/judges-batch159-rg-selftest.log,
+raw/judges-batch159-wpt.log, raw/judges-batch159-wpt.json,
+raw/judges-batch159-wpt.html, raw/cmp-batch159.py/.log,
+raw/probe-batch159.c/log, raw/run-batch159.py,
+raw/impl-batch159.py, raw/gh-comment159.py.
+raw/judges-batch159-<family>.log (67 prior-family re-runs).
