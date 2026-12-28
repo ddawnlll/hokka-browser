@@ -396,6 +396,30 @@ fn failed_adopted_decoded_image_count(eng: Engine&) -> u64 {
     }
     b
 }
+
+// Failed∩adopted NATURAL-image BYTES (RGBA8 per pixel): the
+// natural-dims byte twin of `failed_adopted_image_count`
+// (batch 98, #206). Under the EXACT intersection gate (failed
+// != 0 AND img_id/nat_w/nat_h nonzero — NO dec term), each
+// passing record charges `nat_w*nat_h*4`. The intersection
+// separates "failed AND adopted — the overlap record weighed"
+// from op 214's failed-family sum (which still charges a failed
+// record at img_id 0 — pinned separation) and from op 194's
+// adopted-family sum (which still charges an adopted not-failed
+// record — pinned separation); a zero natural dim drops the
+// record with both parent sums, while a zero decoded dim leaves
+// it standing (the dec separation — the record still charges
+// here while `failed_adopted_decoded_image_count` op 219 falls).
+fn failed_adopted_natural_image_bytes(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        let im .= eng.images[i];
+        if im.failed != 0 && im.img_id != 0 && im.nat_w != 0 && im.nat_h != 0 {
+            b += ((im.nat_w as u64) * (im.nat_h as u64)) * 4;
+        }
+    }
+    b
+}
 // Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
 // into the fused total for the selected engine (batch 91, #206).
 fn tab_gpu_bytes_total(eng: Engine&) -> u64 {

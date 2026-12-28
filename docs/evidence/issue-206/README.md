@@ -5786,3 +5786,84 @@ raw/judges-batch97-wpt.json, raw/judges-batch97-wpt.html,
 raw/judges-batch97a-jsprims-grep.log (RED commit),
 raw/judges-batch97-bothdec-build.log, raw/cmp-batch97.py,
 raw/cmp-batch97.log, raw/probe-batch97.c/log.
+
+## Batch 98 — per-document failed∩adopted natural-image bytes resolve in named document
+
+The failed∩adopted NATURAL-image BYTES had no aggregate read on
+the batch-16 numeric multiplex: batch 87 routed the natural-dims
+adopted bytes (op 194, `nat_w*nat_h*4` under the
+img_id/nat_w/nat_h gate), batch 90 its COUNT (op 209), batch
+91 the failed COUNT (op 211, `failed != 0` under no other
+term), batch 92 the decoded-dims twins for the ADOPTED family
+(ops 212/213), batch 93 the failed-family BYTES (ops 214/215),
+batch 94 the failed family's DECODED count (op 216, failed
+gate PLUS both dec dims nonzero), batch 95 the failed family's
+NATURAL count (op 217, failed gate PLUS both nat dims nonzero,
+NO `img_id` term), batch 96 the failed∩adopted count
+(op 218, failed gate INTERSECTED with the adopted gate — NO dec
+term) and batch 97 its DECODED count (op 219, the same
+intersection PLUS both dec dims nonzero), but neither
+document's failed∩adopted natural BYTES — the `nat_w*nat_h*4`
+cost of the records standing under BOTH gates at once — were
+answered anywhere: a host auditing the batch-96 pinned overlap
+could count its records (ops 218/219), weigh the failed family
+(op 214) and the adopted family (op 194) yet never the
+overlap's own natural-dim cost, because op 214 charges a
+failed record at img_id 0 indistinguishably (no `img_id`
+term) and op 194 charges an adopted not-failed record
+indistinguishably (no `failed` term). New numeric op 220 on
+`hokka_doc_state_op` answers the sum of `nat_w*nat_h*4` over
+records passing the exact `failed_image_count` gate
+(`failed != 0`) INTERSECTED with the exact
+`adopted_image_count` gate (`img_id != 0` AND `nat_w != 0` AND
+`nat_h != 0` — NO dec term). The read is PURE (never a decode,
+restamp, format, or dirty stamp; probe-verified: fresh loads
+answer 0, an adopted not-failed stamp leaves it at 0 while
+op 194 answers 800 — the failed-term control, routed
+image-op-4 stamps otherwise move it in the stamped document
+only — page failed nat 5x5 dec 3x7 img 9: 100 while op 214
+answers 100 and op 194 answers 900, the pinned overlap weighed
+at natural dims for the first time; restamp failed img 0
+nat 9x1 dec 2x3: 0 while op 214 stays pinned 36 and op 216/217
+stay pinned 1/1, the img_id separation; restamp failed img 4
+nat 0x5: 0 while op 211 stays 1 and op 215/216 stay 84/1 —
+nat_w 0 zeroes the byte term, probe-verified; restamp nat
+5x0: 0 — nat_h 0 likewise; restamp failed img 4 nat 5x5 dec
+0x9: 100 while op 219 stays pinned 0 and op 218 climbs to 1 —
+the dec separation, NO dec term pinned; restamp idx 0 to
+failed: 900 while op 194/209/212/213 stay pinned 900/2/160/1;
+chrome failed nat 4x4 dec 2x6: 64 with op 194/212 at 64/48;
+out-of-range stamps move nothing; `dom_reset` clears the
+records to gated 0). Ops 0-219 untouched (ops
+194/209/211/214/218/219 keep their gates — pinned). No `__hk_*`
+prim (#19, grep-verified). Wired into multidoc-test.
+
+Verified (Linux, bases e6c411c/ed2f585): RED pre-fix RESULT
+FAIL exit 1 (9 legs, all op-220 legs; fresh/selection/
+adopted-control/img0/nat0/legacy pins pass);
+bothnat_route_doc RESULT PASS; multidoc-test PASS (84 RESULT
+PASS legs, core_snapshot unchanged
+afd8f0618564a522/4ca1509b333d7406/efd68a939062bed7); prior
+image-family judges re-run PASS (failimg/faildec/failnat/
+decimg/bothimg/bothdec); v8-judge ALL V0 REAL-V8 JUDGES PASSED
+(10/10); page-click exit 0; form-input ALL PASS;
+pointer-selection all checks passed; citations 1803 PASS;
+regression_gate --help exit 0 + --self-test PASS; WPT url
+(--hokka-only) 912/915, 3 failed, 0 crashed/timed_out (JSON
+identical to batch 97 modulo duration keys, verified
+programmatically). Full regression_gate not re-run
+(pre-existing m2_net denial failure since batch 51,
+unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch98*.log. #206 stays
+OPEN (variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch98a-red.log,
+raw/judges-batch98-bothnat.log, raw/judges-batch98-multidoc.log,
+raw/judges-batch98-v8.log, raw/judges-batch98-pageclick.log,
+raw/judges-batch98-forminput.log, raw/judges-batch98-pointersel.log,
+raw/judges-batch98-citations.log, raw/judges-batch98-rg-help.log,
+raw/judges-batch98-rg-selftest.log, raw/judges-batch98-wpt.log,
+raw/judges-batch98-wpt.json, raw/judges-batch98-wpt.html,
+raw/judges-batch98a-jsprims-grep.log (RED commit),
+raw/judges-batch98-bothnat-build.log, raw/cmp-batch98.py,
+raw/cmp-batch98.log, raw/probe-batch98.c/log.
