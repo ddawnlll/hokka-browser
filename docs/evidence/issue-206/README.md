@@ -3184,3 +3184,79 @@ raw/judges-batch53-v8judge.log, raw/judges-batch53-misc.log,
 raw/judges-batch53-rg-help.log, raw/judges-batch53-rg-selftest.log,
 raw/judges-batch53-wpt.log, raw/judges-batch53-wpt.json,
 raw/judges-batch53-wpt.html, raw/judges-batch53-jsprims-grep.log.
+
+Batch 54 (this commit, bases `fe5018c`/`68dce52`+`fa336a1`): ops
+101-111 on `hokka_doc_state_op` answer the named document's
+dispatch frame RECORDS (`DispatchFrame` in `eng.frames`,
+core/types.goose), keyed by the record index in arg1 (the
+batch-16 op-28 / batch-53 precedent) — op 101 the plain
+per-engine `frame_id` (chrome stores plain ids and tags only on
+the way out, the batch-53 idiom), op 102 the event-kind word
+handed to `dispatch_begin`, op 103 the raw `target` slot word,
+op 104 `path_start`, op 105 `path_len`, op 106 `path_idx`,
+op 107 `phase` (1 capture / 2 target / 3 bubble), op 108
+`lis_cursor`, op 109 `lis_limit` (the begin-time listener
+snapshot), op 110 `stopped` and op 111 `canceled`. Batch 53
+closed the named-document reads of the `Listener` records but
+the frame fields behind them still had NO named-document read:
+batch 47 routed only the frame count (op 45), batch 45 the
+next-frame-id counter (op 40), and the batch-14 frame_op
+multiplex answers depth, counters and the mutating teardown
+ops — never the stored field words — while probing by
+`dispatch_next` itself advances `path_idx`/`phase`/`lis_cursor`,
+so a host composing page+chrome under one selection could not
+audit either document's in-flight dispatches without disturbing
+them. All eleven reads are pure (a read never counts as an
+orphan poll); out-of-range indices (including the at-length
+index of a closed document) answer 0 for every field; ops
+0-100 keep exact semantics. `dom_reset` clears `eng.frames`
+(and restamps `next_frame_id` to 1), so a closed document
+answers 0 eleven times over and reloads re-mint frame ids from
+1 in that document only. No `__hk_*` prim exposes it (#19,
+grep-verified host/js_prims.c: 0). New judge
+`judges/multidoc/frame_record_route_doc_test.c` (RED `68dce52`:
+9 FAIL legs, exit 1; leg 2 amended in `fa336a1` to pin the
+probe-observed `dispatch_next` cursor walk — one next() on the
+deep-target frame exhausts without delivering the bubble
+listener (committed walk behaviour, delivery pinned by
+dispatch_route_doc) and moves `lis_cursor` 0->1 / phase into the
+exhausted walk, RED log regenerated against the amended judge;
+GREEN after the fix): record 0 of each document named (plain
+id, kind, target slot, frozen slice, capture start), next-advance
+moving only the named document's cursor fields, stop/cancel
+stamps readable, nested record 1 with `path_start` past record
+0's slice, ends popping cleanly per document, pure-read control
+(including orphan counters), resets clearing the named document
+only with ids re-minting from 1, unknown doc/op/index answering
+0 mutating nothing, batch-16/40/45 reads re-pinned.
+
+Verified (Linux, bases fe5018c/68dce52+fa336a1): RED pre-fix
+RESULT FAIL exit 1 (9 legs); `frame_record_route_doc` RESULT
+PASS; `make multidoc-test` PASS (40 RESULT PASS legs, two_docs
+200 cycles growth 0 KiB, v8_forged_handle PASS, core_snapshot
+unchanged dom `afd8f0618564a522` scene `4ca1509b333d7406` sem
+`efd68a939062bed7`); `make v8-judge` ALL V0 PASS (10/10; run
+with `CARGO_TARGET_DIR` pinned to this worktree's target dir —
+the shared default resolves this worktree's `host/v8-host`
+manifest against the primary tree's `build/`); `make
+page-click-test` exit 0; `make form-input-test` ALL PASS;
+`make pointer-selection-test` all checks passed; `make
+citations` PASS (1555); `regression_gate --help` exit 0 +
+`--self-test` PASS; WPT url (--hokka-only) 912/915 identical to
+batch-53 baseline (suites differ only in `hokka_duration_ms`),
+0 crashed/timed-out. Full `regression_gate` not re-run this
+batch (the pre-existing m2_net denial-case failure documented
+since batch 51 is unrelated; wpt_regression_gate was PASS at
+batch 52).
+Evidence: docs/evidence/issue-206/raw/judges-batch54*.log.
+#206 stays OPEN: the variable-document record stage remains;
+#243 blocked on it. Not pushed to main.
+
+Raw logs: raw/judges-batch54-red.log,
+raw/judges-batch54-multidoc.log,
+raw/judges-batch54-citations.log,
+raw/judges-batch54-v8judge.log, raw/judges-batch54-misc.log,
+raw/judges-batch54-rg-help.log, raw/judges-batch54-rg-selftest.log,
+raw/judges-batch54-wpt.log, raw/judges-batch54-wpt.json,
+raw/judges-batch54-wpt.html, raw/judges-batch54-jsprims-grep.log,
+raw/judges-batch54-frame.log.

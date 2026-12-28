@@ -2736,6 +2736,42 @@ export fn hokka_ledger_doc_bytes(doc_id: u32) -> u64 {
 // document answers 0 six times over and reloads re-mint ids from
 // 1 in that document only. Ops 0-94 keep their exact pinned
 // semantics.
+// Batch 54 fills ops 101-111: the named document's dispatch frame
+// RECORDS (`DispatchFrame` in eng.frames, core/types.goose) keyed
+// by the record index in arg1 (the batch-16 op-28 / batch-53
+// precedent) — op 101 the plain per-engine `frame_id` (chrome
+// stores plain ids and tags only on the way out, the batch-53
+// idiom, so op 101 answers the untagged counter and the tagged
+// mint minus DOC_CHROME_TAG), op 102 the event-kind word handed
+// to `dispatch_begin`, op 103 the raw `target` slot word (the
+// target's generational slot stamped at begin; a destroyed
+// target's slot word still answers here — the batch-52
+// raw-residue idiom), op 104 `path_start` (start index of this
+// frame's frozen slice in `dispatch_path`), op 105 `path_len`
+// (frozen ancestor count), op 106 `path_idx` (live cursor into
+// the frozen path), op 107 `phase` (1 capture / 2 target / 3
+// bubble; the `PHASE_*` words of core/types.goose), op 108
+// `lis_cursor` (live listener-scan cursor), op 109 `lis_limit`
+// (the dispatch-wide listener snapshot recorded at begin —
+// listeners past it are never invoked in this dispatch,
+// core/dispatch.goose), op 110 `stopped` (the
+// `dispatch_stop_frame` stamp) and op 111 `canceled` (the
+// `dispatch_cancel_frame` stamp). Until op 101 none of the
+// eleven fields had a named-document read: batch 47 routed only
+// the frame count (op 45), batch 45 the next-frame-id counter
+// (op 40), and the batch-14 frame_op multiplex answers depth,
+// counters and the mutating teardown ops — never the stored
+// field words — while probing by `dispatch_next` itself advances
+// `path_idx`/`phase`/`lis_cursor`, so a host composing
+// page+chrome under one selection could not audit either
+// document's in-flight dispatches without disturbing them.
+// Out-of-range indices (including the at-length index of a
+// closed document) answer 0 for every field; all eleven reads
+// are pure (a read never counts as an orphan poll); `dom_reset`
+// clears `eng.frames` (and restamps `next_frame_id` to 1), so a
+// closed document answers 0 eleven times over and reloads
+// re-mint frame ids from 1 in that document only. Ops 0-100 keep
+// their exact pinned semantics.
 export fn hokka_doc_state_op(op: u32, doc_id: u32, arg1: u32, arg2: u32, arg_bytes: u64) -> u64 {
     if doc_id == DOC_PAGE {
         return hokka_doc_state_op__doc(eng_page, op, arg1, arg2, arg_bytes);
@@ -3061,6 +3097,39 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
             return 0;
         }
         if rec.removed { return 1; }
+        return 0;
+    }
+    // Batch 54 (#206): the dispatch frame RECORDS by DOCUMENT,
+    // keyed by the record index in arg1 (the batch-16 op-28 /
+    // batch-53 precedent). Op 101 answers the plain per-engine
+    // `frame_id` (chrome stores plain ids; the DOC_CHROME_TAG
+    // rides only the minted return of `dispatch_begin`, the
+    // batch-13/53 idiom), op 102 the event-kind word, op 103 the
+    // raw `target` slot word, op 104 `path_start`, op 105
+    // `path_len`, op 106 `path_idx`, op 107 `phase`, op 108
+    // `lis_cursor`, op 109 `lis_limit` (the begin-time listener
+    // snapshot), op 110 `stopped` and op 111 `canceled`. All
+    // eleven reads are pure (never an orphan poll); out-of-range
+    // indices answer 0 for every field, and `dom_reset` clears
+    // `eng.frames`, so a closed document answers 0 eleven times
+    // over.
+    if op >= 101 && op <= 111 {
+        if arg1 >= eng.frames.len { return 0; }
+        let frame .= eng.frames[arg1];
+        if op == 101 { return frame.frame_id as u64; }
+        if op == 102 { return frame.kind as u64; }
+        if op == 103 { return frame.target as u64; }
+        if op == 104 { return frame.path_start as u64; }
+        if op == 105 { return frame.path_len as u64; }
+        if op == 106 { return frame.path_idx as u64; }
+        if op == 107 { return frame.phase as u64; }
+        if op == 108 { return frame.lis_cursor as u64; }
+        if op == 109 { return frame.lis_limit as u64; }
+        if op == 110 {
+            if frame.stopped { return 1; }
+            return 0;
+        }
+        if frame.canceled { return 1; }
         return 0;
     }
     0
