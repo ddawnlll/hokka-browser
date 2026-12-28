@@ -3248,6 +3248,59 @@ fn total_natural_decoded_image_bytes(eng: Engine&) -> u64 {
     }
     b
 }
+// TOTAL image RECORD count: every record in `images` (`eng.images.len`
+// itself — NO failed term, NO img_id term, NO nat terms, NO dec
+// terms) — the ungated twin of `unfailed_image_count` op 256
+// and `failed_image_count` op 211, exactly as
+// `total_natural_image_bytes` op 249 stands as the ungated
+// parent inside the ungated family; this count is the ungated
+// parent of ops 211/243/256 and the count twin of
+// `total_natural_image_bytes` op 249 on the charge inside the
+// ungated family (batch 162, #206).
+// The rw partition equality with op 5 (this count resolves
+// op 256 + op 211 == op 284 == op 5 on EVERY stamp — pinned
+// 2+0==2 on a fresh load, 2+0==2 with the adopted record,
+// 1+1==2 with one record failed at nat 5x5 dec 3x7 img 9,
+// 1+1==2 at img_id 0 — the partition HOLDS at the img_id-0
+// stamp against op 243 at 1, the pinned img_id separation
+// arriving from the ungated side: the img_id-0 failed record
+// counts here and under op 211 alone while standing 0 under
+// the img_id-gated parent op 243, beside
+// op 274 + op 242 == 800 == op 244 and
+// op 280 == op 264 + op 235 == 836 == op 249 partitioning at
+// their parents at the same stamps — 1+1==2 at nat_w 0 and
+// nat_h 0 (NO nat term gates this count: the nat-zero failed
+// record still counts here beside op 252 falling to 1 on its
+// nat gate — the nat separation, inverse of batch161) —
+// 1+1==2 at dec_w 0 and dec_h 0 (NO dec term gates this
+// count: the dec-zero failed record still counts here beside
+// op 251 falling to 1 on its dec gate — the dec separation,
+// inverse of batch161) — 0+2==2 with idx 0 restamped failed
+// (idx 0 failed still counts here in full beside idx 1 behind
+// dec_h 0 still counted here) — and 0+1==1 in chrome); the
+// failed-word separation from op 256 (once any record stands
+// failed, op 256 falls to 1 total while this count stands at
+// 2; with the adopted record restamped failed op 256 stands
+// at 0 while this count stands at 2 — the failed toggle moves
+// op 256 and leaves this count untouched); the img_id
+// separation from op 243 (identical figures on every stamp
+// where every record carries an img_id — separated
+// structurally by the img_id term there against the ungated
+// gate here, and pinned apart at the img_id-0 stamp: op 243
+// falls to 1 while this count holds at 2); the dims-gate
+// separations from ops 251/252/253 (a fresh record at zero
+// dims counts here at once while ops 251/252/253 stand at 0 —
+// pinned at load 2/1 here against 0/0 there; a record behind
+// nat_w 0 still counts here while op 252 falls to 1; a record
+// behind dec_w 0 still counts here while op 251 falls to 1);
+// the count/charge separation from op 249 (the same stamps
+// weigh 900 there while counting 2 here). This count and
+// ops 256/211 partition the record total against the raw
+// length op 5 itself — pinned equality of the partition on
+// every stamp.
+fn total_image_count(eng: Engine&) -> u64 {
+    eng.images.len as u64
+}
 // Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
 // into the fused total for the selected engine (batch 91, #206).
 fn tab_gpu_bytes_total(eng: Engine&) -> u64 {
