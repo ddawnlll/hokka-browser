@@ -1,0 +1,24 @@
+loaded scene=8
+before jsonlen=1183
+before image-markers=0 kind-markers=8
+before {
+  "viewport_w": 800,
+  "content_height": 163,
+  "canvas_bg": 4294967295,
+  "item_count": 8,
+  "items": [
+    {"kind": "text", "x": 0, "y": 0, "w": 9, "h": 19, "color": 4278190080, "dom_slot": 19, "doc_id": 0, "font_size": 16, "text": "a"},
+    {"kind": "text", "x": 8, "y": 16, "w": 9, "h": 19, "color": 4278190080, "dom_slot": 11, "doc_id": 0, "font_size": 16, "text": "x"},
+    {"kind": "text", "
+after-stamp+layout scene=8
+after jsonlen=1208
+after image-markers=1 kind-markers=8
+after {
+  "viewport_w": 900,
+  "content_height": 190,
+  "canvas_bg": 4294967295,
+  "item_count": 8,
+  "items": [
+    {"kind": "text", "x": 0, "y": 0, "w": 9, "h": 19, "color": 4278190080, "dom_slot": 19, "doc_id": 0, "font_size": 16, "text": "a"},
+    {"kind": "text", "x": 8, "y": 16, "w": 9, "h": 19, "color": 4278190080, "dom_slot": 11, "doc_id": 0, "font_size": 16, "text": "x"},
+    {"kind": "text", "

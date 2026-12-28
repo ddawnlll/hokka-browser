@@ -1,0 +1,10 @@
+before doc0 scene=8 zlen=0 lilen=0 images=1 opt112=0 failed=0
+before doc1 scene=4 zlen=0 lilen=0 images=1 opt112=0 failed=0
+stamped-page doc0 scene=8 zlen=0 lilen=0 images=1 opt112=7 failed=0
+stamped-page doc1 scene=4 zlen=0 lilen=0 images=1 opt112=0 failed=0
+recomputed-page doc0 scene=8 zlen=0 lilen=0 images=1 opt112=7 failed=0
+recomputed-page doc1 scene=4 zlen=0 lilen=0 images=1 opt112=0 failed=0
+stamped-chrome doc0 scene=8 zlen=0 lilen=0 images=1 opt112=7 failed=0
+stamped-chrome doc1 scene=4 zlen=0 lilen=0 images=1 opt112=9 failed=0
+recomputed-chrome doc0 scene=8 zlen=0 lilen=0 images=1 opt112=7 failed=0
+recomputed-chrome doc1 scene=4 zlen=0 lilen=0 images=1 opt112=9 failed=0

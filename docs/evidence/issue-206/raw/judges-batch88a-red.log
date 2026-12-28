@@ -1,0 +1,14 @@
+FAIL ops 195-206 answer (ns None, atom NONE_U32) on every directed record of both documents
+FAIL directed words pinned across the plain-pool contrast reads
+FAIL directed words pinned across the set_attr writes
+FAIL repeated routed reads never mutate words, counts, out_buf or bytes
+FAIL page closed: cleared families answer 0, css-var residue keeps (0/NONE_U32) directed words
+FAIL page reset leaves chrome counts, directed words and total pinned
+FAIL reloaded page restamps directed defaults in that document only
+FAIL page reload leaves chrome pinned
+FAIL chrome closed: cleared families answer 0, css-var residue keeps (0/NONE_U32) directed words
+FAIL chrome reset leaves page pinned
+FAIL reloaded chrome restamps directed defaults in that document only
+FAIL chrome reload leaves page pinned
+FAIL arg2/arg_bytes ignored: far-out words still answer standing directed words at arg1 = 0
+RESULT FAIL

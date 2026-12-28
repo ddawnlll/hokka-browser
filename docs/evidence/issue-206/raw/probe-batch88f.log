@@ -1,0 +1,23 @@
+loaded doc0 attrs=3
+  [0] id=pg atom=0 ns=0
+  [1] class=lead atom=1 ns=0
+  [2] title=hi atom=5 ns=0
+set_attr(data-new)=1
+after-data-new doc0 attrs=4
+  [0] id=pg atom=0 ns=0
+  [1] class=lead atom=1 ns=0
+  [2] title=hi atom=5 ns=0
+  [3] data-new=v1 atom=4294967295 ns=0
+set_attr(title)=1
+after-title-swap doc0 attrs=4
+  [0] id=pg atom=0 ns=0
+  [1] class=lead atom=1 ns=0
+  [2] title=bye atom=5 ns=0
+  [3] data-new=v1 atom=4294967295 ns=0
+set_attr(brand-new-thing)=1
+after-brand-new doc0 attrs=5
+  [0] id=pg atom=0 ns=0
+  [1] class=lead atom=1 ns=0
+  [2] title=bye atom=5 ns=0
+  [3] data-new=v1 atom=4294967295 ns=0
+  [4] brand-new-thing=v2 atom=4294967295 ns=0

@@ -1,0 +1,14 @@
+page doc0 attrs=10
+  [0] name=id val=pg off=16/14 len=2/2 ns=0 atom=0
+  [1] name=class val=lead off=22/18 len=5/4 ns=0 atom=1
+  [2] name=title val=hi off=29/27 len=5/2 ns=0 atom=5
+  [3] name=data-x val=1 off=35/34 len=6/1 ns=0 atom=52
+  [4] name=viewBox val=0 0 10 10 off=52/43 len=7/9 ns=0 atom=54
+  [5] name=xlink val=http://www.w3.org/1999/xlink off=87/59 len=5/28 ns=3 atom=55
+  [6] name=href val=#frag off=97/92 len=4/5 ns=1 atom=2
+  [7] name=width val=5 off=102/101 len=5/1 ns=0 atom=58
+  [8] name=height val=5 off=108/107 len=6/1 ns=0 atom=59
+  [9] name=encoding val=text/html off=124/115 len=8/9 ns=0 atom=31
+chrome doc1 attrs=2
+  [0] name=id val=cg off=18/16 len=2/2 ns=0 atom=0
+  [1] name=class val=x off=21/20 len=5/1 ns=0 atom=1

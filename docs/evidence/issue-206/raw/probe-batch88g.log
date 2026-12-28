@@ -1,0 +1,38 @@
+page doc0 pool=10 nodes=18 ext=1 ff=1 scr=2 layer=1 vn=1 vv=1 atoms=58
+  val_lens ext136=8 ff140=10 scr144[0]=0 scr144[1]=12 layer146=8 vn152=9 vv156=3
+  [0] rel=stylesheet atom=22 ns=0
+  [1] href=page.css atom=2 ns=0
+  [2] src=page.js atom=3 ns=0
+  [3] id=pagebox atom=0 ns=0
+  [4] data-page-attr=x atom=52 ns=0
+  [5] width=10 atom=54 ns=0
+  [6] height=10 atom=55 ns=0
+  [7] href=#frag atom=2 ns=1
+  [8] width=5 atom=54 ns=0
+  [9] height=5 atom=55 ns=0
+chrome doc1 pool=5 nodes=15 ext=1 ff=1 scr=2 layer=1 vn=1 vv=1 atoms=53
+  val_lens ext136=10 ff140=12 scr144[0]=0 scr144[1]=14 layer146=10 vn152=11 vv156=4
+  [0] rel=stylesheet atom=22 ns=0
+  [1] href=chrome.css atom=2 ns=0
+  [2] src=chrome.js atom=3 ns=0
+  [3] id=chromebox atom=0 ns=0
+  [4] data-chrome-attr=y atom=52 ns=0
+div=4294967309 doc_id=0
+set class=1 pool=10
+set data-new=1 pool=13
+page-after doc0 pool=14 nodes=18 ext=1 ff=1 scr=2 layer=1 vn=1 vv=1 atoms=58
+  val_lens ext136=8 ff140=10 scr144[0]=0 scr144[1]=12 layer146=8 vn152=9 vv156=3
+  [0] rel=stylesheet atom=22 ns=0
+  [1] href=page.css atom=2 ns=0
+  [2] src=page.js atom=3 ns=0
+  [3] id=pagebox atom=0 ns=0
+  [4] data-page-attr=x atom=52 ns=0
+  [5] width=10 atom=54 ns=0
+  [6] height=10 atom=55 ns=0
+  [7] href=#frag atom=2 ns=1
+  [8] width=5 atom=54 ns=0
+  [9] height=5 atom=55 ns=0
+  [10] id=pagebox atom=0 ns=0
+  [11] data-page-attr=x atom=52 ns=0
+  [12] class=wide atom=1 ns=0
+  [13] data-new=v1 atom=4294967295 ns=0
