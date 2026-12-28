@@ -1,0 +1,15 @@
+FAIL page idx 0 adopted not-failed nat20x10 dec5x8 img7: op 252 page 1 at once (ungated; every record at nonzero natural dims), op 209/243 pinned 1/1 (pinned overlap), op 211/217 pinned 0/0 (failed separation, inverted), op 249 pinned 800 (count/charge separation), op 251 pinned 1 (twin overlap)
+FAIL page idx 1 failed nat5x5 dec3x7 img9: op 252 page 2 (both records stand at natural dims: 800+100 bytes under op 249 - ungated), op 209/243 pinned 2/2, op 249 pinned 900 (count/charge separation), op 251 pinned 2 (twin overlap)
+FAIL page idx 1 failed img0 nat9x1 dec2x3: op 252 page 2 in full (idx 1 still counts here - NO img_id term; adopted idx 0 at nat 20x10), op 209/243 pinned 1/1 (img_id separation), op 217 pinned 1, op 249 pinned 836 (count/charge separation), op 251 pinned 2 (twin overlap)
+FAIL page idx 1 failed img4 nat0x5 dec3x7: op 252 page 1 (idx 1 drops here by the nat terms themselves - nat_w 0; adopted idx 0 stands), op 209 pinned 1 (pinned overlap), op 243 pinned 2 (nat separation), op 249 pinned 800 (count/charge separation), op 251 pinned 2 (twin separation)
+FAIL page idx 1 failed img4 nat5x0 dec3x7: op 252 page 1 in full (nat_h 0 likewise - idx 1 drops here by the nat terms themselves; adopted idx 0 stands), op 209 pinned 1 (pinned overlap), op 243 pinned 2 (nat separation), op 249 pinned 800 (count/charge separation), op 251 pinned 2 (twin separation)
+FAIL page idx 1 failed img4 nat5x5 dec0x9: op 252 page 2 in full (idx 1 still counts here - NO dec-nonzero terms; both records stand at natural dims), op 209/243 pinned 2/2 (pinned overlap), op 249 pinned 900 (count/charge separation), op 251 pinned 1 (dec separation - twin separation)
+FAIL page idx 1 failed img4 nat5x5 dec3x0: op 252 page 2 in full (dec_h 0 likewise - idx 1 still counts here; NO dec-nonzero terms), op 209/243 pinned 2/2 (pinned overlap), op 249 pinned 900 (count/charge separation), op 251 pinned 1 (dec separation - twin separation)
+FAIL page idx 0 restamped failed: op 252 page 2 (failed toggle moves nothing here - NO failed term; both records stand at natural dims: idx 0 nat 20x10, idx 1 nat 5x5 behind dec_h 0), op 211 pinned 2, op 209 pinned 2 (pinned overlap), op 249 pinned 900 (count/charge separation), op 251 pinned 1 (twin separation)
+FAIL chrome idx 0 failed nat4x4 dec2x6: op 252 chrome 1, page pinned 2 (op 209 pinned 2/1 - pinned overlap; op 249 pinned 900/64 - count/charge separation; op 251 pinned 1/1 - twin separation)
+FAIL out-of-range stamp (idx 99) moves no total natural count
+FAIL nonzero op 252 identical from chrome selection (far args ignored)
+FAIL pure reads: op 252/counts/bytes/out_buf unmoved (page selection)
+FAIL page reset: op 252 falls to 0 with cleared records, chrome pinned 1
+FAIL page reload restamps its records (ops 211/214/215/216/217/218/219/220/221/222/223/224/225/226/227/228/229/230/231/232/233/234/235/236/237/238/239/240/241/242/243/244/245/246/247/248/249/250/251/252 0); chrome pinned 1
+RESULT FAIL
