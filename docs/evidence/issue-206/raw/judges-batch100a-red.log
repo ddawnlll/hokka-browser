@@ -1,0 +1,13 @@
+FAIL page idx 1 failed nat5x5 dec3x7 img9: op 222 page 1 (failed record carries an img_id)
+FAIL page idx 1 failed img4 nat0x5 dec3x7: op 222 climbs to 1, ops 217/218 pinned 0 (nat separation)
+FAIL page idx 1 failed nat5x0: op 222 stays 1 (nat_h 0 charges nothing either), op 211 pinned
+FAIL page idx 1 failed img4 nat5x5 dec0x9: op 222 stays 1, ops 216/219 pinned 0 (dec separation)
+FAIL page idx 1 failed img4 nat5x5 dec3x0: op 222 stays 1 (dec_h 0 likewise), op 211 pinned
+FAIL page idx 0 restamped failed: op 222 page 2, op 218 page 2 (both failed records carry img_ids)
+FAIL chrome idx 0 failed nat4x4 dec2x6: op 222 chrome 1, page pinned 2
+FAIL out-of-range failed stamp (idx 99) moves no failed-with-img_id count
+FAIL nonzero op 222 identical from chrome selection (far args ignored)
+FAIL pure reads: op 222/counts/bytes/out_buf unmoved (page selection)
+FAIL page reset: op 222 falls to 0 with cleared records, chrome pinned 1
+FAIL page reload restamps its records (ops 211/214/215/216/217/218/219/220/221/222 0); chrome pinned 1
+RESULT FAIL
