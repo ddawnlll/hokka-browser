@@ -7266,3 +7266,78 @@ raw/judges-batch119-wpt.json, raw/judges-batch119-wpt.html,
 raw/cmp-batch119.py, raw/cmp-batch119.log, raw/probe-batch119.c/log,
 raw/run-batch119-phase1.py, raw/run-batch119-phase2.py.
 raw/judges-batch119-<family>.log (27 prior-family re-runs).
+
+## Batch 120 — failed-with-img_id natural-gated natural bytes resolve in named document
+
+New numeric op 242 on `hokka_doc_state_op` sums `nat_w*nat_h*4`
+over failed records carrying a nonzero `img_id` whose natural
+dims are BOTH nonzero — NO dec-nonzero terms (the exact gate of
+op 226 plus the natural charge; the natural-charge twin of
+batch-118 op 240 on the same FI+nat gate). Until op 242 a host
+auditing a failed decode could weigh the failed-with-img_id
+records at natural dims (op 225 — NO nat-nonzero terms: a record
+at nat_w 0 charges a zero term there while falling here), weigh
+the failed records standing natural at natural dims (op 241 —
+NO img_id term: a failed record at img_id 0 weighs its natural
+bytes there in full at 36 while falling here), weigh the
+failed-with-img_id records standing natural at decoded dims
+(op 240 — the decoded charge: the same records weigh 84 there
+while weighing 100 here), weigh the failed-with-img_id both-dims
+records at natural dims (op 228 — dec-nonzero terms additionally:
+a failed record at dec_w 0 drops out of op 228 while weighing
+its natural bytes here in full) and count the
+failed-with-img_id natural records (op 226) yet never how many
+NATURAL bytes the failed-with-img_id records standing natural
+weigh under the failed-with-img_id gate plus the natural terms
+alone, because op 225 demands no nat-nonzero terms, op 241
+demands no img_id term, op 240 charges decoded dims instead, and
+op 228 additionally demands both decoded dims nonzero. Pure,
+keyed by nothing.
+Probe-verified: fresh 0; page adopted not-failed: 0 with
+op 225 pinned 0 / op 231 pinned 160 (failed-term control);
+page failed nat5x5 dec3x7 img9: 100 with ops 225/241 pinned
+100/100 and op 240 pinned 84; failed img0 nat9x1 dec2x3: 0
+while op 241 stands at 36 (img_id separation); failed img4
+nat0x5 dec3x7: 0 with op 225 charging a zero term, op 214 at 0
+and op 239 pinned 84 (nat separation); nat 5x0: 0 likewise;
+failed img4 nat5x5 dec0x9: 100 in full with op 228 falling to 0
+while op 225 pinned 100 (dec separation); dec3x0: 100 likewise;
+idx0 restamp failed: 900 with op 228 pinned 800 (idx 1 at
+dec_h 0 still weighing its natural bytes here in full),
+op 225 pinned 900, op 240 pinned 160; chrome failed nat4x4
+dec2x6: 64; OOR stamps move nothing; dom_reset gated 0. Ops
+0-241 untouched. No `__hk_*` prim (#19, grep-verified). Wired
+into multidoc-test.
+
+Verified (Linux, bases 80ac772/f527257): RED pre-fix RESULT
+FAIL exit 1 (10 legs); fidnatnatb_route_doc RESULT PASS;
+multidoc-test PASS (106 RESULT PASS legs, core_snapshot
+included in the run, fresh-counted); prior image-family
+judges re-run PASS
+(decimg/failimg/faildec/failnat/bothimg/bothdec/bothnat/
+bothdecg/fimgid/fdecid/fbdec/fnatb/fnatc/fnatd/fnate/fnatf/
+adonatb/adodedb/fbothc/fbothn/fbothd/fdecnat/fdecdec/fnatdec/
+fiddecnat/fiddecdec/fidnatdec/fnatnatb — 28);
+v8-judge ALL V0 REAL-V8 JUDGES PASSED (10/10; run with this
+worktree's own CARGO_TARGET_DIR=build/cargo110); page-click
+exit 0; form-input ALL PASS; pointer-selection exit 0;
+citations 1957 PASS; regression_gate --help exit 0 +
+--self-test PASS; WPT url (--hokka-only) 912/915, 3 failed, 0
+crashed/timed_out (JSON identical to batch 119 modulo
+duration keys, verified programmatically). Full
+regression_gate not re-run (pre-existing m2_net denial
+failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch120*.log.
+#206 stays OPEN. Not pushed to main.
+
+Raw logs: raw/judges-batch120a-red.log,
+raw/judges-batch120-fidnatnatb.log (in multidoc log),
+raw/judges-batch120-multidoc.log,
+raw/judges-batch120-v8.log, raw/judges-batch120-pageclick.log,
+raw/judges-batch120-forminput.log, raw/judges-batch120-pointersel.log,
+raw/judges-batch120-citations.log, raw/judges-batch120-rg-help.log,
+raw/judges-batch120-rg-selftest.log, raw/judges-batch120-wpt.log,
+raw/judges-batch120-wpt.json, raw/judges-batch120-wpt.html,
+raw/cmp-batch120.py, raw/cmp-batch120.log, raw/probe-batch120.c/log,
+raw/run-batch120-phase1.py, raw/run-batch120-phase2.py.
+raw/judges-batch120-<family>.log (28 prior-family re-runs).
