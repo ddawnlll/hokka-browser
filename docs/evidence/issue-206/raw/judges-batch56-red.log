@@ -1,0 +1,6 @@
+batch 56 RED (pre-fix, base bafca59): ops 119-126 unimplemented; judge exit 1, 4 FAIL legs.
+FAIL page records pin: offsets/lengths, spec 100/10/2, orders 0/1/2, before pseudo
+FAIL chrome records pin: layered span (layer 0) then unlayered universal
+FAIL reloaded page re-parses fresh records with pinned stamps
+FAIL reloaded chrome re-parses fresh records (layer re-interned at 0)
+RESULT FAIL
