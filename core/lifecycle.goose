@@ -341,6 +341,31 @@ fn failed_natural_image_count(eng: Engine&) -> u64 {
     b
 }
 
+// Failed∩adopted image RECORD count: records passing the exact
+// `failed_image_count` gate (failed != 0) INTERSECTED with the
+// exact `adopted_image_count` gate (img_id/nat_w/nat_h nonzero —
+// NO dec term) — the count twin batch 91 left unanswered for the
+// pinned overlap (batch 96, #206). The intersection separates
+// "failed AND adopted — the overlap record" from "failed at
+// img_id 0" (a record restamped to img_id 0 still counts under
+// `failed_natural_image_count` op 217 but not here) and from
+// "adopted not-failed" (a record restamped to failed 0 still
+// counts under `adopted_image_count` op 209 but not here); a zero
+// natural dim drops the record from this count with both parent
+// counts, while a zero decoded dim leaves it standing (the dec
+// separation — the record still counts here while
+// `failed_decoded_image_count` op 216 falls).
+fn failed_adopted_image_count(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        let im .= eng.images[i];
+        if im.failed != 0 && im.img_id != 0 && im.nat_w != 0 && im.nat_h != 0 {
+            b += 1;
+        }
+    }
+    b
+}
+
 // Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
 // its tab ledger — the exact term `ledger_total_bytes` folds
 // into the fused total for the selected engine (batch 91, #206).
