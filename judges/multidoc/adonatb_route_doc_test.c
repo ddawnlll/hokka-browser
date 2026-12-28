@@ -1239,6 +1239,8 @@ int main(int argc, char **argv) {
         const uint64_t chrome_failed_id_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_FAILED_ID_BOTH_NAT_BYTES, DOC_CHROME, 0, 0, 0);
         const uint64_t page_failed_id_both_dec_bytes = hokka_doc_state_op(DOC_IMAGE_FAILED_ID_BOTH_DEC_BYTES, DOC_PAGE, 0, 0, 0);
         const uint64_t chrome_failed_id_both_dec_bytes = hokka_doc_state_op(DOC_IMAGE_FAILED_ID_BOTH_DEC_BYTES, DOC_CHROME, 0, 0, 0);
+        const uint64_t page_adopted_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_ADOPTED_BOTH_NAT_BYTES, DOC_PAGE, 0, 0, 0);
+        const uint64_t chrome_adopted_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_ADOPTED_BOTH_NAT_BYTES, DOC_CHROME, 0, 0, 0);
         const uint64_t chrome_failed_id_nat_count = hokka_doc_state_op(DOC_IMAGE_FAILED_ID_NAT_COUNT, DOC_CHROME, 0, 0, 0);
         check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_DEC_COUNT, DOC_UNKNOWN, 0, 0, 0) == 0,
               "op 223 with unknown doc_id answers 0");
@@ -1284,9 +1286,9 @@ int main(int argc, char **argv) {
         check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_BOTH_DEC_BYTES, DOC_PAGE, 4242u, 7u, 99ULL) == page_failed_id_both_dec_bytes &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_ID_BOTH_DEC_BYTES, DOC_CHROME, 4242u, 7u, 99ULL) == chrome_failed_id_both_dec_bytes,
               "arg1/arg2/arg_bytes ignored for op 229: far-out-of-range args still answer standing figures");
-              check(hokka_doc_state_op(DOC_IMAGE_ADOPTED_BOTH_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 800 &&
-                    hokka_doc_state_op(DOC_IMAGE_ADOPTED_BOTH_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 64,
-                    "arg1/arg2/arg_bytes ignored for op 230: far-out-of-range args still answer standing figures");
+        check(hokka_doc_state_op(DOC_IMAGE_ADOPTED_BOTH_NAT_BYTES, DOC_PAGE, 4242u, 7u, 99ULL) == page_adopted_both_nat_bytes &&
+              hokka_doc_state_op(DOC_IMAGE_ADOPTED_BOTH_NAT_BYTES, DOC_CHROME, 4242u, 7u, 99ULL) == chrome_adopted_both_nat_bytes,
+              "arg1/arg2/arg_bytes ignored for op 230: far-out-of-range args still answer standing figures");
         check(hokka_doc_state_op(DOC_IMAGE_FAILED_ID_COUNT, DOC_PAGE, 0, 0, 0) == page_failed_id_count &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_ID_COUNT, DOC_CHROME, 0, 0, 0) == chrome_failed_id_count &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_ADOPTED_COUNT, DOC_PAGE, 0, 0, 0) == page_failed_adopted_count &&
