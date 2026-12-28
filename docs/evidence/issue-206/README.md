@@ -6159,3 +6159,69 @@ raw/judges-batch102-wpt.json, raw/judges-batch102-wpt.html,
 raw/judges-batch102a-jsprims-grep.log (RED commit),
 raw/judges-batch102a-build.log, raw/cmp-batch102.py,
 raw/cmp-batch102.log, raw/probe-batch102.c/log.
+
+### Batch 103 — failed-with-img_id natural-image bytes resolve in named document (op 225)
+
+New numeric op 225 on `hokka_doc_state_op` sums `nat_w*nat_h*4`
+over records with failed != 0 AND img_id != 0 (NO dec term, NO
+nat-nonzero term — a zero natural dim charges a zero term,
+exactly as ops 214/220 charge it) in the named document — the
+natural-dims byte twin of batch-102 op 224 (failed-with-img_id
+decoded bytes), exactly as op 220 twins op 221 on the
+intersection, standing beside op 214 (failed gate alone) and
+op 220 (failed∩adopted). Until op 225 a host auditing a failed
+decode's footprint could weigh the failed natural records
+(op 214), weigh the failed∩adopted natural records (op 220),
+weigh the failed-with-img_id decoded records (op 224) and count
+the failed-with-img_id records (op 222) yet never how many
+NATURAL bytes the failed records carrying BOTH an adopted
+identity stand at, because op 214 charges a failed record at
+img_id 0 indistinguishably (no `img_id` term), op 220
+additionally demands both nat dims nonzero (a
+failed-with-img_id record at nat_w 0 charges a zero term here
+while falling out of op 220), and op 224 weighs the same records
+at decoded dims (the twins separate only when nat != dec —
+every stamp keeps them apart on purpose). Probe-verified:
+fresh 0; page adopted not-failed: 0 with ops 209/212/213/214
+pinned 1/160/1/0; page failed nat5x5 dec3x7 img 9: 100 with ops
+214/220/224 at 100/100/84; failed img0 nat9x1 dec2x3: 0 with
+op 214 pinned 36 (img_id separation); failed img4 nat0x5 dec3x7:
+0 charging a zero term with ops 220/221 pinned 0/0, op 224/222/223
+pinned 84/1/1, op 215/216 pinned 84/1 (nat separation); nat 5x0:
+0; failed img4 nat5x5 dec0x9: 100 with ops 224/215 pinned 0/0
+(dec separation, NO dec term); dec3x0: 100; idx0 restamp failed:
+900 with ops 214/220 pinned 900/900, op 224 pinned 160 (idx 1
+stands at dec_h 0 and charges 0 there while charging 100 here);
+chrome failed nat4x4 dec2x6: 64 with op 194/212/224 at 64/48/48;
+OOR stamps move nothing; dom_reset gated 0. Ops 0-224 untouched
+(ops 214/220/224 keep their gates — pinned). No `__hk_*` prim
+(#19, grep-verified). Wired into multidoc-test.
+
+Verified (Linux, bases 33f1af1/170e098): RED pre-fix RESULT FAIL
+exit 1 (10 legs, all nonzero op-225 legs; fresh/selection/img0/
+nat0/unknown pins pass); fnatb_route_doc RESULT PASS;
+multidoc-test PASS (89 RESULT PASS legs, core_snapshot unchanged
+afd8f0618564a522/4ca1509b333d7406/efd68a939062bed7); prior
+image-family judges re-run PASS
+(failimg/faildec/failnat/decimg/bothimg/bothdec/bothnat/
+bothdecg/fimgid/fdecid/fbdec); v8-judge ALL V0 REAL-V8 JUDGES
+PASSED (10/10); page-click exit 0; form-input ALL PASS;
+pointer-selection all checks passed; citations 1838 PASS;
+regression_gate --help exit 0 + --self-test PASS; WPT url
+(--hokka-only) 912/915, 3 failed, 0 crashed/timed_out (JSON
+identical to batch 102 modulo duration keys, verified
+programmatically). Full regression_gate not re-run (pre-existing
+m2_net denial failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch103*.log. #206 stays OPEN
+(variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch103a-red.log,
+raw/judges-batch103-fnatb.log, raw/judges-batch103-multidoc.log,
+raw/judges-batch103-v8.log, raw/judges-batch103-pageclick.log,
+raw/judges-batch103-forminput.log, raw/judges-batch103-pointersel.log,
+raw/judges-batch103-citations.log, raw/judges-batch103-rg-help.log,
+raw/judges-batch103-rg-selftest.log, raw/judges-batch103-wpt.log,
+raw/judges-batch103-wpt.json, raw/judges-batch103-wpt.html,
+raw/judges-batch103a-jsprims-grep.log (RED commit),
+raw/judges-batch103a-build.log, raw/cmp-batch103.py,
+raw/cmp-batch103.log, raw/probe-batch103.c/log.
