@@ -1,0 +1,30 @@
+page op60(script_flags)=4 op3(scripts)=4 nodes=16 title_len_op80=16
+  flag[0] op28=1 src_len=0 code_probe=src_len=0 []
+      code_len=19 [var pageModule = 1;]
+  flag[1] op28=0 src_len=0 code_probe=src_len=0 []
+      code_len=20 [var pageClassic = 2;]
+  flag[2] op28=1 src_len=0 code_probe=src_len=0 []
+      code_len=24 [var pageModuleUpper = 3;]
+  flag[3] op28=0 src_len=0 code_probe=src_len=11 [page-ext.js]
+      code_len=0 []
+  textop56 len=0 bytes=[]
+chrome op60(script_flags)=3 op3(scripts)=3 nodes=14 title_len_op80=18
+  flag[0] op28=0 src_len=0 code_probe=src_len=0 []
+      code_len=22 [var chromeClassic = 4;]
+  flag[1] op28=0 src_len=0 code_probe=src_len=0 []
+      code_len=20 [var chromeTyped = 5;]
+  flag[2] op28=1 src_len=0 code_probe=src_len=13 [chrome-ext.js]
+      code_len=0 []
+  textop56 len=0 bytes=[]
+recompute page ret=1
+after recompute page op60=4 chrome op60=3
+ page flag[0]=1
+ page flag[1]=0
+ page flag[2]=1
+ page flag[3]=0
+recompute chrome ret=1
+after chrome recompute page op60=4 chrome op60=3
+set-code page idx1 ret_len=1 [x] op60=4 flag1=0
+  textop56 len=0 bytes=[]
+  textop56 len=0 bytes=[]
+set-code bogus ret=[x] op60=4 scripts=4
