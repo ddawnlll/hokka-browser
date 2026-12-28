@@ -2761,6 +2761,38 @@ export fn hokka_ledger_doc_bytes(doc_id: u32) -> u64 {
 // `eng.images` (core/dom.goose), so no record stands after a
 // reset and reloads re-register fresh zero-stamp records in that
 // document only. Ops 0-111 keep their exact pinned semantics.
+// Batch 56 fills ops 119-126: the named document's CSS rule
+// RECORDS (`CssRule` in eng.css_rules, core/types.goose) keyed by
+// the record index in arg1 (the batch-16 op-28 / batch-53/54/55
+// precedent) — op 119 `sel_off` and op 120 `sel_len` (the selector
+// slice in `css_buf` stamped by `parse_css_range`,
+// core/css.goose; the `::before`/`::after` suffix is already
+// stripped from the length), ops 121/122 `decl_off`/`decl_len`
+// (the raw declaration-block slice in `css_buf`, just past `{`
+// with the closing `}` excluded), op 123 `spec` (the simplified
+// cascade word: #id=100, .class=10, tag=1, pseudo element +1),
+// op 124 `order` (the source-order stamp counting from 0; bodies
+// inside non-matching @media/@supports stamp nothing and consume
+// no order), op 125 the RAW `layer_order` (the 0-based @layer
+// priority from `intern_css_layer`, or NONE_U32 when unlayered —
+// the batch-52/55 raw-residue idiom), and op 126 `pseudo`
+// (0 none / 1 ::before / 2 ::after). Until op 119 none of the
+// eight fields had a named-document read: batch 47 routed only
+// the rule COUNT (op 2) and batch 48 the `css_buf` length (op 49),
+// and no text-multiplex op answers a rule's selector or
+// declaration slice, so a host composing page+chrome under one
+// selection could not audit either document's parsed rules —
+// which selector a record carries, its cascade specificity, its
+// source order, or its @layer priority — without switching
+// selection and re-deriving offsets by hand. All eight reads are
+// pure (never a re-parse, never a `scene_dirty` stamp);
+// out-of-range indices — including the at-length index of a
+// closed document — answer 0 for every field, op 125 included,
+// so a closed document answers 0 eight times over rather than
+// NONE_U32; `dom_reset` clears `eng.css_rules` (core/dom.goose),
+// so no record stands after a reset and reloads re-parse fresh
+// records in that document only. Ops 0-118 keep their exact
+// pinned semantics.
 // Batch 54 fills ops 101-111: the named document's dispatch frame
 // RECORDS (`DispatchFrame` in eng.frames, core/types.goose) keyed
 // by the record index in arg1 (the batch-16 op-28 / batch-53
@@ -3181,6 +3213,30 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
         if op == 116 { return image.dec_h as u64; }
         if op == 117 { return image.failed as u64; }
         return image.dom_dense as u64;
+    }
+    // Batch 56 (#206): the CSS rule RECORDS by DOCUMENT, keyed by
+    // the record index in arg1 (the batch-16 op-28 /
+    // batch-53/54/55 precedent). Ops 119/120 answer `sel_off` /
+    // `sel_len` (the `css_buf` selector slice; the pseudo-element
+    // suffix is already stripped from the length), ops 121/122
+    // `decl_off` / `decl_len` (the raw declaration-block slice),
+    // op 123 `spec`, op 124 `order`, op 125 the RAW `layer_order`
+    // (NONE_U32 when unlayered), op 126 `pseudo`. All eight reads
+    // are pure (never a re-parse); out-of-range indices answer 0
+    // for every field, op 125 included, and `dom_reset` clears
+    // `eng.css_rules`, so a closed document answers 0 eight times
+    // over rather than NONE_U32.
+    if op >= 119 && op <= 126 {
+        if arg1 >= eng.css_rules.len { return 0; }
+        let rule .= eng.css_rules[arg1];
+        if op == 119 { return rule.sel_off as u64; }
+        if op == 120 { return rule.sel_len as u64; }
+        if op == 121 { return rule.decl_off as u64; }
+        if op == 122 { return rule.decl_len as u64; }
+        if op == 123 { return rule.spec as u64; }
+        if op == 124 { return rule.order as u64; }
+        if op == 125 { return rule.layer_order as u64; }
+        return rule.pseudo as u64;
     }
     0
 }

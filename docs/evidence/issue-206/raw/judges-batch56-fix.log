@@ -1,0 +1,7 @@
+batch 56 fix verification (base 13e054a + judge amend 30395d6):
+css_rule_record_route_doc: RESULT PASS (make build/css_rule_record_route_doc_test + run)
+multidoc-test: exit 0, 42 RESULT PASS legs, two_docs 200 cycles growth 0 KiB, core_snapshot dom afd8f0618564a522 scene 4ca1509b333d7406 sem efd68a939062bed7 (unchanged), v8_forged_handle PASS — see judges-batch56-multidoc.log
+v8-judge: ALL V0 PASS (10/10); page-click-test exit 0; form-input-test ALL PASS; pointer-selection-test all checks passed
+citations: 1566 PASS; regression_gate --help exit 0 + --self-test PASS; host/js_prims.c hokka_doc_state_op refs: 0 (#19)
+WPT url --hokka-only: 912/915 passed, 3 failed, 0 crashed/timed_out — identical counts to batch 55 (see judges-batch56-wpt.json/log)
+Full regression_gate not re-run (pre-existing m2_net denial failure since batch 51, unrelated).
