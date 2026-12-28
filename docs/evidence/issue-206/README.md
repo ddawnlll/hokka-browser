@@ -10275,3 +10275,110 @@ raw/judges-batch163-wpt.html, raw/cmp-batch163.py/.log,
 raw/probe-batch163.c/log, raw/run-batch163.py,
 raw/impl-batch163.py, raw/gh-comment163.py.
 raw/judges-batch163-<family>.log (71 prior-family re-runs).
+
+## Batch 164 (#206): op 286 — id+natural decoded bytes
+
+Numeric op 286 on `hokka_doc_state_op` sums `dec_w*dec_h*4`
+over records with `img_id != 0` AND `nat_w != 0` AND
+`nat_h != 0` — NO failed term, NO dec-nonzero terms (the
+ungated twin of op 278's unfailed sum and op 240's failed
+sum; the ungated parent of ops 240/278; the decoded-charge
+twin of op 244).
+Until op 286 a host auditing image adoption could weigh the
+unfailed records with an img_id at natural dims by their
+decoded pixels (op 278 — the same stamps weigh 160 there
+while weighing 244 here once a failed record stands), weigh
+the FAILED records with an img_id at natural dims by their
+decoded pixels (op 240 — the same stamps weigh 84 there
+while weighing 244 here), weigh every with-img_id record by
+its decoded pixels (op 245 — a record behind nat_w 0 still
+weighs there at 244 while falling here), weigh the records
+at natural dims by their decoded pixels with no identity
+term (op 283 — the img_id-0 failed record still weighs
+there at 184 while falling here), weigh the with-img_id
+records at natural dims by their natural pixels (op 244 —
+the same stamps weigh 800 there while weighing 160 here),
+and weigh the unfailed records at natural dims by their
+decoded pixels (op 266 — the same stamps weigh 160 there
+while weighing 244 here) yet never how many DECODED BYTES
+stand WITH an img_id AT NATURAL DIMS with no failed term.
+This sum resolves op 278 + op 240 == op 286 on EVERY stamp
+(pinned 0+0==0 on a fresh load, 160+0==160 with the adopted
+record, 160+84==244 with one record failed at nat 5x5 dec
+3x7 img 9, 160+0==160 at img_id 0 — the partition HOLDS
+there against op 283 at 184, the pinned img_id separation:
+the img_id-0 failed record is invisible here and in both
+split twins alike while still weighing under op 283 —
+beside op 274 + op 242 == 800 == op 244 partitioning at its
+parent at the same stamps — 160+0==160 at nat_w 0 and
+nat_h 0 (the nat gate drops the nat-zero failed record
+here and in both split twins alike, beside op 245 holding
+at 244 — the nat separation: the parent weighs it alone) —
+160+0==160 at dec_w 0 and dec_h 0 (NO dec term gates this
+sum: the dec-zero failed record charges a zero term here
+beside op 244 holding at 900 — the dec separation) —
+0+160==160 with idx 0 restamped failed (idx 0 failed still
+weighs here in full beside idx 1 behind dec_h 0 charging a
+zero term here) — and 0+48==48 in chrome (the failed chrome
+record weighs here at once)). Pure, keyed by nothing.
+
+Probe-verified (probe-batch164.c/.log, op 240/op 278 pins):
+fresh 0/0 (op 278 at 0/0); idx0 adopted not-failed: 160 with
+op 278 pinned 160, op 240 pinned 0, op 245 pinned 160
+(partition 160+0==160, op 283 pinned 160, op 244 pinned
+800); idx1 failed img9 nat5x5 dec3x7: 244 with op 278
+pinned 160, op 240 pinned 84, op 245 pinned 244 (partition
+160+84==244, op 244 pinned 900); failed img0 nat9x1 dec2x3:
+160 with op 240 pinned 0, op 245 pinned 160, op 283 pinned
+184 (partition HOLDS 160+0==160 against op 283 at 184 —
+the pinned img_id separation); failed img4 nat0x5/nat5x0:
+160 still each with op 240 pinned 0, op 245 pinned 244
+(the nat gate drops the failed record here and in both
+twins — the nat separation beside the parent holding at
+244); failed img4 dec0x9/dec3x0: 160 still each with
+op 240 pinned 0, op 244 pinned 900 (NO dec term gates this
+sum — the dec separation); idx0 restamp failed: 160 still
+with ops 278/240 pinned 0/160 — the failed toggle moves
+nothing here (partition 0+160==160); chrome failed img11
+nat4x4 dec2x6: 48 with ops 240/245 pinned 48/48, op 278
+pinned 0 (partition 0+48==48); OOR stamps move nothing;
+dom_reset gated 0, reload restores the zero weight with
+op 278 back to 0 and chrome still weighing its failed
+record's 48 here.
+Fresh cores with the idnatb2 titles: page 1371 /
+chrome 1273 (probe-batch164).
+Ops 0-285 untouched. No `__hk_*` prim (#19, grep-verified: 0
+matches for hokka_doc_state_op in host/js_prims.c). Wired into
+multidoc-test (RED judge befe6a3).
+
+Verified (Linux, base befe6a3 RED): RED pre-fix
+RESULT FAIL exit 1 (13 legs, judges-batch164a-red.log);
+idnatb2 RESULT PASS;
+multidoc-test PASS (149 RESULT PASS legs incl.
+core_snapshot, 0 FAIL); prior image-family judges re-run
+PASS (72, incl. idnatcntb + totalimgcntb + totalnatdecb +
+totalnatnatb + totaldecdecb + totaldecnatb +
+unfailedidnatdecb);
+v8-judge ALL V0 REAL-V8 JUDGES PASSED (deps reused from
+build/cargo127; core changed, V8 deps unchanged);
+page-click exit 0; form-input ALL PASS; pointer-selection
+RESULT: all checks passed; citations PASS (2258 verified);
+regression_gate --help exit 0 + --self-test PASS;
+WPT url (--hokka-only) 912/915, 3 failed, 0 crashed/timed_out
+(identical to batch163 modulo duration/time).
+Full regression_gate not re-run (pre-existing m2_net denial
+failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch164*.log. #206 stays OPEN.
+Not pushed to main.
+
+Raw logs: raw/judges-batch164a-red.log,
+raw/judges-batch164-idnatb2.log (in multidoc log),
+raw/judges-batch164-multidoc.log, raw/judges-batch164-v8.log,
+raw/judges-batch164-pageclick.log, raw/judges-batch164-forminput.log,
+raw/judges-batch164-pointersel.log, raw/judges-batch164-citations.log,
+raw/judges-batch164-rg-help.log, raw/judges-batch164-rg-selftest.log,
+raw/judges-batch164-wpt.log, raw/judges-batch164-wpt.json,
+raw/judges-batch164-wpt.html, raw/cmp-batch164.py/.log,
+raw/probe-batch164.c/log, raw/run-batch164.py,
+raw/impl-batch164.py, raw/gh-comment164.py.
+raw/judges-batch164-<family>.log (72 prior-family re-runs).
