@@ -447,6 +447,34 @@ fn failed_adopted_decoded_image_bytes(eng: Engine&) -> u64 {
     }
     b
 }
+
+// Failed-with-img_id image RECORD count: records passing the exact
+// `failed_image_count` gate (failed != 0 — NO nat term, NO dec
+// term) carrying a nonzero `img_id` — the identity-dims count twin
+// batch 91/94/95 left unanswered for the failed family (batch 100,
+// #206), exactly as `failed_decoded_image_count` op 216 twins the
+// decoded dims and `failed_natural_image_count` op 217 twins the
+// natural dims. The `img_id` term separates "failed, adopted
+// identity stamped" from "failed at img_id 0" (a record restamped
+// to img_id 0 still counts under ops 211/216/217 but not here);
+// NO nat term separates it from `failed_adopted_image_count`
+// op 218 (a record restamped to nat_w 0 still counts here while
+// op 218 falls — the nat separation); NO dec term separates it
+// from op 219/op 216 (a record restamped to dec_w 0 still counts
+// here while ops 216/219 fall — the dec separation). This count
+// is the parent of op 218: every failed∩adopted record passes
+// here, and the records standing here at a zero natural dim are
+// exactly the ones op 218 cannot see.
+fn failed_id_image_count(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        let im .= eng.images[i];
+        if im.failed != 0 && im.img_id != 0 {
+            b += 1;
+        }
+    }
+    b
+}
 // Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
 // into the fused total for the selected engine (batch 91, #206).
 fn tab_gpu_bytes_total(eng: Engine&) -> u64 {

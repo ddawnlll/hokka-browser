@@ -5957,3 +5957,88 @@ raw/judges-batch99-wpt.json, raw/judges-batch99-wpt.html,
 raw/judges-batch99a-jsprims-grep.log (RED commit),
 raw/judges-batch99-bothdecg-build.log, raw/cmp-batch99.py,
 raw/cmp-batch99.log, raw/probe-batch99.c/log.
+
+## Batch 100 — per-document failed-with-img_id image count resolves in named document
+
+The failed-with-img_id image COUNT had no aggregate read on the
+batch-16 numeric multiplex: batch 90 routed the adopted count
+(op 209, img_id/nat nonzero), batch 91 the failed count (op 211,
+`failed != 0` under no other term), batch 94 the failed family's
+DECODED count (op 216, failed gate PLUS both dec dims nonzero),
+batch 95 the failed family's NATURAL count (op 217, failed gate
+PLUS both nat dims nonzero, NO `img_id` term), batch 96 the
+failed∩adopted count (op 218, failed gate INTERSECTED with the
+adopted gate — img_id AND both nat dims nonzero, NO dec term),
+batch 97 its DECODED count (op 219), batch 98/99 its
+natural/decoded BYTES (ops 220/221), but neither document's
+failed-with-img_id count — the records passing the failed gate
+that ALSO carry a nonzero `img_id`, with NO nat term and NO dec
+term — was answered anywhere: a host auditing the failed family
+could count its decoded subset (op 216), its natural subset
+(op 217) and the full failed∩adopted intersection (op 218) yet
+never how many failed records carry an adopted identity at all,
+because op 211 counts a failed record at img_id 0
+indistinguishably (the failed gate has no `img_id` term), op 217
+counts a failed record at img_id 0 with natural dims stamped
+(no `img_id` term), op 216 likewise at decoded dims, and op 218
+additionally demands both nat dims nonzero — a failed record
+carrying an `img_id` at nat_w 0 falls out of op 218 while still
+standing here, and a failed record at dec 0x9 falls out of
+op 219/op 216 while still standing here (probe-verified). New
+numeric op 222 on `hokka_doc_state_op` answers the count of
+records passing the exact `failed_image_count` gate
+(`failed != 0` — NO nat term, NO dec term, pinned) carrying a
+nonzero `img_id` — the identity-dims count twin batch 91/94/95
+left unanswered, exactly as op 216 twins the decoded dims and
+op 217 the natural dims, and the parent count of op 218. The
+read is PURE (never a decode, restamp, format, or dirty stamp;
+probe-verified: fresh loads answer 0, an adopted not-failed
+stamp leaves it at 0 while op 209 answers 1 — the failed-term
+control, routed image-op-4 stamps otherwise move it in the
+stamped document only — page failed nat 5x5 dec 3x7 img 9: 1
+with op 218 at 1 and op 221 at 84, the pinned overlap counted
+on the identity dim for the first time; restamp failed img 0
+nat 9x1 dec 2x3: 0 while ops 216/217 stay pinned 1/1 and op 211
+stays 1, the img_id separation; restamp failed img 4 nat 0x5:
+1 while ops 217/218 stay 0/0 and op 211/215/216 stay 1/84/1 —
+nat_w 0 drops the record from the adopted family while this
+count stands, probe-verified; restamp nat 5x0: 1 — nat_h 0
+likewise; restamp failed img 4 nat 5x5 dec 0x9: 1 while op 219
+stays 0 and op 216 falls to 0 — the dec separation, NO dec term
+pinned; restamp dec 3x0: 1 likewise; restamp idx 0 to failed:
+2 while op 218 climbs to 2 and op 216 stays pinned 1; chrome
+failed nat 4x4 dec 2x6: 1 with op 194/212 at 64/48;
+out-of-range stamps move nothing; `dom_reset` clears the
+records to gated 0). Ops 0-221 untouched (ops
+209/211/216/217/218 keep their gates — pinned). No `__hk_*`
+prim (#19, grep-verified). Wired into multidoc-test.
+
+Verified (Linux, bases e82d76a/e25cda1): RED pre-fix RESULT
+FAIL exit 1 (12 legs, all op-222 legs; fresh/selection/
+adopted-control/img0/legacy pins pass);
+fimgid_route_doc RESULT PASS; multidoc-test PASS (86
+RESULT PASS legs, core_snapshot unchanged
+afd8f0618564a522/4ca1509b333d7406/efd68a939062bed7); prior
+image-family judges re-run PASS (failimg/faildec/failnat/
+decimg/bothimg/bothdec/bothnat/bothdecg); v8-judge ALL V0
+REAL-V8 JUDGES PASSED (10/10); page-click exit 0; form-input
+ALL PASS; pointer-selection all checks passed; citations 1817
+PASS; regression_gate --help exit 0 + --self-test PASS; WPT url
+(--hokka-only) 912/915, 3 failed, 0 crashed/timed_out (JSON
+identical to batch 99 modulo duration keys, verified
+programmatically). Full regression_gate not re-run
+(pre-existing m2_net denial failure since batch 51,
+unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch100*.log. #206 stays
+OPEN (variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch100a-red.log,
+raw/judges-batch100-fimgid.log, raw/judges-batch100-multidoc.log,
+raw/judges-batch100-v8.log, raw/judges-batch100-pageclick.log,
+raw/judges-batch100-forminput.log, raw/judges-batch100-pointersel.log,
+raw/judges-batch100-citations.log, raw/judges-batch100-rg-help.log,
+raw/judges-batch100-rg-selftest.log, raw/judges-batch100-wpt.log,
+raw/judges-batch100-wpt.json, raw/judges-batch100-wpt.html,
+raw/judges-batch100a-jsprims-grep.log (RED commit),
+raw/judges-batch100-fimgid-build.log, raw/cmp-batch100.py,
+raw/cmp-batch100.log, raw/probe-batch100.c/log.

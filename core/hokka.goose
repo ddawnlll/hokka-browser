@@ -4471,6 +4471,61 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     // with the legacy ledger). No `__hk_*` prim exposes
     // `hokka_doc_state_op` (#19).
     if op == 221 { return failed_adopted_decoded_image_bytes(eng); }
+    // Batch 100 (#206): the per-document FAILED-with-img_id image
+    // COUNT, keyed by nothing (arg1/arg2/arg_bytes unused — the
+    // op-92/op-190 precedent). Op 222 answers the count of records
+    // passing the exact `failed_image_count` gate op 211 counts by
+    // (`failed != 0` — NO nat term, NO dec term, pinned) carrying
+    // a nonzero `img_id` — the identity-dims count twin batch
+    // 91/94/95 left unanswered for the failed family, exactly as
+    // op 216 twins the decoded dims and op 217 the natural dims.
+    // Until op 222 a host auditing the failed family could count
+    // the failed records (op 211), the failed∩adopted intersection
+    // (op 218), the failed decoded subset (op 216) and the failed
+    // natural subset (op 217) yet never how many failed records
+    // carry an adopted identity at all, because op 211 counts a
+    // failed record at img_id 0 indistinguishably (the failed gate
+    // has no `img_id` term) and op 218 additionally demands both
+    // nat dims nonzero (a failed record carrying an `img_id` at
+    // nat_w 0 falls out of op 218 while still standing here) — the
+    // identity subset is invisible to every prior count except
+    // through per-record walks of ops 112/117. The read is PURE
+    // (never a decode, restamp, format, or dirty stamp — op 222
+    // counts the standing `failed`/`img_id` words exactly as ops
+    // 117/112 report them; probe-verified): on a live document a
+    // failed record stamped with adopted-looking natural dims
+    // counts under ops 194/209/211/212/213/214/215/216/217/218/219/
+    // 220/221 AND op 222 (the pinned overlap, here counted on the
+    // identity dim for the first time — never repaired), while a
+    // failed record at `img_id` 0 counts under ops 211/216/217
+    // and falls OUT of op 222 with ops 194/209/212/213/218/219/
+    // 220/221 (the `img_id` term — pinned separation). Lifecycle
+    // (probe-verified): a fresh load stands at 0 (records
+    // unfailed/unadopted); a routed `hokka_image_set_meta_decoded`
+    // stamp (image op 4) moves op 222 in the stamped document
+    // only (page adopted not-failed nat 20x10 dec 5x8: 0 with
+    // op 209 pinned 1 — the failed-term control; failed nat 5x5
+    // dec 3x7 img 9: 1 with op 218 at 1 and op 194/212 at
+    // 900/244 — the pinned overlap counted; restamp failed img 0
+    // nat 9x1 dec 2x3: 0 with op 216/217 pinned 1/1, op 211 pinned
+    // 1 and op 194 falling to 800 — the img_id separation;
+    // restamp failed img 4 nat 0x5: 1 with op 217/218 pinned 0/0,
+    // op 211 pinned 1, op 215/216 pinned 84/1 — nat_w 0 drops the
+    // record from the adopted family while this count stands,
+    // probe-verified; restamp nat 5x0: 1 — nat_h 0 likewise;
+    // restamp failed img 4 nat 5x5 dec 0x9: 1 with op 219 pinned 0
+    // and op 216 falling to 0 — the dec separation, NO dec term
+    // pinned; restamp dec 3x0: 1 likewise; restamp idx 0 to
+    // failed: 2 while op 218 climbs to 2 and op 216 stays pinned
+    // 1; chrome failed nat 4x4 dec 2x6: 1 with op 194/212 at
+    // 64/48; out-of-range stamps move nothing); `dom_reset` clears
+    // `images` outright, so a closed document answers gated 0 and
+    // only an explicit reload restamps fresh records in that
+    // document. Ops 0-221 keep exact semantics (ops
+    // 209/211/216/217/218 keep their gates — pinned, with the
+    // legacy ledger). No `__hk_*` prim exposes
+    // `hokka_doc_state_op` (#19).
+    if op == 222 { return failed_id_image_count(eng); }
     0
 }
 
