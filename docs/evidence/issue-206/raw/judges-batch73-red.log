@@ -1,0 +1,16 @@
+FAIL name/value slices name each document's fixtures exactly
+FAIL found records carry both name and value slices exactly
+FAIL batch-59 range words agree with the slices (legacy pin)
+FAIL handle enumerations own the same bytes the slices answer
+FAIL slices identical from chrome selection (selection-independent)
+FAIL slices identical from page selection (selection-independent)
+FAIL repeated slice reads never mutate slices, counts, bytes or nodes
+FAIL page reset leaves chrome slices pinned
+FAIL reloaded page re-parses fresh slices in that document only
+FAIL page reload leaves chrome slices pinned
+FAIL chrome reset leaves page slices pinned
+FAIL reloaded chrome re-parses fresh slices in that document only
+FAIL batch-16/48/59 pinned reads stand (counts, arena length)
+FAIL unknown-doc/op/index slice reads mutate no slices, counts, bytes or nodes
+RESULT FAIL
+exit=1
