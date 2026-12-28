@@ -298,6 +298,27 @@ fn failed_image_decoded_bytes(eng: Engine&) -> u64 {
     b
 }
 
+// Failed DECODED-image RECORD count: records passing the exact
+// `failed_image_count` gate (failed != 0 — NO img_id term, NO nat
+// term) whose decoded dims are BOTH nonzero — the count twin of
+// `failed_image_decoded_bytes` (batch 94, #206), exactly as
+// `decoded_image_count` op 213 twins `adopted_image_count` op 209
+// on the adopted gate. The both-dims terms separate "failed,
+// decoded pixels stand" from "failed at zero decoded bytes" (a
+// record restamped to dec_w 0 still counts under
+// `failed_image_count` op 211 but not here; dec_h nonzero alone
+// does not count either, and symmetrically for dec_h 0).
+fn failed_decoded_image_count(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        let im .= eng.images[i];
+        if im.failed != 0 && im.dec_w != 0 && im.dec_h != 0 {
+            b += 1;
+        }
+    }
+    b
+}
+
 // Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
 // its tab ledger — the exact term `ledger_total_bytes` folds
 // into the fused total for the selected engine (batch 91, #206).

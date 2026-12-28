@@ -5477,3 +5477,72 @@ raw/judges-batch93-wpt.json, raw/judges-batch93-wpt.html,
 raw/judges-batch93a-jsprims-grep.log (RED commit),
 raw/judges-batch93-build.log, raw/cmp-batch93.py,
 raw/cmp-batch93.log, raw/probe-batch93.c/log.
+
+## Batch 94 — per-document failed decoded-image count resolves in named document
+
+The failed DECODED-image COUNT had no aggregate read on the
+batch-16 numeric multiplex: batch 87 routed the natural-dims
+adopted bytes (op 194, `nat_w*nat_h*4` under the
+img_id/nat_w/nat_h gate), batch 90 its COUNT (op 209), batch
+91 the failed COUNT (op 211, `failed != 0` under no other
+term), batch 92 the decoded-dims twins for the ADOPTED family
+(ops 212/213) and batch 93 the failed-family BYTES (ops
+214/215), but neither document's FAILED decoded count — the
+records passing the exact failed gate whose decoded dims are
+BOTH nonzero — was answered anywhere: a host auditing a failed
+decode's cost could count the failed records (op 211) and sum
+their decoded bytes (op 215) yet never distinguish "failed,
+decoded pixels stand" from "failed at zero decoded bytes",
+because op 215's byte sum gives a zero-width failed record a
+zero term indistinguishable from no record, and op 213 counts
+only adopted-gate records (a failed record at img_id 0 falls
+out of op 213 while still standing decoded). New numeric op
+216 on `hokka_doc_state_op` answers the count of records
+passing the exact `failed_image_count` gate (NO `img_id` term,
+NO nat term — pinned) whose decoded dims are BOTH nonzero —
+the count twin of op 215, exactly as op 213 twins op 209 on
+the adopted gate. The read is PURE (never a decode, restamp,
+format, or dirty stamp; probe-verified: fresh loads answer 0,
+an adopted not-failed stamp leaves it at 0 while op 213
+answers 1 — the failed-gate control, routed image-op-4 stamps
+otherwise move it in the stamped document only — page failed
+nat 5x5 dec 3x7: 1 while op 211/214/215 answer 1/100/84 and
+op 194/212 answer 900/244, the pinned overlap; restamp dec
+0x9: 0 while op 211 stays 1 and op 214 stays 100 — dec_w 0
+zeroes the count term only; restamp dec 4x0: 0 while op 211
+stays 1 — dec_h 0 likewise; restamp failed img_id 0 nat 9x1
+dec 2x3: 1 while op 194 falls to 800 and op 211 stays 1, the
+img_id separation; restamp idx 0 to failed: 2 while
+op 194/212/213 stay pinned 800/160/1; chrome failed nat 4x4
+dec 2x6: 1 with op 194/212 at 64/48; out-of-range stamps move
+nothing; `dom_reset` clears the records to gated 0). Ops
+0-215 untouched (ops 211/213/215 keep their gates — pinned).
+No `__hk_*` prim (#19, grep-verified). Wired into multidoc-test.
+
+Verified (Linux, bases ad0797f/1d4356b): RED pre-fix RESULT
+FAIL exit 1 (9 legs, all op-216 legs; fresh/selection/
+adopted-control/dec0x9/dec4x0/legacy pins pass);
+faildec_route_doc RESULT PASS; multidoc-test PASS (80 RESULT
+PASS legs, core_snapshot unchanged
+afd8f0618564a522/4ca1509b333d7406/efd68a939062bed7); v8-judge
+ALL V0 REAL-V8 JUDGES PASSED (10/10); page-click exit 0;
+form-input ALL PASS; pointer-selection all checks passed;
+citations 1775 PASS; regression_gate --help exit 0 +
+--self-test PASS; WPT url (--hokka-only) 912/915, 3 failed,
+0 crashed/timed_out (JSON identical to batch 93 modulo
+duration keys, verified programmatically). Full
+regression_gate not re-run (pre-existing m2_net denial
+failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch94*.log. #206 stays
+OPEN (variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch94a-red.log,
+raw/judges-batch94-faildec.log, raw/judges-batch94-multidoc.log,
+raw/judges-batch94-v8.log, raw/judges-batch94-pageclick.log,
+raw/judges-batch94-forminput.log, raw/judges-batch94-pointersel.log,
+raw/judges-batch94-citations.log, raw/judges-batch94-rg-help.log,
+raw/judges-batch94-rg-selftest.log, raw/judges-batch94-wpt.log,
+raw/judges-batch94-wpt.json, raw/judges-batch94-wpt.html,
+raw/judges-batch94a-jsprims-grep.log (RED commit),
+raw/judges-batch94-build.log, raw/cmp-batch94.py,
+raw/cmp-batch94.log, raw/probe-batch94.c/log.
