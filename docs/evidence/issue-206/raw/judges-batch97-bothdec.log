@@ -1,0 +1,4 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/bothdec_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/bothdec_route_doc_test
+make exit=0
+RESULT PASS
+judge exit=0
