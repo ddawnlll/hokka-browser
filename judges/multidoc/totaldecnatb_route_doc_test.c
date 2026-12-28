@@ -3279,9 +3279,9 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_NAT_COUNT, DOC_CHROME, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_NAT_COUNT, DOC_PAGE, 4242u, 7u, 99ULL) == 0,
               "nonzero op 260 identical from chrome selection (far args ignored)");
-        check(hokka_doc_state_op(DOC_IMAGE_TOTAL_DECNAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
-              hokka_doc_state_op(DOC_IMAGE_TOTAL_DECNAT_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
-              hokka_doc_state_op(DOC_IMAGE_TOTAL_DECNAT_BYTES, DOC_PAGE, 4242u, 7u, 99ULL) == 0,
+        check(hokka_doc_state_op(DOC_IMAGE_TOTAL_DECNAT_BYTES, DOC_PAGE, 0, 0, 0) == 800 &&
+              hokka_doc_state_op(DOC_IMAGE_TOTAL_DECNAT_BYTES, DOC_CHROME, 0, 0, 0) == 64 &&
+              hokka_doc_state_op(DOC_IMAGE_TOTAL_DECNAT_BYTES, DOC_PAGE, 4242u, 7u, 99ULL) == 800,
               "nonzero op 280 identical from chrome selection (far args ignored)");
         (void)hokka_doc_select(DOC_PAGE);
         const int64_t out_len = slice_len(DOC_TEXT_OUT_BUF, DOC_PAGE, 0);
@@ -3419,8 +3419,8 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_NAT_COUNT, DOC_CHROME, 0, 0, 0) == 0 &&
               slice_len(DOC_TEXT_OUT_BUF, DOC_PAGE, 0) == out_len,
               "pure reads: op 260/counts/bytes/out_buf unmoved (page selection)");
-        check(hokka_doc_state_op(DOC_IMAGE_TOTAL_DECNAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
-              hokka_doc_state_op(DOC_IMAGE_TOTAL_DECNAT_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
+        check(hokka_doc_state_op(DOC_IMAGE_TOTAL_DECNAT_BYTES, DOC_PAGE, 0, 0, 0) == 800 &&
+              hokka_doc_state_op(DOC_IMAGE_TOTAL_DECNAT_BYTES, DOC_CHROME, 0, 0, 0) == 64 &&
               slice_len(DOC_TEXT_OUT_BUF, DOC_PAGE, 0) == out_len,
               "pure reads: op 280/counts/bytes/out_buf unmoved (page selection)");
     }
@@ -3554,7 +3554,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_NAT_COUNT, DOC_CHROME, 0, 0, 0) == 0,
               "page reset: op 260 falls to 0 with cleared records, chrome pinned 0 (already-failed chrome record counts zero here)");
         check(hokka_doc_state_op(DOC_IMAGE_TOTAL_DECNAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
-              hokka_doc_state_op(DOC_IMAGE_TOTAL_DECNAT_BYTES, DOC_CHROME, 0, 0, 0) == 0,
+              hokka_doc_state_op(DOC_IMAGE_TOTAL_DECNAT_BYTES, DOC_CHROME, 0, 0, 0) == 64,
               "page reset: op 280 falls to 0 with cleared records, chrome pinned 64 (already-failed chrome record still weighs here - NO failed term)");
         (void)hokka_doc_select(DOC_PAGE);
         (void)legacy_load(kPageHtml, 800.0f);
@@ -3671,7 +3671,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_NAT_COUNT, DOC_CHROME, 0, 0, 0) == 0,
               "page reload restamps its records (fresh records stand at zero natural dims: op 260 stays 0 while op 256 returns to 2 - the dims separation); chrome pinned 0");
         check(hokka_doc_state_op(DOC_IMAGE_TOTAL_DECNAT_BYTES, DOC_PAGE, 0, 0, 0) == 0 &&
-              hokka_doc_state_op(DOC_IMAGE_TOTAL_DECNAT_BYTES, DOC_CHROME, 0, 0, 0) == 0,
+              hokka_doc_state_op(DOC_IMAGE_TOTAL_DECNAT_BYTES, DOC_CHROME, 0, 0, 0) == 64,
               "page reload restamps its records (fresh records stand at zero dims: op 280 stays 0 while op 256 returns to 2 - the decoded-gated separation); chrome pinned 64");
     }
 
