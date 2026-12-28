@@ -1,0 +1,17 @@
+$ ./build/semarena_route_doc_test fixtures/welcome.html  (exit 1)
+FAIL text op 51 answers each document's sem_text bytes exactly
+FAIL cross-document absence: no arena equals the other document's arena, nor empty
+FAIL arenas carry own non-Engine names only (no other names, titles or hrefs)
+FAIL arenas identical from chrome selection (selection-independent)
+FAIL arenas identical from page selection (selection-independent)
+FAIL repeated slice reads never mutate arenas, counts, bytes or nodes
+FAIL page reset leaves chrome arena pinned
+FAIL rebuilt page arena restands exactly in that document only
+FAIL page rebuild leaves chrome arena pinned
+FAIL chrome reset leaves page arena pinned
+FAIL rebuilt chrome arena restands exactly in that document only
+FAIL chrome rebuild leaves page arena pinned
+FAIL arg1 ignored: far-out-of-range arg1 still answers the whole arena (never a record)
+FAIL unknown-doc/op and ignored-arg1 slice reads mutate no arenas, counts, bytes or nodes
+RESULT FAIL
+exit=1
