@@ -1,0 +1,1 @@
+$ make -s build/cssbuf_route_doc_test (goose build exit 0; informational warnings only)

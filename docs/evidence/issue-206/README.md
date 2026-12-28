@@ -4751,3 +4751,56 @@ raw/judges-batch81-citations.log, raw/judges-batch81-rg-help.log,
 raw/judges-batch81-rg-selftest.log, raw/judges-batch81-wpt.log,
 raw/judges-batch81-wpt.json, raw/judges-batch81-wpt.html,
 raw/judges-batch81a-jsprims-grep.log (RED commit).
+
+## Batch 82 — css_buf arena bytes resolve in named document
+
+The STYLESHEET-ARENA bytes (`css_buf[..]`, the arena the
+parser appends every `<style>` body into and the append-css /
+css-add bodies append into — stylesheet bytes plus a trailing
+newline per append — the single arena every routed rule
+slice indexes and every cascade re-reads) had no
+named-document byte read: batch 48 routed only the standing
+LENGTH (numeric op 49), batch 56 only the range words and
+batch 70 only the per-rule selector/declaration slices
+pointing into it, so a host composing page+chrome could
+measure either document's arena and audit every slice at its
+off/len yet never learn the arena's bytes — the raw
+`p::before` spelling a selector slice strips, the `@layer`
+wrapper braces a slice excludes, gaps and append order
+included — without switching selection and re-deriving them
+record by record. New text op 53 on
+`hokka_doc_state_op_text` answers the whole arena (arg1
+unused — the text-op-0 whole-document precedent), a pure
+read that never re-parses; unlike `sem_text` (op 51) no
+build gate stands in front of it — every parse appends, so a
+freshly loaded document answers its standing arena (byte
+length == op 49, page 58 / chrome 42 pinned here).
+`dom_reset` CLEARS `css_buf` outright (core/dom.goose), so a
+closed document answers "" (op 49 at 0) and only its next
+parse restamps fresh bytes in that document. Text ops 0-52,
+numeric ops 0/2/49/119-122 untouched. No `__hk_*` prim (#19,
+grep-verified). Wired into multidoc-test.
+
+Verified (Linux, bases 790bd66/83b06bb): RED pre-fix RESULT
+FAIL exit 1 (14 legs); cssbuf_route_doc RESULT PASS;
+multidoc-test PASS (68 RESULT PASS legs, core_snapshot
+unchanged afd8f0618564a522/4ca1509b333d7406/efd68a939062bed7);
+v8-judge ALL V0 REAL-V8 JUDGES PASSED (10/10);
+page-click exit 0; form-input ALL PASS; pointer-selection
+all checks passed; citations 1704 PASS; regression_gate
+--help exit 0 + --self-test PASS; WPT url (--hokka-only)
+912/915, 3 failed, 0 crashed/timed_out (JSON identical to
+batch 81 modulo duration keys, verified programmatically).
+Full regression_gate not re-run (pre-existing m2_net denial
+failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch82*.log. #206 stays
+OPEN (variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch82a-red.log,
+raw/judges-batch82-cssbuf.log, raw/judges-batch82-multidoc.log,
+raw/judges-batch82-v8.log, raw/judges-batch82-pageclick.log,
+raw/judges-batch82-forminput.log, raw/judges-batch82-pointersel.log,
+raw/judges-batch82-citations.log, raw/judges-batch82-rg-help.log,
+raw/judges-batch82-rg-selftest.log, raw/judges-batch82-wpt.log,
+raw/judges-batch82-wpt.json, raw/judges-batch82-wpt.html,
+raw/judges-batch82a-jsprims-grep.log (RED commit).

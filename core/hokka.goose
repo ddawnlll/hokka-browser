@@ -3973,6 +3973,30 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
 // (core/dom.goose), so a closed document answers "" (op 48
 // at 0) and only its next parse restamps fresh bytes in that
 // document.
+// 53 stylesheet arena (batch 82: the whole `css_buf` byte
+// string — arg1 unused, the text-op-0 whole-document
+// precedent; the arena the parser appends every `<style>`
+// body into (core/html.goose), the append-css / css-add
+// bodies append into (core/hokka.goose — stylesheet bytes
+// plus a trailing newline per append), every CSS range stamp
+// (ops 26/27, batch 70) and every cascade re-read indexes —
+// the exact concatenation of every appended stylesheet in
+// append order). Until op 53 batch 48 had routed only the
+// arena LENGTH (numeric op 49), batch 56 only the range
+// words and batch 70 only the per-rule slices pointing into
+// it, so a host composing page+chrome under one selection
+// could measure either document's arena and audit every
+// slice's off/len yet never learn the arena's bytes — the
+// raw `p::before` spelling a selector slice strips, the
+// `@layer` wrapper braces a slice excludes, gaps and append
+// order included — without switching selection and
+// re-deriving them record by record. The read is PURE
+// (never a re-parse); unlike `sem_text` (op 51) no build gate
+// stands in front of it — every parse appends, so a freshly
+// loaded document answers its standing arena. Residue:
+// `dom_reset` CLEARS `css_buf` outright (core/dom.goose), so
+// a closed document answers "" (op 49 at 0) and only its next
+// parse restamps fresh bytes in that document.
 // Out-of-range indices and unknown ops/doc_ids answer "" and mutate
 // nothing. Script boundary unchanged: no `__hk_*` prim exposes this
 // export (#19).
@@ -4504,6 +4528,38 @@ fn hokka_doc_state_op_text__doc(eng: Engine&, op: u32, arg1: u32, text: const u8
     // Ops 0-51 keep exact semantics. No `__hk_*` prim exposes
     // `hokka_doc_state_op_text` (#19).
     if op == 52 { return eng.text_buf[..]; }
+    // Batch 82 (#206): the STYLESHEET-ARENA bytes by DOCUMENT
+    // — the whole `css_buf[..]` byte string (arg1 unused; the
+    // text-op-0 whole-document precedent). The parser
+    // appends every `<style>` body into the SELECTED
+    // document's arena (core/html.goose), the append-css /
+    // css-add bodies append into it too (core/hokka.goose —
+    // stylesheet bytes plus a trailing newline per append),
+    // so the arena stands holding the exact concatenation of
+    // every appended stylesheet in that document, in append
+    // order — the single arena every routed rule slice
+    // (ops 26/27, batch 70) indexes and every cascade re-reads
+    // (`parse_doc_stylesheet`, core/css.goose); `dom_reset`
+    // CLEARS it outright (core/dom.goose), so a closed
+    // document answers "" (op 49 at 0) and only its next
+    // parse restamps fresh bytes in that document. Until op
+    // 53 batch 48 had routed only the arena length (numeric
+    // op 49), batch 56 only the range words and batch 70 only
+    // the per-rule slices pointing into it, so a host
+    // composing page+chrome under one selection could measure
+    // either document's arena and audit every slice at its
+    // off/len yet never learn the arena's bytes — the raw
+    // `p::before` spelling a selector slice strips, the
+    // `@layer` wrapper braces a slice excludes, gaps and
+    // append order included — without switching selection and
+    // re-deriving them record by record. The read is PURE
+    // (never a re-parse); unlike `sem_text` (op 51) no build
+    // gate stands in front of it — every parse appends, so a
+    // freshly loaded document answers its standing arena; a
+    // cleared arena answers "".
+    // Ops 0-52 keep exact semantics. No `__hk_*` prim exposes
+    // `hokka_doc_state_op_text` (#19).
+    if op == 53 { return eng.css_buf[..]; }
     ""
 }
 

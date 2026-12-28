@@ -1,0 +1,20 @@
+$ make form-input-test (exit 0)
+Running as unit: run-p1775831-i119196412.scope; invocation ID: fd6c89901720439681ad1048b62b4d4d
+ok:   scene has a search input box
+ok:   click focuses the search input
+ok:   printable key does not submit
+ok:   printable key does not submit
+ok:   printable key does not submit
+ok:   printable key does not submit
+ok:   typed hoka is stored in value
+ok:   backspace does not submit
+ok:   backspace deletes one char
+ok:   retyped a restores hoka
+ok:   UTF-8 key encodes two bytes
+ok:   backspace deletes a whole UTF-8 char
+ok:   retyped a restores hoka again
+ok:   Space encodes as + in GET query
+ok:   click off input clears focus
+ok:   unfocused value is empty
+ALL PASS
+exit=0
