@@ -1,0 +1,7 @@
+FAIL page pool custom record: name/val lengths, contiguous stamps, ns None, enumeration owns them
+FAIL chrome pool custom record: name/val lengths, contiguous stamps, ns None, enumeration owns them
+FAIL custom pool records intern to the last atom (count-1) with matching length
+FAIL well-known pool records carry raw NONE_U32 name_atom and ns None
+FAIL reloaded page re-parses fresh pool records
+FAIL reloaded chrome re-parses fresh pool records
+RESULT FAIL
