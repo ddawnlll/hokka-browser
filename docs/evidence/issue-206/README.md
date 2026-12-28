@@ -7691,3 +7691,80 @@ raw/judges-batch136-wpt.json, raw/judges-batch136-wpt.html,
 raw/cmp-batch136.py, raw/cmp-batch136.log, raw/probe-batch136.c/log,
 raw/run-batch136-phase1.py, raw/run-batch136-phase2.py.
 raw/judges-batch136-<family>.log (44 prior-family re-runs).
+
+## Batch 137 — unfailed decoded count resolve in named document
+
+New numeric op 259 on `hokka_doc_state_op` counts the records
+whose host decode stamp did not fail (`failed == 0`) at nonzero
+decoded dims (`dec_w != 0 && dec_h != 0`) — NO img_id term, NO
+nat-nonzero terms (the decoded-count twin of batch-134 op 256's
+unfailed count; the complement twin of
+`failed_decoded_image_count` op 216). Until op 259 a host
+auditing image adoption could count the unfailed records
+(op 256 — a fresh record counts there at once at 2/1 while this
+count stands at 0/0 — the dims separation), weigh the unfailed
+records at decoded dims (op 258 — the byte twin: the same
+stamps weigh 160 there while counting 1 here), count ALL
+records at decoded dims (op 251 — the ungated parent: once any
+record stands failed at decoded dims, op 251 stands at 2 total
+while this count stands at 1), count the FAILED records at
+decoded dims (op 216 — the complement itself: this count
+resolves op 259 + op 216 == op 251 on every stamp, pinned
+1+1==2 with one record failed at dec 3x7, 1+0==1 at dec_w 0,
+0+1==1 with idx 0 restamped failed, and 0+1==1 in chrome), and
+count the adopted records at decoded dims (op 213 — the
+adopted idx 0 counts the same 1 here at once, pinned overlap;
+a failed record restamped to img_id 0 still counts there under
+op 216 while falling here) yet never how many records stand
+UNFAILED at decoded dims under no other term, because op 251
+counts the failed records too, op 216 counts the failed
+complement, op 213 demands an img_id and nonzero natural dims,
+op 256 asks for no decoded dims, and op 258 weighs decoded
+bytes instead of counting records. Pure, keyed by nothing.
+
+Probe-verified: fresh 0/0 (op 256 at 2/1); idx0 adopted
+not-failed: 1 with op 213 pinned 1, op 216 pinned 0, op 251
+pinned 1 (partition 1+0==1), op 258 pinned 160; idx1 failed
+img9 nat5x5 dec3x7: 1 still with op 216 pinned 1, op 251
+pinned 2 (partition 1+1==2); failed img0 nat9x1 dec2x3: 1
+still with op 216 pinned 1; failed img4 nat0x5 / nat5x0: 1
+still with op 216 pinned 1; failed img4 dec0x9 / dec3x0: 1
+still with op 216 pinned 0, op 251 pinned 1 (partition
+1+0==1); idx0 restamp failed: 0 (no record stands unfailed at
+decoded dims) with op 216 pinned 1, op 251 pinned 1
+(partition 0+1==1), op 258 pinned 0; chrome failed img11
+nat4x4 dec2x6: 0 with op 216 pinned 1, op 251 pinned 1
+(partition 0+1==1); OOR stamps move nothing; dom_reset gated
+0, reload restores the zero count with op 256 back to 2.
+Ops 0-258 untouched. No `__hk_*` prim (#19,
+grep-verified: 0 matches for hokka_doc_state_op in
+host/js_prims.c). Wired into multidoc-test.
+
+Verified (Linux, bases 7828a50/51d9767): RED pre-fix
+RESULT FAIL exit 1 (7 legs); unfaileddecc_route_doc
+RESULT PASS; multidoc-test PASS (123 RESULT PASS legs,
+core_snapshot included); prior image-family judges
+re-run PASS (45, incl. unfaileddecb); v8-judge ALL V0
+REAL-V8 JUDGES PASSED (own CARGO_TARGET_DIR=build/cargo137);
+page-click exit 0; form-input ALL PASS; pointer-selection
+RESULT all checks passed; citations 2076 PASS;
+regression_gate --help exit 0 + --self-test PASS; WPT
+url (--hokka-only) 912/915, 3 failed, 0 crashed/timed_out
+(JSON identical to batch 136 modulo duration/time keys,
+verified programmatically). Full regression_gate not
+re-run (pre-existing m2_net denial failure since batch
+51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch137*.log.
+#206 stays OPEN. Not pushed to main.
+
+Raw logs: raw/judges-batch137a-red.log,
+raw/judges-batch137-unfaileddecc.log (in multidoc log),
+raw/judges-batch137-multidoc.log,
+raw/judges-batch137-v8.log, raw/judges-batch137-pageclick.log,
+raw/judges-batch137-forminput.log, raw/judges-batch137-pointersel.log,
+raw/judges-batch137-citations.log, raw/judges-batch137-rg-help.log,
+raw/judges-batch137-rg-selftest.log, raw/judges-batch137-wpt.log,
+raw/judges-batch137-wpt.json, raw/judges-batch137-wpt.html,
+raw/cmp-batch137.py, raw/cmp-batch137.log, raw/probe-batch137.c/log,
+raw/run-batch137.py.
+raw/judges-batch137-<family>.log (45 prior-family re-runs).
