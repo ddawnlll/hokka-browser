@@ -206,7 +206,7 @@ static int rule_is(uint32_t doc_id, uint32_t idx, uint64_t sel_off,
 //   "#pagea{color:red}.pageb{width:10px}p::before{content:'x'}"
 //   offsets: #pagea@0 len6 decl@7 "color:red" len9; } @16;
 //   .pageb@17 len6 decl@24 "width:10px" len10; } @34;
-//   p::before@35 sel "p" len1 (suffix stripped) decl@44
+//   p::before@35 sel "p" len1 (suffix stripped) decl@45
 //   "content:'x'" len11. Specs 100/10/2 (tag 1 + pseudo 1),
 //   orders 0/1/2, all unlayered (NONE_U32), pseudos 0/0/1.
 // Chrome stylesheet:
@@ -243,7 +243,7 @@ int main(int argc, char **argv) {
               "op 2 counts three page records and two chrome records (setup pin)");
         check(rule_is(DOC_PAGE, 0, 0, 6, 7, 9, 100, 0, NONE_U32, 0) &&
               rule_is(DOC_PAGE, 1, 17, 6, 24, 10, 10, 1, NONE_U32, 0) &&
-              rule_is(DOC_PAGE, 2, 35, 1, 44, 11, 2, 2, NONE_U32, 1),
+              rule_is(DOC_PAGE, 2, 35, 1, 45, 11, 2, 2, NONE_U32, 1),
               "page records pin: offsets/lengths, spec 100/10/2, orders 0/1/2, before pseudo");
         check(rule_is(DOC_CHROME, 0, 12, 4, 17, 11, 1, 0, 0, 0) &&
               rule_is(DOC_CHROME, 1, 30, 1, 32, 8, 0, 1, NONE_U32, 0),
@@ -318,7 +318,7 @@ int main(int argc, char **argv) {
               "page reset leaves chrome records fully pinned");
         (void)legacy_load(kPageHtml);
         check(rule_is(DOC_PAGE, 0, 0, 6, 7, 9, 100, 0, NONE_U32, 0) &&
-              rule_is(DOC_PAGE, 2, 35, 1, 44, 11, 2, 2, NONE_U32, 1) &&
+              rule_is(DOC_PAGE, 2, 35, 1, 45, 11, 2, 2, NONE_U32, 1) &&
               hokka_doc_state_op(DOC_STATE_RULES, DOC_PAGE, 0, 0, 0) == 3,
               "reloaded page re-parses fresh records with pinned stamps");
         check(rule_eq(rule_record(DOC_CHROME, 0), chrome0) &&
