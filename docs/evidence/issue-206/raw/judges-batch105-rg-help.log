@@ -1,0 +1,20 @@
+usage: regression_gate.py [-h] [--self-test] [--wpt-baseline WPT_BASELINE]
+                          [--wpt-candidate WPT_CANDIDATE]
+                          [--perf-baseline PERF_BASELINE]
+                          [--perf-candidate PERF_CANDIDATE] [--out OUT]
+
+Hokka v0.6.2 regression gate (#68)
+
+options:
+  -h, --help            show this help message and exit
+  --self-test           Run injected-regression self-tests
+  --wpt-baseline WPT_BASELINE
+                        Baseline WPT JSON report
+  --wpt-candidate WPT_CANDIDATE
+                        Candidate WPT JSON report
+  --perf-baseline PERF_BASELINE
+                        Baseline corpus-bench JSON
+  --perf-candidate PERF_CANDIDATE
+                        Candidate corpus-bench JSON
+  --out OUT             Output gate report JSON
+RG-HELP EXIT=0
