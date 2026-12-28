@@ -699,6 +699,36 @@ fn adopted_nat_dec_natural_image_bytes(eng: Engine&) -> u64 {
     }
     b
 }
+// Adopted BOTH-dims DECODED image BYTES (RGBA8 per decoded
+// pixel): records passing the exact `adopted_image_bytes` gate
+// (img_id/nat_w/nat_h nonzero) whose decoded dims are BOTH
+// nonzero, each charging dec_w*dec_h*4 — NO failed term — the
+// both-dims decoded-bytes twin of
+// `adopted_nat_dec_natural_image_bytes` op 230 (batch 109,
+// #206), exactly as `failed_id_nat_dec_decoded_image_bytes`
+// op 229 twins op 228 inside the failed family. The dec terms
+// separate it from op 212 (a record restamped to dec_w 0
+// charges a zero term there while this drops it — the dec
+// separation); the decoded charge separates it from op 230
+// (same gate, natural charge); NO failed term separates it
+// from op 229 (an adopted not-failed record at both dims
+// weighs here at 160 while op 229 stands at 0 — the
+// failed-toggle control). This sum has the exact gate of
+// `decoded_image_count` op 213 /
+// `adopted_nat_dec_natural_image_bytes` op 230 — pinned
+// equality of the gate on every stamp — and charges decoded
+// bytes where op 230 charges natural bytes.
+fn adopted_nat_dec_decoded_image_bytes(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        let im .= eng.images[i];
+        if im.img_id != 0 && im.nat_w != 0 && im.nat_h != 0 &&
+           im.dec_w != 0 && im.dec_h != 0 {
+            b += ((im.dec_w as u64) * (im.dec_h as u64)) * 4;
+        }
+    }
+    b
+}
 // Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
 // into the fused total for the selected engine (batch 91, #206).
 fn tab_gpu_bytes_total(eng: Engine&) -> u64 {
