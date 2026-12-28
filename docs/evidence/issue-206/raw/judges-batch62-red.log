@@ -1,0 +1,21 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/slot_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype -lpng16 -ljpeg -lm -o build/slot_record_route_doc_test
+./build/slot_record_route_doc_test fixtures/welcome.html
+FAIL live slots bind their handles (gen + dense + alive)
+FAIL pool shape: gen >= 1 everywhere; alive dense in range, dead dense NONE
+FAIL freshly parsed slots read gen 1 in both documents
+FAIL slot records identical from either selection
+FAIL destroyed page slot: gen+1, dense NONE, alive 0
+FAIL destroyed chrome slot: gen+1, dense NONE, alive 0
+FAIL chrome destroy frees exactly its slot; marker slot pins
+FAIL page mint reuses the freed slot at the bumped gen (setup)
+FAIL reused page slot: gen stands, dense live, alive 1, free list shrinks
+FAIL reused chrome slot: gen stands, dense live, alive 1, free list shrinks
+FAIL marker slots pin through both reuses
+FAIL reused page node resolves (setup)
+FAIL reused page node destroys (setup)
+FAIL second destroy bumps gen again, dense NONE, alive 0 (setup pin)
+FAIL page compact restamps live dense only; dead slot pins
+FAIL page compact leaves chrome records pinned
+FAIL reloaded page re-mints fresh gen-1 slots
+RESULT FAIL
+exit=1
