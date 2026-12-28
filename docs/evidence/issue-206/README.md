@@ -4309,3 +4309,47 @@ raw/judges-batch72-citations.log, raw/judges-batch72-rg-help.log,
 raw/judges-batch72-rg-selftest.log, raw/judges-batch72-wpt.log,
 raw/judges-batch72-wpt.json, raw/judges-batch72-wpt.html,
 raw/judges-batch72-jsprims-grep.log (RED commit).
+
+## Batch 73 — Attribute-pool name/value bytes resolve in named document
+
+The plain `eng.attrs` pool name/value BYTES (`text_buf` slices,
+`core/types.goose` `struct Attr`, stamped value-first by the tree
+builder so records stand name-after-value contiguous) had no
+named-document slice read: batch 59 routed only the RECORDS by
+value (numeric ops 159-164, off/len words included) and batch 48
+only the pool length (op 46), so a host composing page+chrome
+could read either document's pool records yet never learn the
+attribute names/values a record carries (the exact slices the
+handle-keyed enumerations answer from the same arena under their
+own selection). New text ops 38-39 on
+`hokka_doc_state_op_text` answer those slices keyed by pool
+record index (38 name, 39 value), pure reads. A slice the record
+never stamped (len 0) answers "" on a live record (op 46
+distinguishes it from a closed document); `dom_reset` clears
+`attrs` and `text_buf` outright, so a closed document answers ""
+at every index. Text ops 0-37, numeric ops 0/46/48/159-162
+untouched. No `__hk_*` prim (#19, grep-verified). Wired into
+multidoc-test.
+
+Verified (Linux, bases 16b640a/0ec82d7): RED pre-fix RESULT FAIL
+exit 1 (14 legs); attr_text_route_doc RESULT PASS; multidoc-test
+PASS (59 RESULT PASS legs, two_docs growth 0 KiB, core_snapshot
+unchanged afd8f0618564a522/4ca1509b333d7406/efd68a939062bed7);
+v8-judge ALL V0 REAL-V8 JUDGES PASSED (10/10);
+page-click exit 0; form-input ALL PASS; pointer-selection all
+checks passed; citations 1659 PASS; regression_gate --help
+exit 0 + --self-test PASS; WPT url (--hokka-only) 912/915,
+3 failed, 0 crashed/timed_out (JSON identical to batch 72 modulo
+duration keys, verified programmatically). Full regression_gate
+not re-run (pre-existing m2_net denial failure since batch 51,
+unrelated). Evidence: docs/evidence/issue-206/raw/judges-batch73*.log.
+#206 stays OPEN (variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch73-red.log,
+raw/judges-batch73-attrtext.log, raw/judges-batch73-multidoc.log,
+raw/judges-batch73-v8.log, raw/judges-batch73-pageclick.log,
+raw/judges-batch73-forminput.log, raw/judges-batch73-pointersel.log,
+raw/judges-batch73-citations.log, raw/judges-batch73-rg-help.log,
+raw/judges-batch73-rg-selftest.log, raw/judges-batch73-wpt.log,
+raw/judges-batch73-wpt.json, raw/judges-batch73-wpt.html,
+raw/judges-batch73-jsprims-grep.log (RED commit).

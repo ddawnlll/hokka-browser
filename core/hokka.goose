@@ -3809,6 +3809,14 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
 // without the slice stamps length 0, so a live record answers ""
 // for that slice; `dom_reset` clears both records and both
 // arenas, so a closed document answers "" at every index).
+// 38 attr-pool name, 39 attr-pool value (arg1 = pool record
+// index; batch 73: the `text_buf` slices the batch-59 record
+// words `name_*` / `val_*` point at — the tree builder stamps
+// value first, then name, so records stand name-after-value
+// contiguous; a record without the slice stamps length 0, so a
+// live record answers "" for that slice; `dom_reset` clears both
+// the pool and `text_buf`, so a closed document answers "" at
+// every index).
 // Out-of-range indices and unknown ops/doc_ids answer "" and mutate
 // nothing. Script boundary unchanged: no `__hk_*` prim exposes this
 // export (#19).
@@ -4033,6 +4041,42 @@ fn hokka_doc_state_op_text__doc(eng: Engine&, op: u32, arg1: u32, text: const u8
         let style .= eng.styles[arg1];
         guard (style.grid_name_off + style.grid_name_len) <= eng.grid_text.len else { return ""; }
         return eng.grid_text[(style.grid_name_off as i64)..((style.grid_name_off + style.grid_name_len) as i64)];
+    }
+    // Batch 73 (#206): the plain attribute-pool NAME and VALUE
+    // BYTES by DOCUMENT, keyed by the pool record index in arg1
+    // (the batch-59 record-keyed precedent: arg1 indexes `attrs`,
+    // never a handle — this multiplex does no handle resolution).
+    // Op 38 answers `text_buf[name_off .. +name_len]`, op 39
+    // `text_buf[val_off .. +val_len]` (the tree builder stamps the
+    // value slice first, then the name slice, so records stand
+    // name-after-value contiguous in `text_buf`). Until op 38
+    // batch 59 had routed only the record by value (ops 159-164,
+    // off/len words included) and batch 48 the pool length (op 46),
+    // so a host composing page+chrome under one selection could
+    // read either document's pool records yet never learn the
+    // attribute names/values a record carries — the exact slices
+    // the handle-keyed enumerations (`hokka_dom_attr_at` /
+    // `hokka_dom_get_attr`) answer from the same arena under their
+    // own selection — without switching selection. Both reads are
+    // PURE (never a re-parse); out-of-range indices answer "" for
+    // both ops. A slice the record never stamped (len 0) answers
+    // "" on a LIVE record (op 46 distinguishes it from a closed
+    // document); `dom_reset` clears `attrs` and `text_buf`
+    // outright — so a closed document answers "" at every index
+    // and reloads re-parse fresh bytes in that document only.
+    // Ops 0-37 keep exact semantics. No `__hk_*` prim exposes
+    // `hokka_doc_state_op_text` (#19).
+    if op == 38 {
+        guard arg1 < eng.attrs.len else { return ""; }
+        let attr .= eng.attrs[arg1];
+        guard (attr.name_off + attr.name_len) <= eng.text_buf.len else { return ""; }
+        return eng.text_buf[(attr.name_off as i64)..((attr.name_off + attr.name_len) as i64)];
+    }
+    if op == 39 {
+        guard arg1 < eng.attrs.len else { return ""; }
+        let attr .= eng.attrs[arg1];
+        guard (attr.val_off + attr.val_len) <= eng.text_buf.len else { return ""; }
+        return eng.text_buf[(attr.val_off as i64)..((attr.val_off + attr.val_len) as i64)];
     }
     ""
 }
