@@ -87,10 +87,11 @@
 //     stamped into yet, op 210 answers 0 in BOTH documents (tab
 //     count op 44 == 0), op 211 answers 0 in both (every record's
 //     op-117 word 0, image counts op 5 == 2/1), and op 19 fuses
-//     exactly as pinned (probe-verified: page core 1364 +
-//     chrome core 1270 — the judge pins the cores via op 208 as
-//     well as the fused figures, so fixture drift cannot silently
-//     pass);
+//     exactly as pinned (probe-verified: page core 1363 +
+//     chrome core 1269 on this judge's fixtures — the probe's
+//     one-byte-longer titles stood at 1364/1270; the judge pins
+//     the cores via op 208 as well as the fused figures, so
+//     fixture drift cannot silently pass);
 //   - selection independence: each document's own title (text
 //     op 0) names only itself; ops 210/211 read identically from
 //     either selection;
@@ -270,10 +271,14 @@ static const char kPageTitle[] = "page-tabgpu";
 static const char kChromeTitle[] = "chrome-tabgpu";
 
 // Probe-verified standing figures on these fixtures: fresh loads
-// (no tabs, no stamps) — page core 1364, chrome core 1270; page
-// fused op 19 under page selection 2634 = 1364+1270, chrome 1270.
-#define PAGE_CORE_FRESH    1364ULL
-#define CHROME_CORE_FRESH  1270ULL
+// (no tabs, no stamps) — page core 1363, chrome core 1269 (the
+// probe's `page-gpufail`/`chrome-gpufail` titles are each one
+// byte longer at 1364/1270; this judge's shorter titles stand
+// one byte lower each — verified by direct reads of ops
+// 208/19/191-194 on both fixtures); page fused op 19 under page
+// selection 2632 = 1363+1269, chrome 1269.
+#define PAGE_CORE_FRESH    1363ULL
+#define CHROME_CORE_FRESH  1269ULL
 
 // arg1 packing for routed image op 4 (batch-28 idiom, copied here
 // so this judge stays independent of the batch-28 judge).
@@ -311,7 +316,7 @@ int main(int argc, char **argv) {
     //    op 210 answers 0 in both documents (tab count 0), op 211
     //    answers 0 in both (every op-117 word 0; image counts
     //    2/1), op 19 fuses the two cores with no tab term
-    //    (page 2634 = 1364+1270, chrome 1270 — probe-verified),
+    //    (page 2632 = 1363+1269, chrome 1269 — probe-verified),
     //    op 208 pins the cores the decomposition rides on.
     {
         check(hokka_doc_state_op(DOC_TAB_GPU_TOTAL, DOC_PAGE, 0, 0, 0) == 0 &&
@@ -332,7 +337,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_LEDGER_TOTAL, DOC_PAGE, 0, 0, 0) ==
                   PAGE_CORE_FRESH + CHROME_CORE_FRESH &&
               hokka_doc_state_op(DOC_LEDGER_TOTAL, DOC_CHROME, 0, 0, 0) == CHROME_CORE_FRESH,
-              "fresh loads: op 19 fuses the batch-90 cores with no tab term (2634/1270)");
+              "fresh loads: op 19 fuses the batch-90 cores with no tab term (2632/1269)");
     }
 
     // 2. Selection independence: each document's own title names
@@ -434,9 +439,9 @@ int main(int argc, char **argv) {
     // 5. Transition binding + out-of-range refusals: freezing
     //    page tab 1 (op 11, state Frozen) zeroes its gpu_bytes in
     //    the NAMED document only: op 210 page 3500 -> 2000 and
-    //    op 19 page falls by exactly 1500 (7834 -> 6334,
-    //    probe-verified: core page 1364+1700 adopted, chrome core
-    //    1270, tab term 3500 -> 2000). Out-of-range restamp and
+    //    op 19 page falls by exactly 1500 (7832 -> 6332,
+    //    probe-verified: core page 1363+1700 adopted, chrome core
+    //    1269, tab term 3500 -> 2000). Out-of-range restamp and
     //    failed stamp answer/move nothing.
     {
         const uint64_t fused_before = hokka_doc_state_op(DOC_LEDGER_TOTAL, DOC_PAGE, 0, 0, 0);
@@ -445,7 +450,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_TAB_GPU, DOC_PAGE, 1, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_TAB_REC_GPU, DOC_PAGE, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_TAB_GPU_TOTAL, DOC_CHROME, 0, 0, 0) == 500 &&
-              fused_before == 7834 &&
+              fused_before == 7832 &&
               hokka_doc_state_op(DOC_LEDGER_TOTAL, DOC_PAGE, 0, 0, 0) == fused_before - 1500,
               "freeze page tab 1: op 210 page 3500 -> 2000, fused total falls exactly 1500");
         check(hokka_doc_state_op(DOC_TAB_SET_GPU, DOC_PAGE, 99, 0, 777) == 0 &&

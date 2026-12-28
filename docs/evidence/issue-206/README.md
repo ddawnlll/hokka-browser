@@ -5277,3 +5277,80 @@ raw/judges-batch90-wpt.json, raw/judges-batch90-wpt.html,
 raw/judges-batch90a-jsprims-grep.log (RED commit),
 raw/judges-batch90-build.log, raw/cmp-batch90.py,
 raw/cmp-batch90.log, raw/probe-batch90.c/log.
+
+## Batch 91 — per-document tab GPU total + failed-image count resolve in named document
+
+The ledger's tab GPU-byte figure and the image records' failed
+count had no aggregate read on the batch-16 numeric multiplex:
+batch 16 routed only the FUSED ledger total (op 19,
+`ledger_total_bytes`: the selected engine's core + the chrome
+document's core + the SELECTED engine's tab `gpu_bytes` sum —
+under page selection the tab term is page's tabs, under chrome
+selection chrome's tabs), the id-keyed per-tab probes (op 13,
+batch-69 record ops 185-189) and the selection-bound ledger
+JSON (`ledger_to_json`, text op 10 — restamping the selected
+document's `out_buf`); a host composing page+chrome under one
+selection could learn either document's core only by
+subtracting a tab figure it could not read per document, and
+the failed count was readable only record by record (batch-55
+op 117, keyed by index). New numeric op 210 on
+`hokka_doc_state_op` answers the standing `tabs[i].gpu_bytes`
+sum of the named document (keyed by nothing — the op-92/op-190
+precedent), the exact term op 19 folds in for the selected
+engine, and op 211 answers the failed-image COUNT under no
+gate term (`failed != 0` — the exact word op 117 reports), so a
+failed record stamped with adopted-looking dimensions counts
+under op 211 AND batch-90 op 209, whose gate has no `failed`
+term (pinned overlap, never repaired). Both reads are PURE
+(never a register, transition, restamp, format, or dirty
+stamp; probe-verified: fresh loads answer 0/0, routed
+register/restamp move the total in the stamped document only
+(page 1000/2000 registered, restamp to 1500: 3500), freezing
+page tab 1 zeroes its bytes (3500 -> 2000, fused op 19 falls
+by exactly 1500: 7832 -> 6332 on this judge's fixtures),
+routed image-op-4 failed stamps move the count in the stamped
+document only (page failed-zero 0 -> 1, an adopted stamp
+leaves it, a failed+adopted-shaped restamp leaves it at 1
+while op 209 climbs to 2; chrome failed-zero 0 -> 1),
+out-of-range stamps move nothing, and `dom_reset` closes the
+count side to 0 while the tab total KEEPS its last figure
+(tabs outlive documents — the batch-47 idiom; registration
+after reset continues dense minting in that document only,
+9000/3). Ops 0-209 untouched (op 19 keeps FUSING — pinned per
+selection, with the legacy total export; op 19 now decomposes
+for either selection as op208(page)+op208(chrome)+op210(page)
+under page selection and op208(chrome)+op210(chrome) under
+chrome selection). No `__hk_*` prim (#19, grep-verified).
+Wired into multidoc-test. One judge correction folded in
+during GREEN (fixture bug, core correct throughout, verified
+by direct reads of ops 208/19/191-194 on both fixtures): the
+judge's titles are each one byte shorter than the probe's, so
+the fresh cores stand at page 1363 / chrome 1269 (fused 2632,
+pre-freeze 7832) rather than the probe's 1364/1270 (2634/7834).
+
+Verified (Linux, bases 7d4417f/09ce202): RED pre-fix RESULT
+FAIL exit 1 (18 legs, all op-210/211 legs + the fresh fused
+pin; pinned legs pass); tabgpu_route_doc RESULT PASS;
+multidoc-test PASS (77 RESULT PASS legs, core_snapshot
+unchanged afd8f0618564a522/4ca1509b333d7406/efd68a939062bed7);
+v8-judge ALL V0 REAL-V8 JUDGES PASSED (10/10); page-click
+exit 0; form-input ALL PASS; pointer-selection all checks
+passed; citations 1754 PASS; regression_gate --help exit 0 +
+--self-test PASS; WPT url (--hokka-only) 912/915, 3 failed,
+0 crashed/timed_out (JSON identical to batch 90 modulo
+duration keys, verified programmatically). Full
+regression_gate not re-run (pre-existing m2_net denial
+failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch91*.log. #206 stays
+OPEN (variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch91a-red.log,
+raw/judges-batch91-tabgpu.log, raw/judges-batch91-multidoc.log,
+raw/judges-batch91-v8.log, raw/judges-batch91-pageclick.log,
+raw/judges-batch91-forminput.log, raw/judges-batch91-pointersel.log,
+raw/judges-batch91-citations.log, raw/judges-batch91-rg-help.log,
+raw/judges-batch91-rg-selftest.log, raw/judges-batch91-wpt.log,
+raw/judges-batch91-wpt.json, raw/judges-batch91-wpt.html,
+raw/judges-batch91a-jsprims-grep.log (RED commit),
+raw/judges-batch91-build.log, raw/cmp-batch91.py,
+raw/cmp-batch91.log, raw/probe-batch91.c/log.

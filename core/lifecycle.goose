@@ -204,6 +204,33 @@ fn adopted_image_count(eng: Engine&) -> u64 {
     b
 }
 
+// Failed decoded-image RECORD count: records whose host decode
+// stamp failed (`failed != 0`, the word the batch-55 per-record
+// read answers), under no other gate term — a failed record
+// stamped with adopted-looking dimensions still counts here AND
+// under `adopted_image_count`, whose gate has no `failed` term
+// (batch 91, #206).
+fn failed_image_count(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        if eng.images[i].failed != 0 {
+            b += 1;
+        }
+    }
+    b
+}
+
+// Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
+// its tab ledger — the exact term `ledger_total_bytes` folds
+// into the fused total for the selected engine (batch 91, #206).
+fn tab_gpu_bytes_total(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.tabs.len {
+        b += eng.tabs[i].gpu_bytes;
+    }
+    b
+}
+
 // Core bytes one document engine holds: DOM, text/CSS, Scene/Semantic IR, images.
 fn engine_core_bytes(e: Engine&) -> u64 {
     let dom_b = (e.nodes.len as u64) * 56 + (e.slots.len as u64) * 12 + (e.attrs.len as u64) * 16;

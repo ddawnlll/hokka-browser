@@ -4006,6 +4006,54 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
         return engine_core_bytes(eng);
     }
     if op == 209 { return adopted_image_count(eng); }
+    // Batch 91 (#206): the per-document tab GPU-byte TOTAL and the
+    // failed-image COUNT, keyed by nothing (arg1/arg2/arg_bytes
+    // unused — the op-92/op-190 precedent). Op 210 answers the
+    // standing `tabs[i].gpu_bytes` sum of the document `doc_id`
+    // names — the exact term `ledger_total_bytes` folds into fused
+    // op 19 for the SELECTED engine (core/lifecycle.goose), till
+    // now readable only fused under its own selection, per tab by
+    // id-keyed op 13 / record-keyed op 189, or through the
+    // selection-bound ledger JSON (text op 10, restamping the
+    // selected document's `out_buf`). Op 211 answers the count of
+    // image records with `failed != 0` — the exact word batch 55's
+    // op 117 reports per record — under NO other gate term: a
+    // failed record stamped with adopted-looking dimensions still
+    // counts here AND under batch-90 op 209, whose
+    // `adopted_image_bytes` gate has no `failed` term (pinned
+    // overlap, never repaired — the batch-87/90 idiom). Both
+    // reads are PURE (never a register, transition, restamp,
+    // format, or dirty stamp — op 210 sums the standing words
+    // exactly as op 19 does, op 211 counts the standing bytes
+    // exactly as op 117 does; probe-verified): on a live document
+    // op 19 decomposes for EITHER selection as op208(page) +
+    // op208(chrome) + op210(page) under page selection and
+    // op208(chrome) + op210(chrome) under chrome selection
+    // (pinned). Lifecycle (probe-verified): a fresh load stands
+    // at 0/0 (no tab registered, no record failed); a routed
+    // `tab_register` (op 10) / `tab_set_gpu_bytes` (op 15) moves
+    // op 210 in the stamped document only (page 1000/2000
+    // registered, a restamp to 1500: 3500); a routed
+    // `tab_transition` (op 11) to Frozen/OnDisk/Discarded ZEROES
+    // the transitioned tab's gpu_bytes (page tab 1 frozen:
+    // 3500 -> 2000, fused op 19 falls by exactly 1500), since
+    // pixels are disposable [M:I9]; a routed
+    // `hokka_image_set_meta_decoded` stamp (image op 4) moves
+    // op 211 in the stamped document only (page failed-zero
+    // stamps 0 -> 1, an adopted stamp leaves it, a
+    // failed+adopted-shaped restamp leaves it at 1 while op 209
+    // climbs to 2; out-of-range stamps move nothing). Residue:
+    // `dom_reset` never touches `tabs` (host lifecycle state
+    // outlives documents — the batch-47 idiom), so a closed
+    // document KEEPS its last op-210 total (op 44 distinguishes
+    // its standing tabs from no tabs) while op 211 falls to 0
+    // with the cleared image records; only an explicit reload
+    // restamps fresh image records in that document. Ops 0-209
+    // keep exact semantics (op 19 keeps FUSING — pinned per
+    // selection, with the legacy total export). No `__hk_*`
+    // prim exposes `hokka_doc_state_op` (#19).
+    if op == 210 { return tab_gpu_bytes_total(eng); }
+    if op == 211 { return failed_image_count(eng); }
     0
 }
 
