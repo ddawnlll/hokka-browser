@@ -1065,6 +1065,32 @@ fn failed_id_natural_natural_image_bytes(eng: Engine&) -> u64 {
     }
     b
 }
+// With-img_id image RECORD count: records carrying a nonzero
+// `img_id` — NO failed term, NO nat term, NO dec term — the
+// identity-gate parent of `adopted_image_count` op 209 (batch
+// 90) and `failed_id_image_count` op 222 (batch 100, #206),
+// exactly as `failed_image_count` op 211 is the failed-gate
+// parent of the failed family. The `img_id` term separates
+// it from op 211 (a failed record restamped to img_id 0
+// still counts there while falling here); NO failed term
+// separates it from op 222 (an adopted not-failed record
+// counts here at once while op 222 stands at 0 — the failed
+// separation, inverted); NO nat term separates it from
+// op 209 (a record restamped to nat_w 0 still counts here
+// while op 209 falls — the nat separation); NO dec term
+// separates it from op 213 (a record restamped to dec_w 0
+// still counts here while op 213 falls — the dec
+// separation). This count is the parent of ops 209/222.
+fn id_image_count(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        let im .= eng.images[i];
+        if im.img_id != 0 {
+            b += 1;
+        }
+    }
+    b
+}
 // Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
 // into the fused total for the selected engine (batch 91, #206).
 fn tab_gpu_bytes_total(eng: Engine&) -> u64 {

@@ -5829,6 +5829,76 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     // legacy ledger).
     // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
     if op == 242 { return failed_id_natural_natural_image_bytes(eng); }
+    // Batch 121 (#206): the per-document WITH-img_id image
+    // RECORD COUNT, keyed by nothing (arg1/arg2/arg_bytes
+    // unused — the op-92/op-190 precedent). Op 243 answers
+    // the count of records carrying a nonzero `img_id` — NO
+    // failed term, NO nat-nonzero terms, NO dec-nonzero
+    // terms: the identity-gate parent of
+    // `adopted_image_count` op 209 (batch 90 — nat terms
+    // added) and `failed_id_image_count` op 222 (batch 100
+    // — the failed term added), exactly as
+    // `failed_image_count` op 211 is the failed-gate parent
+    // of the failed family. Until op 243 a host auditing
+    // image adoption could count the adopted records
+    // (op 209 — nat-nonzero terms: a record at nat_w 0
+    // still carries its img_id here while falling out of
+    // op 209), count the failed records (op 211 — the
+    // failed term: a failed record at img_id 0 counts
+    // there while falling here), count the
+    // failed-with-img_id records (op 222 — ALSO the failed
+    // term: an adopted not-failed record counts here at
+    // once while op 222 stands at 0 — the failed
+    // separation, inverted), count the
+    // failed-with-img_id decoded records (op 223) and
+    // count the failed-with-img_id natural records
+    // (op 226) yet never how many records carry a nonzero
+    // `img_id` under no other gate term, because op 209
+    // additionally demands both natural dims nonzero,
+    // op 211 counts the failed term instead, and op 222
+    // demands the failed term too. The read is PURE (never
+    // a decode, restamp, format, or dirty stamp — op 243
+    // sums the standing `img_id` word exactly as op 112
+    // reports it; probe-verified,
+    // docs/evidence/issue-206/raw/probe-batch121.c/.log):
+    // on a live document an adopted not-failed record
+    // carrying an `img_id` counts under ops 209 AND op 243
+    // (the pinned overlap, here counted at the img_id-only
+    // gate for the first time), while a failed record at
+    // `img_id` 0 falls OUT of op 243 while op 211 stands
+    // in full (the img_id separation pinned below), a
+    // failed record at `nat_w` 0 still counts here while
+    // falling out of op 209 (the nat separation pinned
+    // below), and a record at `dec_w` 0 still counts here
+    // while falling out of op 213 (the dec separation
+    // pinned below). Lifecycle (probe-verified): a fresh
+    // load stands at 0 (records unadopted); a routed
+    // `hokka_image_set_meta_decoded` stamp (image op 4)
+    // moves op 243 in the stamped document only (page
+    // idx 0 adopted not-failed nat 20x10 dec 5x8 img 7: 1
+    // with op 209 pinned 1 and op 211/222 pinned 0/0 — the
+    // failed separation, inverted; idx 1 failed nat 5x5
+    // dec 3x7 img 9: 2 with op 209 pinned 2 and op 222
+    // pinned 1; restamp failed img 0 nat 9x1 dec 2x3: 1
+    // (idx 1 falls at img_id 0, the adopted idx 0 stands)
+    // with op 211 pinned 1 and op 209 pinned 1 — the
+    // img_id separation; restamp failed img 4 nat 0x5
+    // dec 3x7: 2 in full with op 218 pinned 0 and op 222
+    // pinned 1 — the nat separation, BOTH nat terms pinned
+    // by the nat 5x0 restamp likewise; restamp failed img 4
+    // nat 5x5 dec 0x9: 2 in full with op 213 pinned 1 —
+    // the dec separation, BOTH dec terms pinned by the
+    // dec 3x0 restamp likewise; idx 0 restamp failed: 2
+    // (the failed toggle moves nothing here) with op 211
+    // pinned 2 and op 222 pinned 2; chrome failed nat 4x4
+    // dec 2x6: 1; out-of-range stamps move nothing);
+    // `dom_reset` clears `images` outright, so a closed
+    // document answers gated 0 and only an explicit
+    // reload restamps fresh records in that document. Ops
+    // 0-242 keep exact semantics (ops 209/211/213/218/222
+    // keep their gates — pinned, with the legacy ledger).
+    // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
+    if op == 243 { return id_image_count(eng); }
     0
 }
 

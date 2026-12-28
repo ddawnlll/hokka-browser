@@ -7341,3 +7341,69 @@ raw/judges-batch120-wpt.json, raw/judges-batch120-wpt.html,
 raw/cmp-batch120.py, raw/cmp-batch120.log, raw/probe-batch120.c/log,
 raw/run-batch120-phase1.py, raw/run-batch120-phase2.py.
 raw/judges-batch120-<family>.log (28 prior-family re-runs).
+
+## Batch 121 — with-img_id image count resolves in named document
+
+New numeric op 243 on `hokka_doc_state_op` counts records
+carrying a nonzero `img_id` — NO failed term, NO
+nat-nonzero terms, NO dec-nonzero terms (the identity-gate
+parent of batch-90 op 209 and batch-100 op 222). Until
+op 243 a host auditing image adoption could count the
+adopted records (op 209 — nat-nonzero terms: a record at
+nat_w 0 still carries its img_id here while falling out
+of op 209), count the failed records (op 211 — the failed
+term: a failed record at img_id 0 counts there while
+falling here), count the failed-with-img_id records
+(op 222 — ALSO the failed term: an adopted not-failed
+record counts here at once while op 222 stands at 0),
+count the failed-with-img_id decoded records (op 223) and
+count the failed-with-img_id natural records (op 226)
+yet never how many records carry a nonzero `img_id`
+under no other gate term, because op 209 additionally
+demands both natural dims nonzero, op 211 counts the
+failed term instead, and op 222 demands the failed term
+too. Pure, keyed by nothing.
+Probe-verified: fresh 0; page adopted not-failed img7:
+1 with op 209 pinned 1, op 211/222 pinned 0/0;
+page idx1 failed img9: 2 with op 209/222 pinned 2/1;
+failed img0: 1 (idx 1 falls, adopted idx 0 stands) with
+op 211/209 pinned 1/1; failed img4 nat0x5: 2 in full
+with op 218 at 0 and op 222 pinned 1; nat 5x0: 2
+likewise; failed img4 dec0x9: 2 in full with op 213
+pinned 1; dec3x0: 2 likewise; idx0 restamp failed: 2
+(failed toggle moves nothing) with op 211/222 pinned
+2/2; chrome failed img11: 1; OOR stamps move nothing;
+dom_reset gated 0. Ops 0-242 untouched.
+No `__hk_*` prim (#19, grep-verified). Wired into
+multidoc-test.
+
+Verified (Linux, bases 2b621d4/0b190d2): RED pre-fix
+RESULT FAIL exit 1 (14 legs); imgidcnt_route_doc RESULT
+PASS; multidoc-test PASS (107 RESULT PASS legs,
+core_snapshot included in the run, fresh-counted);
+prior image-family judges re-run PASS (29, incl.
+fidnatnatb); v8-judge ALL V0 REAL-V8 JUDGES PASSED
+(10/10; run with this worktree's own
+CARGO_TARGET_DIR=build/cargo110); page-click exit 0;
+form-input ALL PASS; pointer-selection exit 0;
+citations 1964 PASS; regression_gate --help exit 0 +
+--self-test PASS; WPT url (--hokka-only) 912/915,
+3 failed, 0 crashed/timed_out (JSON identical to
+batch 120 modulo duration keys, verified
+programmatically). Full regression_gate not re-run
+(pre-existing m2_net denial failure since batch 51,
+unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch121*.log.
+#206 stays OPEN. Not pushed to main.
+
+Raw logs: raw/judges-batch121a-red.log,
+raw/judges-batch121-imgidcnt.log (in multidoc log),
+raw/judges-batch121-multidoc.log,
+raw/judges-batch121-v8.log, raw/judges-batch121-pageclick.log,
+raw/judges-batch121-forminput.log, raw/judges-batch121-pointersel.log,
+raw/judges-batch121-citations.log, raw/judges-batch121-rg-help.log,
+raw/judges-batch121-rg-selftest.log, raw/judges-batch121-wpt.log,
+raw/judges-batch121-wpt.json, raw/judges-batch121-wpt.html,
+raw/cmp-batch121.py, raw/cmp-batch121.log, raw/probe-batch121.c/log,
+raw/run-batch121-phase1.py, raw/run-batch121-phase2.py.
+raw/judges-batch121-<family>.log (29 prior-family re-runs).
