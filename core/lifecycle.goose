@@ -220,6 +220,45 @@ fn failed_image_count(eng: Engine&) -> u64 {
     b
 }
 
+// Decoded-image bytes from host metadata (RGBA8 per decoded
+// pixel): the decoded-dims twin of `adopted_image_bytes` (batch
+// 92, #206). Under the EXACT adopted gate (img_id/nat_w/nat_h
+// nonzero — no `failed` term, no `dec_w`/`dec_h` term), each
+// passing record charges `dec_w*dec_h*4` instead of the natural
+// `nat_w*nat_h*4` op 194 charges. A record decoded at natural
+// size answers identically under both figures; a record decoded
+// smaller (or restamped to a zero decoded dim) answers here and
+// not under op 194 — the separation the batch-92 read exists for.
+fn decoded_image_bytes(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        let im .= eng.images[i];
+        if im.img_id != 0 && im.nat_w != 0 && im.nat_h != 0 {
+            b += ((im.dec_w as u64) * (im.dec_h as u64)) * 4;
+        }
+    }
+    b
+}
+
+// Decoded-image RECORD count, under the exact
+// `adopted_image_bytes` gate PLUS both decoded dims nonzero —
+// the count twin of `decoded_image_bytes` (batch 92, #206). The
+// both-dims terms separate "adopted, decoded pixels stand" from
+// "adopted at zero decoded bytes" (a record restamped to dec_w 0
+// still counts under `adopted_image_count` but not here; dec_h
+// nonzero alone does not count either).
+fn decoded_image_count(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        let im .= eng.images[i];
+        if im.img_id != 0 && im.nat_w != 0 && im.nat_h != 0 &&
+           im.dec_w != 0 && im.dec_h != 0 {
+            b += 1;
+        }
+    }
+    b
+}
+
 // Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
 // its tab ledger — the exact term `ledger_total_bytes` folds
 // into the fused total for the selected engine (batch 91, #206).

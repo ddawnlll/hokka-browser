@@ -4054,6 +4054,52 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     // prim exposes `hokka_doc_state_op` (#19).
     if op == 210 { return tab_gpu_bytes_total(eng); }
     if op == 211 { return failed_image_count(eng); }
+    // Batch 92 (#206): the per-document DECODED-image BYTES and
+    // decoded-image COUNT, keyed by nothing (arg1/arg2/arg_bytes
+    // unused — the op-92/op-190 precedent). Op 212 answers the
+    // sum of `dec_w*dec_h*4` (RGBA8 per decoded pixel) over the
+    // records passing the exact `adopted_image_bytes` gate op
+    // 194 charges by (img_id/nat_w/nat_h nonzero — NO `failed`
+    // term, NO `dec_w`/`dec_h` term, pinned): the decoded-dims
+    // twin of op 194's natural-dims bytes. Op 213 answers the
+    // count of records passing that same gate whose decoded
+    // dims are BOTH nonzero — the count twin batch 87/90 left
+    // unanswered: ops 212/194 bytes alone cannot distinguish
+    // "adopted, decoded at natural size" from "adopted, decoded
+    // smaller" (op 194 answers identically for both), nor
+    // "decoded pixels stand" from "adopted at zero decoded
+    // bytes" (a record restamped to dec_w 0 contributes a zero
+    // term to op 212 indistinguishable from no record). Both
+    // reads are PURE (never a decode, restamp, format, or dirty
+    // stamp — op 212 sums the standing `dec_w`/`dec_h` words
+    // exactly as ops 115/116 report them, op 213 counts under
+    // the op-209 gate plus the both-dec-dims terms;
+    // probe-verified): on a live document a record decoded at
+    // natural size answers identically under ops 212/194, a
+    // record decoded smaller separates them (page idx 0 nat
+    // 20x10 dec 5x8: op 212 160 while op 194 stays 800), and a
+    // failed record stamped with adopted-looking natural dims
+    // counts under ops 209/212/213 AND op 211 (the gate has no
+    // `failed` term — the batch-91 pinned overlap, extended
+    // here to the decoded figures, never repaired). Lifecycle
+    // (probe-verified): a fresh load stands at 0/0 (records
+    // unadopted, dec words 0); a routed
+    // `hokka_image_set_meta_decoded` stamp (image op 4) moves
+    // ops 212/213 in the stamped document only (page adopted
+    // 10x40: 1600/1, restamp 20x10: 800/1, restamp dec 5x8:
+    // 160/1 with op 194 pinned 800; failed+adopted-shaped dec
+    // 3x7: 244/2 while op 211 1; restamp dec 0x9: 160/1 while
+    // op 209 pinned 2 and op 194 pinned 900 — dec_h 9 alone
+    // does not count under op 213; chrome nat 4x4 dec 2x6:
+    // 48/1 with op 194 64; out-of-range stamps move nothing);
+    // `dom_reset` clears `images` outright, so a closed
+    // document answers gated 0/0 and only an explicit reload
+    // restamps fresh records in that document. Ops 0-211 keep
+    // exact semantics (op 194 keeps charging natural dims —
+    // pinned, with the legacy ledger). No `__hk_*` prim exposes
+    // `hokka_doc_state_op` (#19).
+    if op == 212 { return decoded_image_bytes(eng); }
+    if op == 213 { return decoded_image_count(eng); }
     0
 }
 

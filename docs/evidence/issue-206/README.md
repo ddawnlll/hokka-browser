@@ -5354,3 +5354,60 @@ raw/judges-batch91-wpt.json, raw/judges-batch91-wpt.html,
 raw/judges-batch91a-jsprims-grep.log (RED commit),
 raw/judges-batch91-build.log, raw/cmp-batch91.py,
 raw/cmp-batch91.log, raw/probe-batch91.c/log.
+
+## Batch 92 — per-document decoded-image bytes + count resolve in named document
+
+The decoded-image figures had no aggregate read on the batch-16
+numeric multiplex: batch 87 routed the natural-dims adopted
+bytes (op 194, `nat_w*nat_h*4` under the img_id/nat_w/nat_h gate),
+batch 90 its COUNT (op 209) and batch 91 the failed COUNT
+(op 211), but neither document's DECODED pixel count
+(`dec_w*dec_h*4`, the words ops 115/116 report per record) was
+answered anywhere — a host decoding smaller than natural (the
+layout copy sizes its box from `dec_w`/`dec_h` when stamped)
+could not tell "decoded at natural size" from "decoded smaller"
+from op 194 alone, nor "decoded pixels stand" from "adopted at
+zero decoded bytes". New numeric op 212 on
+`hokka_doc_state_op` answers the sum of `dec_w*dec_h*4` over the
+records passing the exact `adopted_image_bytes` gate (NO
+`failed` term, NO `dec` term — pinned), and op 213 the count of
+gate-passing records whose decoded dims are BOTH nonzero. Both
+reads are PURE (never a decode, restamp, format, or dirty
+stamp; probe-verified: fresh loads answer 0/0, routed image-op-4
+stamps move them in the stamped document only — page adopted
+10x40: 1600/1, restamp 20x10: 800/1, restamp nat 20x10 dec 5x8:
+160/1 while op 194 stays 800, the nat!=dec discriminator;
+failed+adopted-shaped dec 3x7: 244/2 while op 211 1, the
+pinned overlap; restamp dec 0x9: 160/1 while op 209 stays 2 and
+op 194 stays 900 — dec_h alone does not count; chrome nat 4x4
+dec 2x6: 48/1 with op 194 64; out-of-range stamps move nothing;
+`dom_reset` clears the records to gated 0/0). Ops 0-211
+untouched (op 194 keeps charging natural dims — pinned). No
+`__hk_*` prim (#19, grep-verified). Wired into multidoc-test.
+
+Verified (Linux, bases 692bc9d/eab6778): RED pre-fix RESULT
+FAIL exit 1 (11 legs, all op-212/213 legs; pinned legs pass);
+decimg_route_doc RESULT PASS; multidoc-test PASS (78 RESULT
+PASS legs, core_snapshot unchanged
+afd8f0618564a522/4ca1509b333d7406/efd68a939062bed7); v8-judge
+ALL V0 REAL-V8 JUDGES PASSED (10/10); page-click exit 0;
+form-input ALL PASS; pointer-selection all checks passed;
+citations 1761 PASS; regression_gate --help exit 0 +
+--self-test PASS; WPT url (--hokka-only) 912/915, 3 failed,
+0 crashed/timed_out (JSON identical to batch 91 modulo
+duration keys, verified programmatically). Full
+regression_gate not re-run (pre-existing m2_net denial
+failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch92*.log. #206 stays
+OPEN (variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch92a-red.log,
+raw/judges-batch92-decimg.log, raw/judges-batch92-multidoc.log,
+raw/judges-batch92-v8.log, raw/judges-batch92-pageclick.log,
+raw/judges-batch92-forminput.log, raw/judges-batch92-pointersel.log,
+raw/judges-batch92-citations.log, raw/judges-batch92-rg-help.log,
+raw/judges-batch92-rg-selftest.log, raw/judges-batch92-wpt.log,
+raw/judges-batch92-wpt.json, raw/judges-batch92-wpt.html,
+raw/judges-batch92a-jsprims-grep.log (RED commit),
+raw/judges-batch92-build.log, raw/cmp-batch92.py,
+raw/cmp-batch92.log, raw/probe-batch92.c/log.
