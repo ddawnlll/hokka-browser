@@ -1,0 +1,4 @@
+python3 scripts/check-citations.py
+citation check passed: 1866 citations verified against docs/monograph.md
+
+Running as unit: run-p2107630-i119528187.scope; invocation ID: 740d448e4c4242d3bd35fe2901fbc91c
