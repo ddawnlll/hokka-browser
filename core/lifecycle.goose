@@ -1766,6 +1766,51 @@ fn unfailed_both_natural_image_bytes(eng: Engine&) -> u64 {
     }
     b
 }
+// UNFAILED both-dims-image DECODED BYTES (RGBA8 per decoded
+// pixel): the sum of dec_w*dec_h*4 over every record whose host
+// decode stamp did not fail (`failed == 0`, the word the
+// per-record read reports) AND whose natural dims are BOTH
+// nonzero AND whose decoded dims are BOTH nonzero — NO img_id
+// term — the both-dims-decoded-bytes twin of
+// `unfailed_decoded_image_bytes` op 258 (batch 141, #206),
+// exactly as `failed_nat_dec_decoded_image_bytes` op 234
+// charges decoded bytes on the failed both-dims gate and this
+// sum twins op 234 on the failed word — the eighth complement
+// read in the family, arriving as the
+// both-dims-decoded-bytes twin of batch 136's decoded-bytes
+// twin. The complement separation from op 255 (once any record
+// stands failed at both dims, op 255 still weighs it at 244
+// total while this sum stands at 160; with the adopted record
+// restamped failed it stands at 160 while this sum stands at
+// 0); the partition separation from op 234 (this sum resolves
+// op 263 + op 234 == op 255 on every stamp — pinned
+// 160+84==244 with one record failed at nat 5x5 dec 3x7,
+// 160+24==184 at img_id 0, 160+0==160 at nat_w 0,
+// 160+0==160 at dec_w 0, 0+160==160 with idx 0 restamped
+// failed, and 0+48==48 in chrome); the adopted separation
+// from op 231 (the adopted idx 0 weighs the same 160 here at
+// once — pinned overlap; a failed record restamped to img_id
+// 0 still weighs there under op 234 while falling here); the
+// dims separation from op 258 (this sum additionally demands
+// both natural dims nonzero — a record at nat_w 0 still
+// weighs there while falling here); the count/charge
+// separation from op 261 (the same stamps count 1 there while
+// weighing 160 here); the charge separation from op 262's
+// natural twin (the idx 0 stamp weighs 160 here while weighing
+// 800 there). This sum and op 234 partition op 255's
+// both-dims decoded-byte total — pinned equality of the
+// partition on every stamp.
+fn unfailed_both_decoded_image_bytes(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        let im .= eng.images[i];
+        if im.failed == 0 && im.nat_w != 0 && im.nat_h != 0 &&
+           im.dec_w != 0 && im.dec_h != 0 {
+            b += ((im.dec_w as u64) * (im.dec_h as u64)) * 4;
+        }
+    }
+    b
+}
 // Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
 // into the fused total for the selected engine (batch 91, #206).
 fn tab_gpu_bytes_total(eng: Engine&) -> u64 {
