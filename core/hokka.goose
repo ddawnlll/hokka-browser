@@ -7609,6 +7609,89 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     // keep their gates — pinned, with the legacy ledger).
     // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
     if op == 264 { return unfailed_decoded_natural_image_bytes(eng); }
+    // Batch 143 (#206): the per-document UNFAILED image
+    // DECODED-gated DECODED BYTES, keyed by nothing (arg1/arg2/arg_bytes
+    // unused — the op-92/op-190 precedent). Op 265 answers
+    // the sum of dec_w*dec_h*4 over records with `failed == 0` AND
+    // `dec_w != 0 && dec_h != 0` — NO img_id term, NO nat-nonzero
+    // terms: the decoded-gated-decoded-bytes twin of
+    // `unfailed_decoded_image_count` op 259, exactly as
+    // `failed_decoded_decoded_image_bytes` op 236 charges
+    // decoded bytes on the failed decoded gate and this sum
+    // twins op 236 on the failed word — the tenth complement
+    // read in the family, arriving as the decoded-charge twin
+    // of batch 142's decoded-gated natural-bytes twin. Until
+    // op 265 a host auditing image adoption could weigh the
+    // unfailed records at decoded dims without decoded terms
+    // (op 258 — the dims twin: a record at dec_w 0 still weighs
+    // a zero term there while falling here — the dec
+    // separation), count the unfailed records at decoded dims
+    // (op 259 — the count twin: the same stamps count 1 there
+    // while weighing 160 here — the count/charge separation),
+    // weigh the unfailed records at both dims at decoded dims
+    // (op 263 — the both-dims twin: the same stamps weigh 160
+    // there while weighing 160 here — pinned overlap on every
+    // stamp where the unfailed record stands at both dims;
+    // separated structurally by the dec terms here against the
+    // both-dims gate there), weigh the unfailed records at
+    // decoded dims at natural dims (op 264 — the charge twin:
+    // the same stamps weigh 800 there while weighing 160 here
+    // — the charge separation), weigh the FAILED records at
+    // decoded dims at decoded dims (op 236 — the complement
+    // itself: this sum resolves op 265 + op 236 against op 248
+    // wherever every dec-gated record carries an img_id, pinned
+    // 160+84==244 with one record failed at 5x5 dec 3x7 img 9,
+    // 160+0==160 at dec_w 0, 0+160==160 with idx 0 restamped
+    // failed, and 0+48==48 in chrome — and against 184 at
+    // img_id 0 with op 248 at 160: the pinned img_id separation
+    // of the img_id-gated parent), and weigh the with-img_id
+    // records at decoded dims at decoded dims (op 248 — the
+    // img_id term: the adopted idx 0 weighs the same 160 here
+    // at once — pinned overlap; a failed record restamped to
+    // img_id 0 still weighs there under op 236 while falling
+    // here) yet never how many DECODED bytes the records stand
+    // UNFAILED at decoded dims weigh under no other term,
+    // because op 236 counts the failed complement, op 248
+    // demands an img_id, op 258 asks for no decoded dims, op
+    // 263 additionally demands natural dims, and op 259 counts
+    // records instead of weighing them. The read is PURE
+    // (never a decode, restamp, format, or dirty stamp — op
+    // 265 sums unfailed records at decoded dims exactly as the
+    // failed word op 117 reports per record; values
+    // probe-verified, probe-batch143.c/.log op 236/op 248 pins):
+    // a fresh record at zero dims weighs zero here while op 256
+    // counts it at once (the dims separation pinned below), a
+    // failed record falls here while op 248 still weighs it
+    // (the complement separation pinned below), and an adopted
+    // not-failed record weighs here at once (pinned overlap with
+    // op 248's first 160).
+    // Lifecycle (probe-verified): a fresh load weighs zero
+    // everywhere (img_id/nat/dec all 0, failed 0 — page 0,
+    // chrome 0, while op 256 stands at 2/1); a routed
+    // `hokka_image_set_meta_decoded` stamp (image op 4) moves
+    // op 265 in the stamped document only (page idx 0 adopted
+    // not-failed nat 20x10 dec 5x8 img 7: 160 at once with
+    // op 248 pinned 160, op 236 pinned 0 and op 263 pinned
+    // 160 — the partition and twin overlap; idx 1 failed nat
+    // 5x5 dec 3x7 img 9: 160 still with op 236 pinned 84 and
+    // op 248 pinned 244 — the complement and partition
+    // separations; restamp failed img 0 nat 9x1 dec 2x3: 160
+    // still with op 236 pinned 24 and op 248 pinned 160 — the
+    // pinned img_id separation; restamps at nat 0x5 / nat 5x0
+    // on the failed record: 160 still with op 236 pinned 84;
+    // restamps at dec 0x9 / dec 3x0: 160 still with op 236
+    // pinned 0; idx 0 restamp failed: 0 (no record stands
+    // unfailed at decoded dims) with ops 236/248 pinned
+    // 160/160 — the partition; chrome failed nat 4x4 dec 2x6:
+    // 0 with op 236 pinned 48, op 248 pinned 48; out-of-range
+    // stamps move nothing); `dom_reset` clears `images`
+    // outright, so a closed document answers gated 0 and only
+    // an explicit reload restamps fresh records in that
+    // document (back to the zero sum while op 256 returns to 2).
+    // Ops 0-264 keep exact semantics (ops 236/248/258/259/263/264
+    // keep their gates — pinned, with the legacy ledger).
+    // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
+    if op == 265 { return unfailed_decoded_decoded_image_bytes(eng); }
     0
 }
 

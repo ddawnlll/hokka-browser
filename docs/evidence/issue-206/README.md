@@ -8135,3 +8135,72 @@ raw/judges-batch142-wpt.log, raw/judges-batch142-wpt.json,
 raw/judges-batch142-wpt.html, raw/cmp-batch142.py/.log,
 raw/probe-batch142.c/log, raw/run-batch142.py.
 raw/judges-batch142-<family>.log (49 prior-family re-runs).
+
+
+## Batch 143 (#206): op 265 — unfailed decoded-gated decoded bytes
+
+Numeric op 265 on `hokka_doc_state_op` sums `dec_w*dec_h*4` over records
+with `failed == 0` AND `dec_w != 0 && dec_h != 0` — NO img_id term, NO
+nat-nonzero terms (the decoded-gated-decoded-bytes twin of batch-137
+op 259's unfailed decoded count; the complement twin of
+`failed_decoded_decoded_image_bytes` op 236). Until op 265 a host
+auditing image adoption could weigh the unfailed records at decoded
+dims without decoded terms (op 258 — a record at dec_w 0 still weighs
+a zero term there while falling here), count the unfailed records at
+decoded dims (op 259 — the same stamps count 1 there while weighing
+160 here), weigh the unfailed records at both dims at decoded dims
+(op 263 — the same stamps weigh 160 there while weighing 160 here,
+pinned overlap; separated structurally by the dec terms here against
+the both-dims gate there), weigh the unfailed records at decoded dims
+at natural dims (op 264 — the same stamps weigh 800 there while
+weighing 160 here), weigh the FAILED records at decoded dims at
+decoded dims (op 236 — this sum resolves op 265 + op 236 against
+op 248 wherever every dec-gated record carries an img_id, pinned
+160+84==244, 160+0==160, 0+160==160, 0+48==48 in chrome; at img_id 0
+the partition reads 160+24==184 against op 248 at 160 — the pinned
+img_id separation of the img_id-gated parent), and weigh the
+with-img_id records at decoded dims at decoded dims (op 248 — the
+adopted idx 0 weighs the same 160 here at once, pinned overlap) yet
+never how many DECODED bytes the records stand UNFAILED at decoded
+dims weigh under no other term. Pure, keyed by nothing.
+
+Probe-verified (probe-batch143.c/.log, op 236/op 248 pins): fresh 0/0
+(op 256 at 2/1); idx0 adopted not-failed: 160 with op 248 pinned 160,
+op 236 pinned 0, op 263 pinned 160 (partition 160+0==160); idx1 failed
+img9 nat5x5 dec3x7: 160 still with op 236 pinned 84, op 248 pinned
+244 (partition 160+84==244); failed img0 nat9x1 dec2x3: 160 still
+with op 236 pinned 24, op 248 pinned 160 (pinned img_id separation,
+160+24==184); failed img4 nat0x5 / nat5x0: 160 still with op 236
+pinned 84; failed img4 dec0x9 / dec3x0: 160 still with op 236 pinned
+0; idx0 restamp failed: 0 with op 236 pinned 160, op 248 pinned 160
+(partition 0+160==160); chrome failed img11 nat4x4 dec2x6: 0 with
+op 236 pinned 48, op 248 pinned 48 (partition 0+48==48); OOR stamps
+move nothing; dom_reset gated 0, reload restores the zero sum with
+op 256 back to 2.
+Ops 0-264 untouched. No `__hk_*` prim (#19, grep-verified: 0 matches
+for hokka_doc_state_op in host/js_prims.c). Wired into multidoc-test.
+
+Verified (Linux, base d32d9b5 RED): RED pre-fix RESULT FAIL exit 1
+(7 legs); unfaileddecdedb_route_doc RESULT PASS; multidoc-test PASS
+(129 RESULT PASS legs, core_snapshot included); prior image-family
+judges re-run PASS (50, incl. unfaileddecnatb); v8-judge ALL V0
+REAL-V8 JUDGES PASSED (own CARGO_TARGET_DIR=build/cargo143);
+page-click exit 0; form-input ALL PASS; pointer-selection RESULT
+all checks passed; citations 2118 PASS; regression_gate --help exit
+0 + --self-test PASS; WPT url (--hokka-only) 912/915, 3 failed,
+0 crashed/timed_out (JSON identical to batch 142 modulo
+duration/time keys). Full regression_gate not re-run (pre-existing
+m2_net denial failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch143*.log. #206 stays OPEN.
+Not pushed to main.
+
+Raw logs: raw/judges-batch143a-red.log,
+raw/judges-batch143-unfaileddecdedb.log (in multidoc log),
+raw/judges-batch143-multidoc.log, raw/judges-batch143-v8.log,
+raw/judges-batch143-pageclick.log, raw/judges-batch143-forminput.log,
+raw/judges-batch143-pointersel.log, raw/judges-batch143-citations.log,
+raw/judges-batch143-rg-help.log, raw/judges-batch143-rg-selftest.log,
+raw/judges-batch143-wpt.log, raw/judges-batch143-wpt.json,
+raw/judges-batch143-wpt.html, raw/cmp-batch143.py/.log,
+raw/probe-batch143.c/log, raw/run-batch143.py.
+raw/judges-batch143-<family>.log (50 prior-family re-runs).
