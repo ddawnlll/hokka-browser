@@ -2460,6 +2460,15 @@ export fn hokka_ledger_doc_bytes(doc_id: u32) -> u64 {
     ledger_doc_bytes(doc_id)
 }
 
+// Returns the AttrNamespace word (core/limits.goose: None=0,
+// XLink=1, Xml=2, Xmlns=3) for an Attr ns (batch 59/88 reads).
+fn attr_ns_word(ns: AttrNamespace) -> u64 {
+    if ns == AttrNamespace.None { return 0; }
+    if ns == AttrNamespace.XLink { return 1; }
+    if ns == AttrNamespace.Xml { return 2; }
+    return 3;
+}
+
 // Returns the A11yRole declaration-order word (core/types.goose:
 // Engine=0 .. Code=38) for a SemanticNode role (batch 66 reads).
 fn semantic_role_word(role: A11yRole) -> u64 {
@@ -3831,6 +3840,81 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
              + (eng.styles.len as u64) * 88;
     }
     if op == 194 { return adopted_image_bytes(eng); }
+    // Batch 88 (#206): the Attr-family DIRECTED fields, keyed by
+    // the record index in arg1 (the batch-16 op-28 /
+    // batch-53..87 precedent; record-keyed, never handle-keyed —
+    // this multiplex does no handle->dense resolution). Ops
+    // 195/196 answer `ext_css[arg1]` ns/name_atom, 197/198
+    // `font_faces[arg1]`, 199/200 `scripts[arg1]`, 201/202
+    // `css_layers[arg1]`, 203/204 `css_var_names[arg1]` and
+    // 205/206 `css_var_vals[arg1]` — ns as the batch-59 word
+    // (None 0 / XLink 1 / Xml 2 / Xmlns 3, never the enum's local
+    // spelling), name_atom as the RAW stored word. Batch 58
+    // routed only the four offset fields of these six families
+    // (ops 133-156) and batch 59 the plain pool's directed pair
+    // (ops 163/164), so until this batch a host composing
+    // page+chrome under one selection could read either
+    // document's directed offsets and its plain pool's directed
+    // words yet never audit a directed record's namespace or
+    // atom without switching selection. Every reachable writer
+    // of the six families stamps the declared defaults
+    // (probe-verified: scripts in collect_html_resources /
+    // parse_html_into_eng, ext_css in record_element_meta,
+    // font_faces in parse_font_face_src, css_layers in
+    // intern_css_layer, css-var rows in
+    // collect_node_css_vars — core/html.goose, core/css.goose),
+    // so a live directed record answers 0 / NONE_U32; the plain
+    // pool stands in contrast (the parser interns and adjusts
+    // foreign namespaces through tb_set_attr, while the
+    // set_attr write path never interns — pinned in the judge).
+    // All twelve reads are PURE (never an intern, re-parse, or
+    // dirty stamp); out-of-range indices answer 0 for every
+    // field, the atom ops included (a live directed record reads
+    // NONE_U32; ops 3/4/6/53/54/55 distinguish the two).
+    // Lifecycle: `dom_reset` clears ext_css/font_faces/scripts/
+    // css_layers (and the plain pool) outright, so a closed
+    // document answers 0 across those, while the css-var rows
+    // keep their batch-48 residue — a closed document's
+    // css-var directed reads still answer 0/NONE_U32 into the
+    // cleared arena until the next cascade. Ops 0-194 keep
+    // exact semantics. No `__hk_*` prim exposes
+    // `hokka_doc_state_op` (#19).
+    if op >= 195 && op <= 196 {
+        if arg1 >= eng.ext_css.len { return 0; }
+        let record .= eng.ext_css[arg1];
+        if op == 195 { return attr_ns_word(record.ns); }
+        return record.name_atom as u64;
+    }
+    if op >= 197 && op <= 198 {
+        if arg1 >= eng.font_faces.len { return 0; }
+        let record .= eng.font_faces[arg1];
+        if op == 197 { return attr_ns_word(record.ns); }
+        return record.name_atom as u64;
+    }
+    if op >= 199 && op <= 200 {
+        if arg1 >= eng.scripts.len { return 0; }
+        let record .= eng.scripts[arg1];
+        if op == 199 { return attr_ns_word(record.ns); }
+        return record.name_atom as u64;
+    }
+    if op >= 201 && op <= 202 {
+        if arg1 >= eng.css_layers.len { return 0; }
+        let record .= eng.css_layers[arg1];
+        if op == 201 { return attr_ns_word(record.ns); }
+        return record.name_atom as u64;
+    }
+    if op >= 203 && op <= 204 {
+        if arg1 >= eng.css_var_names.len { return 0; }
+        let record .= eng.css_var_names[arg1];
+        if op == 203 { return attr_ns_word(record.ns); }
+        return record.name_atom as u64;
+    }
+    if op >= 205 && op <= 206 {
+        if arg1 >= eng.css_var_vals.len { return 0; }
+        let record .= eng.css_var_vals[arg1];
+        if op == 205 { return attr_ns_word(record.ns); }
+        return record.name_atom as u64;
+    }
     0
 }
 

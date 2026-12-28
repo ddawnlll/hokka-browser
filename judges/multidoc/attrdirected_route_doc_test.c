@@ -265,19 +265,31 @@ static void directed_words(uint32_t doc_id, uint32_t idx, uint64_t out[12]) {
     out[11] = hokka_doc_state_op(DOC_VARVAL_ATOM, doc_id, idx, 0, 0);
 }
 
-// True when the twelve directed words of record `idx` in
-// `doc_id` stand at the directed defaults (ns None word 0,
-// name_atom NONE_U32) — the shape every reachable directed
-// writer stamps (probe-verified).
+// True when the directed words of `doc_id` at record `idx`
+// stand at the directed defaults (ns None word 0, name_atom
+// NONE_U32) for every family that HAS a record at `idx`
+// (counts ops 3/4/6/53/54/55 per family): a live directed
+// record answers (0 / NONE_U32); a family with no record at
+// `idx` answers 0/0 (out-of-range). Reading all twelve words
+// unconditionally would demand NONE_U32 from empty families.
 static int directed_defaults(uint32_t doc_id, uint32_t idx) {
     uint64_t w[12];
     directed_words(doc_id, idx, w);
-    return w[0] == 0 && w[1] == ATOM_NONE_WORD &&
-           w[2] == 0 && w[3] == ATOM_NONE_WORD &&
-           w[4] == 0 && w[5] == ATOM_NONE_WORD &&
-           w[6] == 0 && w[7] == ATOM_NONE_WORD &&
-           w[8] == 0 && w[9] == ATOM_NONE_WORD &&
-           w[10] == 0 && w[11] == ATOM_NONE_WORD;
+    uint64_t counts[6];
+    counts[0] = hokka_doc_state_op(DOC_EXT_CSS, doc_id, 0, 0, 0);
+    counts[1] = hokka_doc_state_op(DOC_FONT_FACES, doc_id, 0, 0, 0);
+    counts[2] = hokka_doc_state_op(DOC_SCRIPTS, doc_id, 0, 0, 0);
+    counts[3] = hokka_doc_state_op(DOC_LAYERS, doc_id, 0, 0, 0);
+    counts[4] = hokka_doc_state_op(DOC_VAR_NAMES, doc_id, 0, 0, 0);
+    counts[5] = hokka_doc_state_op(DOC_VAR_VALS, doc_id, 0, 0, 0);
+    for (int f = 0; f < 6; f++) {
+        if (idx < counts[f]) {
+            if (w[2 * f] != 0 || w[2 * f + 1] != ATOM_NONE_WORD) { return 0; }
+        } else {
+            if (w[2 * f] != 0 || w[2 * f + 1] != 0) { return 0; }
+        }
+    }
+    return 1;
 }
 
 // True when all twelve directed words answer 0 (out-of-range /
@@ -545,7 +557,14 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_LAYERS, DOC_PAGE, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_ATTRS_POOL, DOC_PAGE, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_VAR_NAMES, DOC_PAGE, 0, 0, 0) == 1 &&
-              directed_all_zero(DOC_PAGE, 0) &&
+              hokka_doc_state_op(DOC_EXT_NS, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_EXT_ATOM, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_FF_NS, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_FF_ATOM, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_SCR_NS, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_SCR_ATOM, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_LAYER_NS, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_LAYER_ATOM, DOC_PAGE, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_VARNAME_ATOM, DOC_PAGE, 0, 0, 0) == ATOM_NONE_WORD &&
               hokka_doc_state_op(DOC_VARVAL_ATOM, DOC_PAGE, 0, 0, 0) == ATOM_NONE_WORD &&
               hokka_ledger_doc_bytes(DOC_PAGE) == 0,
@@ -570,7 +589,14 @@ int main(int argc, char **argv) {
         check(hokka_doc_state_op(DOC_NODE_COUNT, DOC_CHROME, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_EXT_CSS, DOC_CHROME, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_VAR_NAMES, DOC_CHROME, 0, 0, 0) == 1 &&
-              directed_all_zero(DOC_CHROME, 0) &&
+              hokka_doc_state_op(DOC_EXT_NS, DOC_CHROME, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_EXT_ATOM, DOC_CHROME, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_FF_NS, DOC_CHROME, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_FF_ATOM, DOC_CHROME, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_SCR_NS, DOC_CHROME, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_SCR_ATOM, DOC_CHROME, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_LAYER_NS, DOC_CHROME, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_LAYER_ATOM, DOC_CHROME, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_VARNAME_ATOM, DOC_CHROME, 0, 0, 0) == ATOM_NONE_WORD &&
               hokka_doc_state_op(DOC_VARVAL_ATOM, DOC_CHROME, 0, 0, 0) == ATOM_NONE_WORD &&
               hokka_ledger_doc_bytes(DOC_CHROME) == 0,

@@ -5090,3 +5090,73 @@ raw/judges-batch87-rg-selftest.log, raw/judges-batch87-wpt.log,
 raw/judges-batch87-wpt.json, raw/judges-batch87-wpt.html,
 raw/judges-batch87a-jsprims-grep.log (RED commit),
 raw/judges-batch87-build.log.
+
+## Batch 88 — Attr-family directed fields (ns/name_atom) resolve in named document
+
+The two DIRECTED fields of `Attr` (`ns`, `name_atom`) had
+named-document reads only for the plain pool (batch 59,
+ops 163/164); batch 58 routed only the four OFFSET fields
+(name_off/name_len/val_off/val_len, ops 133-156) of the six
+directed siblings (ext_css, font_faces, scripts, css_layers,
+css_var_names, css_var_vals), so a host composing page+chrome
+under one selection could audit either document's directed
+offsets and its plain pool's ns/atom yet never learn a
+directed record's namespace or atom without switching
+selection. New numeric ops 195-206 on `hokka_doc_state_op`
+answer the six (ns, name_atom) pairs keyed by record index
+(the batch-16 op-28 / batch-53..87 precedent; record-keyed,
+never handle-keyed), pure reads (never an intern or
+re-parse): ns as the batch-59 word (None 0 / XLink 1 / Xml 2 /
+Xmlns 3 via the new `attr_ns_word` helper beside
+`semantic_role_word`), name_atom as the RAW word. Every
+reachable directed writer stamps the declared defaults
+(probe-verified: scripts in collect_html_resources /
+parse_html_into_eng, ext_css in record_element_meta,
+font_faces in parse_font_face_src, css_layers in
+intern_css_layer, css-var rows in collect_node_css_vars —
+core/html.goose, core/css.goose), so live directed records
+answer 0 / NONE_U32; the plain pool stands in pinned contrast
+inside the judge (parser interns + stamps the xlink ns via
+tb_set_attr; set_attr relocates a non-tail window and never
+interns an appended name, while an appended SEEDED name
+carries its seed atom). Residue: `dom_reset` clears
+ext_css/font_faces/scripts/css_layers (directed reads answer
+the out-of-range 0) while the css-var rows keep their
+batch-48 residue (directed reads still answer 0/NONE_U32 into
+the cleared arena). Ops 0-194 untouched. No `__hk_*` prim
+(#19, grep-verified). Wired into multidoc-test. An earlier
+scene_z/line_items draft was withdrawn before commit: both
+families clear at every layout_document end and no routed
+export pauses layout mid-pass, so nonzero standing values are
+unreachable and a rest-state judge cannot go RED (probe
+evidence raw/probe-batch88*.log).
+
+Verified (Linux, bases 6ce84bf/ef7334d): RED pre-fix RESULT
+FAIL exit 1 (13 legs, all directed-word legs; pinned
+plain-pool/set_attr legs pass pre-fix); attrdirected_route_doc
+RESULT PASS; multidoc-test PASS (74 RESULT PASS legs,
+core_snapshot unchanged afd8f0618564a522/4ca1509b333d7406/efd68a939062bed7);
+v8-judge ALL V0 REAL-V8 JUDGES PASSED (10/10);
+page-click exit 0; form-input ALL PASS; pointer-selection
+all checks passed; citations 1735 PASS; regression_gate
+--help exit 0 + --self-test PASS; WPT url (--hokka-only)
+912/915, 3 failed, 0 crashed/timed_out (JSON identical to
+batch 87 modulo duration keys, verified programmatically).
+Full regression_gate not re-run (pre-existing m2_net denial
+failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch88*.log. #206 stays
+OPEN (variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch88a-red.log,
+raw/judges-batch88-attrdirected.log,
+raw/judges-batch88-multidoc.log, raw/judges-batch88-v8.log,
+raw/judges-batch88-pageclick.log,
+raw/judges-batch88-forminput.log,
+raw/judges-batch88-pointersel.log,
+raw/judges-batch88-citations.log,
+raw/judges-batch88-rg-help.log,
+raw/judges-batch88-rg-selftest.log, raw/judges-batch88-wpt.log,
+raw/judges-batch88-wpt.json, raw/judges-batch88-wpt.html,
+raw/judges-batch88a-jsprims-grep.log (RED commit),
+raw/judges-batch88-build.log, raw/cmp-batch88.py,
+raw/cmp-batch88.log, raw/probe-batch88*.c/log.
