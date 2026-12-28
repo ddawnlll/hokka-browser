@@ -1,0 +1,1 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/fdecdec_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/fdecdec_route_doc_test
