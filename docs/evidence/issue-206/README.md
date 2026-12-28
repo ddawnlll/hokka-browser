@@ -6042,3 +6042,61 @@ raw/judges-batch100-wpt.json, raw/judges-batch100-wpt.html,
 raw/judges-batch100a-jsprims-grep.log (RED commit),
 raw/judges-batch100-fimgid-build.log, raw/cmp-batch100.py,
 raw/cmp-batch100.log, raw/probe-batch100.c/log.
+
+### Batch 101 — failed-with-img_id decoded-image count resolves in named document (op 223)
+
+New numeric op 223 on `hokka_doc_state_op` counts records with
+failed != 0 AND img_id != 0 AND dec_w != 0 AND dec_h != 0 (NO nat
+term) in the named document — the decoded-dims count twin of
+batch-100 op 222 (F∧I), exactly as op 219 twins op 218 on the
+intersection, standing beside op 216 (F∧D) and op 219 (F∧I∧N∧D):
+the {I,D} subset of the failed family. Until op 223 a host
+auditing a failed decode's pixels could count the failed decoded
+records (op 216), the failed∩adopted decoded records (op 219)
+and the failed-with-img_id records (op 222) yet never how many
+failed records carry BOTH an adopted identity and decoded pixels
+standing, because op 216 counts a failed record at img_id 0
+indistinguishably (no `img_id` term), op 222 counts a
+failed-with-img_id record at dec_w 0 indistinguishably (no dec
+term), and op 219 additionally demands both nat dims nonzero (a
+failed-with-img_id record at nat_w 0 with decoded pixels stands
+here while falling out of op 219). Probe-verified: fresh 0; page
+adopted not-failed: 0 with ops 209/213 pinned 1/1; page failed
+nat5x5 dec3x7 img 9: 1 with ops 222/219 at 1/1; failed img0
+nat9x1 dec2x3: 0 with ops 216/217 pinned 1/1 (img_id separation);
+failed img4 nat0x5 dec3x7: 1 with ops 219/218/217 at 0/0/0 while
+op 222/216 stay at 1/1 (nat separation); nat 5x0: 1; failed img4
+nat5x5 dec0x9: 0 with ops 222/218/220 pinned 1/1/100 (dec
+separation); dec3x0: 0; idx0 restamp failed: 1 with op 222 at 2,
+op 219 pinned 1 (idx 1 stands at dec_h 0); chrome failed nat4x4
+dec2x6: 1; OOR stamps move nothing; dom_reset gated 0. Ops
+0-222 untouched (ops 216/219/222 keep their gates — pinned). No
+`__hk_*` prim (#19, grep-verified). Wired into multidoc-test.
+
+Verified (Linux, bases c31ef40/5a6902f): RED pre-fix RESULT FAIL
+exit 1 (10 legs, all op-223 legs; fresh/selection/adopted-
+control/img0/legacy pins pass); fdecid_route_doc RESULT PASS;
+multidoc-test PASS (87 RESULT PASS legs, core_snapshot unchanged
+afd8f0618564a522/4ca1509b333d7406/efd68a939062bed7); prior
+image-family judges re-run PASS (failimg/faildec/failnat/decimg/
+bothimg/bothdec/bothnat/bothdecg/fimgid); v8-judge ALL V0 REAL-V8
+JUDGES PASSED (10/10); page-click exit 0; form-input ALL PASS;
+pointer-selection all checks passed; citations 1824 PASS;
+regression_gate --help exit 0 + --self-test PASS; WPT url
+(--hokka-only) 912/915, 3 failed, 0 crashed/timed_out (JSON
+identical to batch 100 modulo duration keys, verified
+programmatically). Full regression_gate not re-run (pre-existing
+m2_net denial failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch101*.log. #206 stays OPEN
+(variable-document stage remains). Not pushed to main.
+
+Raw logs: raw/judges-batch101a-red.log,
+raw/judges-batch101-fdecid.log, raw/judges-batch101-multidoc.log,
+raw/judges-batch101-v8.log, raw/judges-batch101-pageclick.log,
+raw/judges-batch101-forminput.log, raw/judges-batch101-pointersel.log,
+raw/judges-batch101-citations.log, raw/judges-batch101-rg-help.log,
+raw/judges-batch101-rg-selftest.log, raw/judges-batch101-wpt.log,
+raw/judges-batch101-wpt.json, raw/judges-batch101-wpt.html,
+raw/judges-batch101a-jsprims-grep.log (RED commit),
+raw/judges-batch101-fdecid-build.log, raw/cmp-batch101.py,
+raw/cmp-batch101.log, raw/probe-batch101.c/log.
