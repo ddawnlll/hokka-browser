@@ -1,0 +1,32 @@
+== v8-judge ==
+     Running `target/release/hokka-v8-host`
+[PASS] V0-1: intent-driven step, real V8 eval, and one-way JS->Goose export
+[PASS] V0-2: nested dispatch, live remove/add, real JS throw, capture/target/bubble
+[PASS] V0-3: real TerminateExecution in nested dispatch (60.5 ms, depth=0, isolate recovered)
+[PASS] V0-4: generational handles unlink/destroy + compaction
+[PASS] V0-5: memory reclamation with V8 alive (RSS KiB: start=25208, peak=90748, after_trim=25208)
+[PASS] V0-6: wrapper identity, UTF-8/astral strings, and GC finalization (finalized=51)
+[PASS] V0-7: Promise & microtask checkpoint ordering (sync,p1:1,p2:2)
+[PASS] V0-8: real V8 ES Modules with cyclic dependency (result=42)
+[PASS] V0-9: real V8 WebAssembly sync + async compile smoke (42:42)
+[PASS] V0-10: multi-isolate lifecycle & arbitrary-order disposal (4 isolates, order 2->0->3->1)
+ALL V0 REAL-V8 JUDGES PASSED
+v8-judge exit=0
+== page-click-test ==
+typed consumed=1 value=Hokka! (len=6)
+ping scripts rc=0 
+ping fired=1 js-output="Ping pong completed 5 hops over MessageChannel." err=0
+clone fired=1 js-output="Cloned: {}; sender buffer detached to 0 bytes." err=0
+page-click exit=0
+== form-input-test ==
+ok:   Space encodes as + in GET query
+ok:   click off input clears focus
+ok:   unfocused value is empty
+ALL PASS
+form-input exit=0
+== pointer-selection-test ==
+nowrap: 4000 words, 55999 bytes measured
+ok:   nowrap emits a single overflowing run
+ok:   nowrap measures at most two runs of text
+RESULT: all checks passed
+pointer-selection exit=0

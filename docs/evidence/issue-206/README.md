@@ -3260,3 +3260,64 @@ raw/judges-batch54-rg-help.log, raw/judges-batch54-rg-selftest.log,
 raw/judges-batch54-wpt.log, raw/judges-batch54-wpt.json,
 raw/judges-batch54-wpt.html, raw/judges-batch54-jsprims-grep.log,
 raw/judges-batch54-frame.log.
+
+## Batch 55 — decoded-image records resolve in named document
+
+Ops 112-118 on `hokka_doc_state_op`, keyed by the record index in
+`arg1`: op 112 `images[arg1].img_id` (the full u32 host id the
+batch-28 full-dims stamp carries), ops 113/114 `nat_w`/`nat_h`,
+ops 115/116 `dec_w`/`dec_h`, op 117 `failed`, op 118 the raw
+`dom_dense` (the owning `<img>` dense index stamped at parse; a
+CSS background record reads NONE_U32 — the batch-52 raw-residue
+idiom). Batch 48 routed only the image count (op 5) and the
+batch-16 text multiplex the `src` slice (text op 6), so the
+decode stamp was observable only after a mutating
+`recompute_and_layout` — the kind-3 SceneItem carries `img_id` at
+the laid-out box, and `failed` / `dom_dense` surfaced nowhere.
+All seven reads are pure (never a `scene_dirty` stamp);
+out-of-range indices — including the at-length index of a closed
+document — answer 0 for every field, op 118 included, so a
+closed document answers 0 seven times over rather than NONE_U32;
+ops 0-111 keep exact semantics. `dom_reset` clears `eng.images`,
+so no record stands after a reset and reloads re-register fresh
+zero-stamp records in that document only. No `__hk_*` prim
+exposes it (#19, grep-verified host/js_prims.c: 0). New judge
+`judges/multidoc/image_record_route_doc_test.c` (RED `6bfa8bc`:
+16 FAIL legs, exit 1; GREEN after the fix): records 0/1 of each
+document named with indices bound to the src slice and owner
+slot, fresh zero-stamp records, a batch-28 full-dims stamp
+(img_id 104296, 5000x4500) reading back losslessly in the named
+document only, the failed stamp readable, the legacy
+`hokka_image_set_meta` restamp tracked exactly, a destroyed
+owner keeping its raw stamp fields and `dom_dense`, pure-read
+control, resets clearing the named document only with fresh
+records on reload, unknown doc/op/index answering 0 mutating
+nothing, batch-16/48 reads re-pinned.
+
+Verified (Linux, bases 0a232d4/6bfa8bc): RED pre-fix RESULT
+FAIL exit 1 (16 legs); `image_record_route_doc` RESULT PASS;
+`make multidoc-test` PASS (41 RESULT PASS legs, two_docs 200
+cycles growth 0 KiB, v8_forged_handle PASS, core_snapshot
+unchanged dom `afd8f0618564a522` scene `4ca1509b333d7406` sem
+`efd68a939062bed7`); `make v8-judge` ALL V0 PASS (10/10);
+`make page-click-test` exit 0; `make form-input-test` ALL PASS;
+`make pointer-selection-test` all checks passed; `make
+citations` PASS (1561); `regression_gate --help` exit 0 +
+`--self-test` PASS; WPT url (--hokka-only) 912/915 identical to
+batch-54 baseline (suites differ only in `hokka_duration_ms`),
+0 crashed/timed-out. Full `regression_gate` not re-run this
+batch (the pre-existing m2_net denial-case failure documented
+since batch 51 is unrelated; wpt_regression_gate was PASS at
+batch 52).
+Evidence: docs/evidence/issue-206/raw/judges-batch55*.log.
+#206 stays OPEN: the variable-document record stage remains;
+#243 blocked on it. Not pushed to main.
+
+Raw logs: raw/judges-batch55-red.log,
+raw/judges-batch55-multidoc.log,
+raw/judges-batch55-citations.log,
+raw/judges-batch55-misc.log,
+raw/judges-batch55-rg-help.log,
+raw/judges-batch55-wpt.log, raw/judges-batch55-wpt.json,
+raw/judges-batch55-wpt.html, raw/judges-batch55-jsprims-grep.log,
+raw/judges-batch55-image.log.

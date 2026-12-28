@@ -2736,6 +2736,31 @@ export fn hokka_ledger_doc_bytes(doc_id: u32) -> u64 {
 // document answers 0 six times over and reloads re-mint ids from
 // 1 in that document only. Ops 0-94 keep their exact pinned
 // semantics.
+// Batch 55 fills ops 112-118: the named document's decoded-image
+// RECORDS (`ImageMeta` in eng.images, core/types.goose) keyed by
+// the record index in arg1 (the batch-16 op-28 / batch-53/54
+// precedent) — op 112 the host `img_id` a decode stamp recorded
+// (the full u32 the batch-28 full-dims route carries losslessly),
+// ops 113/114 `nat_w`/`nat_h`, ops 115/116 `dec_w`/`dec_h`, op 117
+// `failed` (the decode-failure stamp), op 118 the RAW
+// `dom_dense` (the dense index of the owning `<img>` node stamped
+// at parse by `collect_html_resources`, core/html.goose; a CSS
+// background-image record reads NONE_U32 — the batch-52
+// raw-residue idiom). Until op 112 none of the seven fields had a
+// direct read: batch 48 routed only the image COUNT (op 5) and
+// the batch-16 text multiplex the `src` slice (text op 6), while
+// the stamp itself surfaced only after a mutating
+// `recompute_and_layout` — the kind-3 SceneItem carries `img_id`
+// at the laid-out box (the natural/decoded dimensions clamped to
+// the element's CSS box and the viewport), and `failed` /
+// `dom_dense` surfaced nowhere at all. All seven reads are pure
+// (never a `scene_dirty` stamp); out-of-range indices — including
+// the at-length index of a closed document — answer 0 for every
+// field, op 118 included, so a closed document answers 0 seven
+// times over rather than NONE_U32; `dom_reset` clears
+// `eng.images` (core/dom.goose), so no record stands after a
+// reset and reloads re-register fresh zero-stamp records in that
+// document only. Ops 0-111 keep their exact pinned semantics.
 // Batch 54 fills ops 101-111: the named document's dispatch frame
 // RECORDS (`DispatchFrame` in eng.frames, core/types.goose) keyed
 // by the record index in arg1 (the batch-16 op-28 / batch-53
@@ -3131,6 +3156,31 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
         }
         if frame.canceled { return 1; }
         return 0;
+    }
+    // Batch 55 (#206): the decoded-image RECORDS by DOCUMENT,
+    // keyed by the record index in arg1 (the batch-16 op-28 /
+    // batch-53/54 precedent). Op 112 answers the host `img_id` a
+    // decode stamp recorded (the full u32 the batch-28
+    // full-dims route carries), ops 113/114 `nat_w`/`nat_h`,
+    // ops 115/116 `dec_w`/`dec_h`, op 117 `failed` (the
+    // decode-failure stamp), op 118 the RAW `dom_dense` (the
+    // owning `<img>` node's dense index stamped at parse; a CSS
+    // background-image record reads NONE_U32 — the batch-52
+    // raw-residue idiom). All seven reads are pure (never a
+    // `scene_dirty` stamp); out-of-range indices answer 0 for
+    // every field, op 118 included, and `dom_reset` clears
+    // `eng.images`, so a closed document answers 0 seven times
+    // over rather than NONE_U32.
+    if op >= 112 && op <= 118 {
+        if arg1 >= eng.images.len { return 0; }
+        let image .= eng.images[arg1];
+        if op == 112 { return image.img_id as u64; }
+        if op == 113 { return image.nat_w as u64; }
+        if op == 114 { return image.nat_h as u64; }
+        if op == 115 { return image.dec_w as u64; }
+        if op == 116 { return image.dec_h as u64; }
+        if op == 117 { return image.failed as u64; }
+        return image.dom_dense as u64;
     }
     0
 }
