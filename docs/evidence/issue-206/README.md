@@ -15148,3 +15148,88 @@ execution_summary equal).
 v8-judge PASS in this worktree this run (all V0 judges
 passed).
 #206 stays OPEN.
+
+
+## Batch 214 — background img_id+both-gated count (op 336)
+
+Op 336 counts records with dom_dense==NONE_U32 AND img_id!=0 AND
+nat_w/nat_h AND dec_w/dec_h nonzero, with NO failed term — the
+plain-count twin of unfailed_background_id_both_image_count
+op 324 (batch 202) on the failed gate and of
+failed_background_id_both_image_count op 330 (batch 208) on the
+failed gate, exactly as background_both_image_count op 306
+(batch 184) twins unfailed_background_both_image_count op 321
+(batch 199) on the failed gate, opening the plain background
+img_id+both family on the both gate (count op 336; natural and
+decoded charges follow). This count partitions op 306's img_id
+slice with op 324 and op 330 on every stamp (pinned 0==0+0
+fresh, 0==0+0 at the owned adopted stamp, 0==0+0 with the owned
+record itself stamp-failed at img 9, 0==0+0 with the background
+record failed at img 0 — the img_id gate drops it here while
+op 306 still counts it and op 312 counts it — 1==1+0 with the
+background record adopted not-failed at img 77 — 0==0+0 with
+the background record adopted not-failed at img 0 — the img_id
+gate drops it here while op 323 still weighs it — 1==0+1 with
+the background record failed at img 77 — 0==0+0 with the
+background record failed at img 0 again — 0==0+0 with the
+background record at dec_w 0 / dec_h 0 / nat_w 0 / nat_h 0 —
+0==0+0 at the owned zero-dims stamps — 0==0+0 with the second
+owned record stamp-failed at img 7 beside the surviving failed
+owned record — 1==0+1 in chrome with the background record
+failed at img 5 beside the failed owned record — 1==1+0 in
+chrome with the background record adopted not-failed at img 5).
+The count also sits inside op 306 on every stamp (pinned
+1<=1 at the background-adopted stamps, 0<=1 at the background
+img_id-0 stamps, 1<=1 in chrome).
+Probe-derived (derive-batch214.py from probe-batch211
+per-record words, 70 stamp/doc rows 0 MISMATCH): fresh page 3
+records (idx0/idx1 owned dom_dense 11/12, idx2 ownerless
+NONE_U32), chrome 2 records (idx0 owned 11, idx1 ownerless);
+op 336 answers 0 (fallback) pre-fix and would answer 1 page
+at the background adopted/failed img77 stamps / 1 chrome at
+the background img5 stamps / 0 on the pinned stamps;
+companion ops pinned per record (112-118) and in aggregate
+(306/309/310/311/312/313/314/315/316/317/318/319/320/321/322/
+323/324/325/326/327/328/329/330/331/332/333/334/335, 227/228/
+229/231, 275/276/277, 253/254/255, 261/263, 232/233/234, 211,
+288/289/290, 291); reset answers 0 with op 118 at-length 0
+(never NONE_U32); reload re-registers the records unstamped
+at load. Fresh cores with the bg336 titles: page 1589 /
+chrome 1494 (probe measured; probe-batch211 words reused).
+Note: the fix is built on RED `ef7d676`. Op 336 opens the
+plain background img_id+both family on the both gate (count
+op 336) — this count partitioning op 306's img_id slice with
+op 324 and op 330 and sitting inside op 306. The judge is the
+new `bgidbothc` binary and Makefile rule (batch 213 fixture
+pattern, transposed from the failed gate to the plain gate) —
+`make multidoc-test` wiring included in the RED commit.
+Judge-leg corrections in the fix commit (none needed beyond
+the RED-commit core pins: fresh cores 1589/1494 measured for
+the bg336 titles). Ops 0-335 untouched. No `__hk_*` prim
+(#19, grep-verified: 0 matches for hokka_doc_state_op in
+host/js_prims.c).
+Wired into multidoc-test via the new rule (RED judge
+ef7d676).
+
+Verified (Linux, base ef7d676 RED): RED pre-fix
+RESULT FAIL exit 1 (9 legs + RESULT, judges-batch214a-red.log);
+bgidbothc RESULT PASS (targeted);
+multidoc-test PASS (197 RESULT PASS legs incl.
+bgidbothc + core_snapshot, 0 FAIL);
+prior family re-runs PASS (fbgbothidc/fbgbothidnb/
+fbgbothidb/fownbothidc/fownbothidnb/fownbothidb/ubgbothc/
+ubgbothnb/ubgbothdb/unfailedbgidbothc/ubgidbothnb/
+ubgidbothdb/uownbothc/uownbothnb/uownbothdb/bgbothc/
+bgbothnb/bgbothdb/ownbothc/ownbothnb/ownbothdb/fbgbothc/
+fbgbothnb/fbgbothdb/fownbothc/fownbothnb/fownbothdb/
+totalbothc/totalbothb/totalbothd/bothimg/bothdec/bothnat/
+bothdecg — 34 binaries);
+page-click exit 0; form-input ALL PASS;
+pointer-selection RESULT: all checks passed;
+citations PASS (2594 verified);
+regression_gate --help exit 0 + --self-test PASS;
+WPT url (--hokka-only) 912/915, 3 failed, 0 crashed/timed_out
+(identical to batch213; execution_summary equal).
+v8-judge PASS in this worktree this run (all V0 judges
+passed).
+#206 stays OPEN.
