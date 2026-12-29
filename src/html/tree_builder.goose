@@ -5,8 +5,8 @@
 // dispatch, and non-recursive `parse_html` driver.
 
 import std;
-import character_encoding.utf8;
-import limits;
+import base.character_encoding.utf8;
+import base.limits;
 import document.types;
 import html.tags;
 import document.atoms;

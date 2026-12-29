@@ -1,5 +1,5 @@
 // ============================================================================
-// src/character_encoding/lexbor_bridge.c — leaf C bridge from Goose to vendored Lexbor Encoding
+// src/base/character_encoding/lexbor_bridge.c — leaf C bridge from Goose to vendored Lexbor Encoding
 // ============================================================================
 //
 // WHY

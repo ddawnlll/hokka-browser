@@ -1,5 +1,5 @@
 // ============================================================================
-// src/localization/localization.h — Portable C99 localization core (#238)
+// src/base/localization/localization.h — Portable C99 localization core (#238)
 // ============================================================================
 //
 // WHY

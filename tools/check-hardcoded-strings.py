@@ -41,7 +41,7 @@ MIGRATED_FILES = [
     "src/browser/ui/ui_document.c",
     "src/browser/ui/page_menu.c",
     "src/document/lifecycle.goose",
-    "src/localization/bridge.goose",
+    "src/base/localization/bridge.goose",
     "src/operating_systems/linux/main.c",
     "resources/browser/ui/browser.html",
 ]

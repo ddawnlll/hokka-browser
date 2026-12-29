@@ -4,8 +4,8 @@
 // CSS Color 4 parsers: 148 named colors, hex, rgb/rgba, hsl/hsla, and color-mix().
 
 import std;
-import character_encoding.utf8;
-import limits;
+import base.character_encoding.utf8;
+import base.limits;
 import css.tokenizer;
 import css.values;
 

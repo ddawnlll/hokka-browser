@@ -52,8 +52,8 @@
 
 #include "developer_tools/ui.h"
 
-#include "localization/localization.h"
-#include "localization/tables.h"
+#include "base/localization/localization.h"
+#include "base/localization/tables.h"
 
 #include <math.h>
 #include <stdio.h>

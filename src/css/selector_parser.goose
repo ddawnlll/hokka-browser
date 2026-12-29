@@ -5,8 +5,8 @@
 // Selectors Level 4 parser with specificity, pseudo-elements, and rule bucketing.
 
 import std;
-import character_encoding.utf8;
-import limits;
+import base.character_encoding.utf8;
+import base.limits;
 import document.types;
 import html.tags;
 import document.atoms;

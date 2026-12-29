@@ -6,9 +6,9 @@
 // sequential interactive `e1..eN` ref mapping back to `Engine`.
 
 import std;
-import character_encoding.utf8;
+import base.character_encoding.utf8;
 import css.tokenizer;
-import limits;
+import base.limits;
 import document.types;
 import html.tags;
 import document.atoms;

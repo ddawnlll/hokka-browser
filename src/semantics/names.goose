@@ -14,7 +14,7 @@ import dom.tree;
 import html.dom;
 import html.tags;
 import document.types;
-import character_encoding.utf8;
+import base.character_encoding.utf8;
 
 const MAX_SEMANTIC_LABEL_REFS: i64 = 64;
 

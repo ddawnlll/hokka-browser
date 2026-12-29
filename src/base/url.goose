@@ -1,5 +1,5 @@
 // ============================================================================
-// src/url.goose — RFC 3986 URL parsing and relative link resolution
+// src/base/url.goose — RFC 3986 URL parsing and relative link resolution
 // ============================================================================
 //
 // WHY

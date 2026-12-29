@@ -71,9 +71,9 @@ static int g_no_js = 0;
 #import "HokkaDevToolsView.h"
 #import "HokkaShellLayer.h"
 #include "browser/ui/ui_shell.h"
-#include "localization/localization.h"
-#include "localization/tables.h"
-#include "localization/settings.h"
+#include "base/localization/localization.h"
+#include "base/localization/tables.h"
+#include "base/localization/settings.h"
 #include "operating_systems/posix/locale_detect.h"
 #include "developer_tools/html_view.h"
 

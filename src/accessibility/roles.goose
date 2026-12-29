@@ -6,9 +6,9 @@
 // Semantic IR consumes these mappings without constructing Anser's tree.
 // MONOGRAPH [M:0.5.2§10d]
 
-import character_encoding.utf8;
+import base.character_encoding.utf8;
 import css.tokenizer;
-import limits;
+import base.limits;
 import document.types;
 import html.tags;
 import document.atoms;

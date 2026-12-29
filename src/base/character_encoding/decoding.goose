@@ -1,5 +1,5 @@
 // ============================================================================
-// src/character_encoding/decoding.goose — WHATWG HTML encoding sniffing & decoding policy
+// src/base/character_encoding/decoding.goose — WHATWG HTML encoding sniffing & decoding policy
 // ============================================================================
 //
 // WHY
@@ -34,7 +34,7 @@
 // ============================================================================
 
 import document.types;
-import character_encoding.utf8;
+import base.character_encoding.utf8;
 
 // Leaf C functions from core/encoding_lexbor.c. Neither calls back into Goose [M:Y8].
 extern fn hokka_encoding_lookup(label: const u8&, len: i64) -> i32;

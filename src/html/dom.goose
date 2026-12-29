@@ -5,8 +5,8 @@
 // open-addressed atom interning, and iterative text extraction.
 
 import std;
-import character_encoding.utf8;
-import limits;
+import base.character_encoding.utf8;
+import base.limits;
 import document.types;
 import dom.tree;
 import html.tags;

@@ -40,8 +40,8 @@
 #include "hokka_core.h"
 #include "browser/ui/ui_shell.h"
 #include "browser/ui/page_menu.h"
-#include "localization/localization.h"
-#include "localization/tables.h"
+#include "base/localization/localization.h"
+#include "base/localization/tables.h"
 
 static int g_fail = 0;
 

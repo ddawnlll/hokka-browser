@@ -4,8 +4,8 @@
 // CSS property application (`apply_wide_keyword` and `apply_css_prop`).
 
 import std;
-import character_encoding.utf8;
-import limits;
+import base.character_encoding.utf8;
+import base.limits;
 import document.types;
 import css.tokenizer;
 import css.values;

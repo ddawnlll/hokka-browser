@@ -4,9 +4,9 @@
 // Deterministic indented plain-text Accessibility Tree serializer for LLM agents.
 
 import std;
-import character_encoding.utf8;
+import base.character_encoding.utf8;
 import css.tokenizer;
-import limits;
+import base.limits;
 import document.types;
 import document.atoms;
 import dom.tree;

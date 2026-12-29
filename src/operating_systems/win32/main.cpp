@@ -100,9 +100,9 @@
 #include "browser_uia.h"
 #include "input_win.h"
 #include "input/shell_input.h"
-#include "localization/localization.h"
-#include "localization/tables.h"
-#include "localization/settings.h"
+#include "base/localization/localization.h"
+#include "base/localization/tables.h"
+#include "base/localization/settings.h"
 #include "l10n_detect_win.h"
 
 // Extended frame-timing entry points implemented in windows/wgpu_renderer.cpp.

@@ -4,8 +4,8 @@
 // Typed CSS keyword, numeric, font-size, transform, gradient, and var() parsers.
 
 import std;
-import character_encoding.utf8;
-import limits;
+import base.character_encoding.utf8;
+import base.limits;
 import css.tokenizer;
 import css.values;
 import css.color;

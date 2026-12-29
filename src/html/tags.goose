@@ -3,7 +3,7 @@
 
 // Known HTML5 tag enum, compile-time u64[3] property bitmasks, and ASCII lookup.
 
-import character_encoding.utf8;
+import base.character_encoding.utf8;
 
 enum HtmlTag {
     Unknown,

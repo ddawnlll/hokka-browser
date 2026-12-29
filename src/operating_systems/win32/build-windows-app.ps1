@@ -281,13 +281,13 @@ foreach ($src in $LexborSources) {
 }
 $EncodingLexborObj = Join-Path $BuildDir 'encoding_lexbor.obj'
 $LexborObjs += $EncodingLexborObj
-Invoke-Native 'cl.exe' @('/nologo', '/O2', '/MT', '/std:c11', '/DLEXBOR_STATIC', "/I$LexborSrc", '/c', (Join-Path $SrcDir 'character_encoding\lexbor_bridge.c'), "/Fo$EncodingLexborObj")
+Invoke-Native 'cl.exe' @('/nologo', '/O2', '/MT', '/std:c11', '/DLEXBOR_STATIC', "/I$LexborSrc", '/c', (Join-Path $SrcDir 'base\character_encoding\lexbor_bridge.c'), "/Fo$EncodingLexborObj")
 
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT') + $IncludeFlags + @('/c', $CoreC, "/Fo$CoreObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'text\shaper.c'), "/Fo$ShaperObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17') + $IncludeFlags + @('/c', (Join-Path $WinDir 'shaper_win.cpp'), "/Fo$ShaperWinObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'images\decoder.c'), "/Fo$ImageObj"))
-Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'localization\localization.c'), "/Fo$L10nObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'base\localization\localization.c'), "/Fo$L10nObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17') + $IncludeFlags + @('/c', (Join-Path $WinDir 'image_win.cpp'), "/Fo$ImageWinObj"))
 
 Invoke-Native 'lib.exe' (@('/NOLOGO', "/OUT:$CoreLib", $CoreObj, $L10nObj, $ShaperObj, $ShaperWinObj, $ImageObj, $ImageWinObj) + $LexborObjs)
@@ -372,7 +372,7 @@ Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'developer_tools\ui.c'), "/Fo$DtUiObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'developer_tools\host.c'), "/Fo$DtHostObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'browser/ui\page_menu.c'), "/Fo$PageMenuObj"))
-Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'localization\settings.c'), "/Fo$L10nSettingsObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'base\localization\settings.c'), "/Fo$L10nSettingsObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8', '/D_WIN32_WINNT=0x0600') + $IncludeFlags + @('/c', (Join-Path $WinDir 'l10n_detect_win.cpp'), "/Fo$L10nDetectWinObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'gpu\backend.c'), "/Fo$BackendObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'gpu\wgpu_present.c'), "/Fo$PresentObj"))

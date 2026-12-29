@@ -32,7 +32,7 @@
 
 import std;
 import os;
-import limits;
+import base.limits;
 import html.tags;
 import document.atoms;
 

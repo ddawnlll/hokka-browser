@@ -28,7 +28,7 @@
 
 import document.types;
 import dom.tree;
-import character_encoding.decoding;
+import base.character_encoding.decoding;
 
 // Maps an ASCII HTML tag name slice (case-insensitive) to a compact TAG_* ID.
 fn lookup_tag(name: const u8[:]) -> u16 {

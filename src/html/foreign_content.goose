@@ -4,8 +4,8 @@
 // Foreign-content (SVG and MathML) name/namespace adjustments and integration
 // point predicates for HTML5 tree construction.
 
-import character_encoding.utf8;
-import limits;
+import base.character_encoding.utf8;
+import base.limits;
 import document.types;
 import document.atoms;
 import dom.tree;

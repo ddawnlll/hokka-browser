@@ -50,7 +50,7 @@
 import document.types;
 import dom.tree;
 import input.pointer;
-import url;
+import base.url;
 import layout.engine;
 import css.cascade;
 

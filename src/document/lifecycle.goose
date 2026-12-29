@@ -30,7 +30,7 @@
 
 import document.types;
 import dom.tree;
-import localization.bridge;
+import base.localization.bridge;
 
 // Tab lifecycle states [M:M4] [M:0.5.2§6].
 const TAB_ACTIVE:    u8 = 0;

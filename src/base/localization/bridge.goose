@@ -1,5 +1,5 @@
 // ============================================================================
-// src/localization/bridge.goose — Goose bridge to the C99 localization core (#238)
+// src/base/localization/bridge.goose — Goose bridge to the C99 localization core (#238)
 // ============================================================================
 //
 // WHY

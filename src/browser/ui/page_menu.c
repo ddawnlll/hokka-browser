@@ -20,8 +20,8 @@
 
 #include "browser/ui/page_menu.h"
 #include "networking/broker.h"
-#include "localization/localization.h"
-#include "localization/tables.h"
+#include "base/localization/localization.h"
+#include "base/localization/tables.h"
 
 #include <stdio.h>
 #include <string.h>

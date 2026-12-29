@@ -95,9 +95,9 @@ $(BUILD_DIR)/lexbor/%.o: dependencies/lexbor/compat/%.c
 	@mkdir -p $(BUILD_DIR)/lexbor
 	$(CC) $(LEXBOR_CFLAGS) -c $< -o $@
 
-$(BUILD_DIR)/encoding_lexbor.o: src/character_encoding/lexbor_bridge.c dependencies/lexbor/PIN
+$(BUILD_DIR)/encoding_lexbor.o: src/base/character_encoding/lexbor_bridge.c dependencies/lexbor/PIN
 	@mkdir -p $(BUILD_DIR)
-	$(CC) -O2 -Wall -Wextra -Idependencies/lexbor/source -c src/character_encoding/lexbor_bridge.c -o $@
+	$(CC) -O2 -Wall -Wextra -Idependencies/lexbor/source -c src/base/character_encoding/lexbor_bridge.c -o $@
 
 # One rule per object so an edit rebuilds only what it touches; `make -j` runs them in parallel.
 # -MMD writes header dependencies to .d files, included at the end of this file.
@@ -145,7 +145,7 @@ $(BUILD_DIR)/image.o: src/images/decoder.c
 
 # Portable C99 localization core (#238): generated tables are committed;
 # `make l10n-check` (in `make test`) fails when catalogs and tables drift.
-$(BUILD_DIR)/hokka_l10n.o: src/localization/localization.c src/localization/localization.h src/localization/tables.h resources/localization/catalogs/en-US.json resources/localization/catalogs/tr-TR.json resources/localization/catalogs/de-DE.json
+$(BUILD_DIR)/hokka_l10n.o: src/base/localization/localization.c src/base/localization/localization.h src/base/localization/tables.h resources/localization/catalogs/en-US.json resources/localization/catalogs/tr-TR.json resources/localization/catalogs/de-DE.json
 	@mkdir -p $(BUILD_DIR)
 	$(CC) -O2 -std=c99 -Wall -Wextra -c $< -o $@
 
@@ -160,7 +160,7 @@ l10n-test: $(BUILD_DIR)/l10n_test
 
 $(BUILD_DIR)/l10n_test: tests/unit/localization/l10n_test.c $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
-	$(CC) -O1 -Wall -Wextra -I$(BUILD_DIR) -Isrc -Idependencies/wgpu_native/include tests/unit/localization/l10n_test.c src/localization/settings.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -lpthread -o $(BUILD_DIR)/l10n_test
+	$(CC) -O1 -Wall -Wextra -I$(BUILD_DIR) -Isrc -Idependencies/wgpu_native/include tests/unit/localization/l10n_test.c src/base/localization/settings.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -lpthread -o $(BUILD_DIR)/l10n_test
 
 hardcoded-strings-check:
 	python3 tools/check-hardcoded-strings.py
@@ -286,7 +286,7 @@ page-click-test: $(BUILD_DIR)/page_click_test
 
 $(BUILD_DIR)/page_click_test: tests/judges/page_click_test.c src/input/page_pointer.c src/input/page_pointer.h src/browser/ui/ui_shell.c src/browser/ui/ui_document.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
-	$(CC) -O1 -g -Wall -Wextra -DHOKKA_WITH_V8 -I$(BUILD_DIR) -Isrc -Idependencies/wgpu_native/include tests/judges/page_click_test.c src/input/page_pointer.c src/browser/ui/ui_shell.c src/browser/ui/ui_document.c src/localization/settings.c src/operating_systems/posix/locale_detect.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $(BUILD_DIR)/page_click_test
+	$(CC) -O1 -g -Wall -Wextra -DHOKKA_WITH_V8 -I$(BUILD_DIR) -Isrc -Idependencies/wgpu_native/include tests/judges/page_click_test.c src/input/page_pointer.c src/browser/ui/ui_shell.c src/browser/ui/ui_document.c src/base/localization/settings.c src/operating_systems/posix/locale_detect.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $(BUILD_DIR)/page_click_test
 
 image-transient-test: core
 	$(CC) -O1 -g -fsanitize=address,undefined -Wall -Wextra $(IMAGE_CFLAGS) -Isrc tests/judges/image_transient_test.c src/images/decoder.c $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -lpthread -o $(BUILD_DIR)/image_transient_test

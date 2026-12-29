@@ -87,7 +87,7 @@ xcrun clang -isysroot "$SDK_PATH" -fobjc-arc -O2 -Wall -Wextra \
     "$ROOT_DIR/src/compositing/ar_scc.c" \
     "$ROOT_DIR/src/compositing/damage.c" \
     "$ROOT_DIR/src/input/page_pointer.c" \
-    "$ROOT_DIR/src/localization/settings.c" \
+    "$ROOT_DIR/src/base/localization/settings.c" \
     "$ROOT_DIR/src/operating_systems/posix/locale_detect.c" \
     "$ROOT_DIR/src/operating_systems/cocoa/HokkaSidebar.m" \
     "$ROOT_DIR/src/operating_systems/cocoa/HokkaCommandLine.m" \

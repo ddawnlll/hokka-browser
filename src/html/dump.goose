@@ -5,7 +5,7 @@
 // html5lib-tests `#document` output and `format_dom_debug`).
 
 import std;
-import limits;
+import base.limits;
 import document.types;
 import html.tags;
 import document.atoms;

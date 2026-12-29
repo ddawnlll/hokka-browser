@@ -4,7 +4,7 @@
 // ComputedStyle, ExternalStyleSheet, StyleTree, UA default CSS, and inheritance.
 
 import std;
-import limits;
+import base.limits;
 import css.values;
 
 struct ComputedStyle {

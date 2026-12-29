@@ -77,9 +77,9 @@
 #include "images/decoder.h"
 #include "networking/broker.h"
 #include "rasterization/cpu/scene_painter.h"
-#include "localization/localization.h"
-#include "localization/tables.h"
-#include "localization/settings.h"
+#include "base/localization/localization.h"
+#include "base/localization/tables.h"
+#include "base/localization/settings.h"
 #include "operating_systems/posix/locale_detect.h"
 
 // ----------------------------------------------------------------------------

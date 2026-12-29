@@ -1,5 +1,5 @@
 // ============================================================================
-// src/localization/settings.h — Persisted language choice (#238)
+// src/base/localization/settings.h — Persisted language choice (#238)
 // ============================================================================
 //
 // WHY

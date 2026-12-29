@@ -1,5 +1,5 @@
 // ============================================================================
-// src/localization/localization.c — Portable C99 localization core implementation (#238)
+// src/base/localization/localization.c — Portable C99 localization core implementation (#238)
 // ============================================================================
 //
 // WHY / WHAT / WHERE / INVARIANTS: see core/hokka_l10n.h.

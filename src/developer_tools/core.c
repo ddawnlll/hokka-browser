@@ -32,8 +32,8 @@
 
 #include "developer_tools/core.h"
 
-#include "localization/localization.h"
-#include "localization/tables.h"
+#include "base/localization/localization.h"
+#include "base/localization/tables.h"
 
 #include <ctype.h>
 #include <math.h>

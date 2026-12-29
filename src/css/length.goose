@@ -4,8 +4,8 @@
 // CSS length unit conversion and calc()/min()/max()/clamp() math evaluator.
 
 import std;
-import character_encoding.utf8;
-import limits;
+import base.character_encoding.utf8;
+import base.limits;
 import css.tokenizer;
 import css.values;
 

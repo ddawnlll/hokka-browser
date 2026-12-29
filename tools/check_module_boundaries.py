@@ -55,8 +55,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # Current src/ layout mapped to Foundation ownership classes (RFC table).
 # Root Goose entry files classify by name; everything else by top directory.
 DIRECTORY_CLASSES = {
-    "character_encoding": "base",
-    "localization": "base",
+    "base": "base",
     "html": "engine",
     "dom": "engine",
     "document": "engine",
@@ -78,8 +77,6 @@ DIRECTORY_CLASSES = {
     "developer_tools": "devtools",
 }
 ROOT_FILE_CLASSES = {
-    "url.goose": "base",
-    "limits.goose": "base",
     "app.goose": "apps",
     "cli.c": "apps",
 }
@@ -90,35 +87,35 @@ EXTERNAL_GOOSE_MODULES = {"std", "os", "dictionary"}
 EXCEPTIONS = [
     (
         "G2",
-        "character_encoding/decoding.goose",
+        "base/character_encoding/decoding.goose",
         "document.types",
         "decoding resolves the document charset type",
         "move the charset type into base during the F6 engine move",
     ),
     (
         "G2",
-        "localization/bridge.goose",
+        "base/localization/bridge.goose",
         "document.types",
         "the localization bridge identifies documents by engine doc types",
         "pass only opaque doc_id values once F6 lands",
     ),
     (
         "G2",
-        "url.goose",
+        "base/url.goose",
         "dom.tree",
         "URL resolution still walks document tree types",
         "split pure URL parsing (base) from tree glue (engine) in F6",
     ),
     (
         "G2",
-        "url.goose",
+        "base/url.goose",
         "document.types",
         "URL resolution still depends on document types",
         "split pure URL parsing (base) from document glue (engine) in F6",
     ),
     (
         "C1",
-        "localization/settings.c",
+        "base/localization/settings.c",
         "windows.h",
         "settings persistence uses the Win32 registry under _WIN32 with a portable fallback",
         "move settings persistence behind the platform adapter in F6",
@@ -195,8 +192,8 @@ SEMANTIC_CLASSES_FORBIDDEN = {"render", "platform", "browser", "devtools", "serv
 SEMANTIC_SOURCES = [
     "src/text/shaper.c",
     "src/images/decoder.c",
-    "src/localization/localization.c",
-    "src/character_encoding/lexbor_bridge.c",
+    "src/base/localization/localization.c",
+    "src/base/character_encoding/lexbor_bridge.c",
 ]
 
 
@@ -210,8 +207,6 @@ def class_of_relative_path(relative_path: Path) -> str:
 def class_of_dotted_module(dotted_name: str) -> str:
     """Maps a dotted Goose module name to its ownership class by first part."""
     first_component = dotted_name.split(".")[0]
-    if first_component in ("url", "limits"):
-        return "base"
     return DIRECTORY_CLASSES.get(first_component, "unclassified")
 
 
@@ -540,8 +535,8 @@ def run_self_test() -> int:
     expect(
         "base Goose importing engine module rejected",
         {
-            "src/app.goose": "import character_encoding.bad;\n",
-            "src/character_encoding/bad.goose": "import document.types;\n",
+            "src/app.goose": "import base.character_encoding.bad;\n",
+            "src/base/character_encoding/bad.goose": "import document.types;\n",
             "src/document/types.goose": "// engine fixture\n",
         },
         [],
@@ -582,8 +577,8 @@ def run_self_test() -> int:
     expect(
         "exception lookalike module document.types_evil rejected",
         {
-            "src/app.goose": "import character_encoding.bad;\n",
-            "src/character_encoding/bad.goose": "import document.types_evil;\n",
+            "src/app.goose": "import base.character_encoding.bad;\n",
+            "src/base/character_encoding/bad.goose": "import document.types_evil;\n",
             "src/document/types_evil.goose": "// engine fixture\n",
         },
         [],

@@ -5,8 +5,8 @@
 // iterative calc()/min()/max()/clamp(), and cycle-safe var() expansion.
 
 import std;
-import character_encoding.utf8;
-import limits;
+import base.character_encoding.utf8;
+import base.limits;
 import document.atoms;
 import css.tokenizer;
 

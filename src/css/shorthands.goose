@@ -4,8 +4,8 @@
 // CSS shorthand parsers: 4-side box lengths, border, font, grid tracks, and box-shadow.
 
 import std;
-import character_encoding.utf8;
-import limits;
+import base.character_encoding.utf8;
+import base.limits;
 import document.atoms;
 import css.tokenizer;
 import css.values;

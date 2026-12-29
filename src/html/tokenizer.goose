@@ -5,8 +5,8 @@
 // allocations, UTF-8/CRLF normalization, and html5lib-tests JSON emitter.
 
 import std;
-import character_encoding.utf8;
-import limits;
+import base.character_encoding.utf8;
+import base.limits;
 import html.entities;
 
 enum TokKind {

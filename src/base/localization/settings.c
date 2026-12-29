@@ -1,14 +1,14 @@
 // ============================================================================
-// src/localization/settings.c — Persisted language choice implementation (#238)
+// src/base/localization/settings.c — Persisted language choice implementation (#238)
 // ============================================================================
 //
 // WHY / WHAT / WHERE / INVARIANTS: see host/l10n_settings.h.
 //
 // MONOGRAPH   [M:PORTABILITY] [M:HOKKA_UI]
 // ============================================================================
-#include "localization/settings.h"
+#include "base/localization/settings.h"
 
-#include "localization/localization.h"
+#include "base/localization/localization.h"
 
 #include <stdio.h>
 #include <stdlib.h>
