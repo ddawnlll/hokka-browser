@@ -1,0 +1,16 @@
+FAIL fresh loads: op 291 page 2 / chrome 1 (owned records), op 288 pinned 1/1, op 284 pinned 3/2, partition 2+1==3 / 1+1==2
+FAIL op 291 identical from chrome selection (fresh figures)
+FAIL op 291 identical from page selection (selection-independent)
+FAIL page idx0 owned adopted img7 nat20x10 dec5x8: op 291 page 2 still (owned stamp moves nothing), op 249 pinned 800, op 250 pinned 160, partition 2+1==3
+FAIL page idx1 owned failed img9 nat5x5 dec3x7: op 291 page 2 still (failed owned record still counts here), op 211 pinned 1, op 256 pinned 2, op 284 pinned 3, op 250 pinned 244
+FAIL page idx2 ownerless failed img0 nat9x1 dec2x3: op 291 page 2 still (ownerless record never counts here), op 211 pinned 2, op 256 pinned 1, op 289 pinned 36, op 290 pinned 24, partition 2+1==3==op 284
+FAIL page idx1 restamped img0 nat5x5: op 291 page 2 still (img_id stamps move nothing here), op 211 pinned 2, op 250 pinned 268
+FAIL page idx2 ownerless adopted img77 not-failed nat9x1 dec2x3: op 291 page 2 still (adopted background record still ownerless here), op 211 pinned 1, partition 2+1==3
+FAIL page idx2 ownerless failed img0 nat0x1 dec2x3: op 291 page 2 still (no nat term gates this count), op 289 pinned 0, op 288 pinned 1, op 284 pinned 3
+FAIL page idx2 ownerless failed img0 nat9x1 dec0x3: op 291 page 2 still, op 288 pinned 1, op 289 pinned 36, op 290 pinned 0, op 250 pinned 244
+FAIL page idx2 ownerless failed img0 nat9x1 dec2x0: op 291 page 2 still (no dec term gates this count), op 288 pinned 1, op 289 pinned 36, op 250 pinned 244
+FAIL chrome idx0 failed img11 nat4x4 + idx1 ownerless not-failed img0 nat6x3 dec2x1: op 291 chrome 1 / page 2 still, op 284 pinned 2/3, op 289 chrome 72, op 290 chrome 8, partition 1+1==2
+FAIL out-of-range stamp moves nothing; op 291 ignores arg1/arg2/arg_bytes (2/1); unknown doc answers 0
+FAIL page reset: op 291 page 0 (records cleared outright), chrome 1 still; closed-document op 118 answers 0 not NONE_U32
+FAIL page reload: op 291 page 2 restored (owned records re-registered at load), partition 2+1==3
+RESULT FAIL
