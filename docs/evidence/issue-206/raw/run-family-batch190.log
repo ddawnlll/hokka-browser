@@ -1,0 +1,111 @@
+== bgbothc: make build/bgbothc_route_doc_test
+   exit=0 :: gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/bgbothc_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/bgbothc_route_doc_test
+== fam-bgbothc: ./build/bgbothc_route_doc_test fixtures/welcome.html
+   exit=0 :: RESULT PASS
+== bgbothdb: make build/bgbothdb_route_doc_test
+   exit=0 :: gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/bgbothdb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/bgbothdb_route_doc_test
+== fam-bgbothdb: ./build/bgbothdb_route_doc_test fixtures/welcome.html
+   exit=0 :: RESULT PASS
+== bgbothnb: make build/bgbothnb_route_doc_test
+   exit=0 :: gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/bgbothnb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/bgbothnb_route_doc_test
+== fam-bgbothnb: ./build/bgbothnb_route_doc_test fixtures/welcome.html
+   exit=0 :: RESULT PASS
+== bgdecb: make build/bgdecb_route_doc_test
+   exit=0 :: gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/bgdecb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/bgdecb_route_doc_test
+== fam-bgdecb: ./build/bgdecb_route_doc_test fixtures/welcome.html
+   exit=0 :: RESULT PASS
+== bgdecc: make build/bgdecc_route_doc_test
+   exit=0 :: gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/bgdecc_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/bgdecc_route_doc_test
+== fam-bgdecc: ./build/bgdecc_route_doc_test fixtures/welcome.html
+   exit=0 :: RESULT PASS
+== bgdecdec: make build/bgdecdec_route_doc_test
+   exit=0 :: gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/bgdecdec_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/bgdecdec_route_doc_test
+== fam-bgdecdec: ./build/bgdecdec_route_doc_test fixtures/welcome.html
+   exit=0 :: RESULT PASS
+== bgdecnat: make build/bgdecnat_route_doc_test
+   exit=0 :: gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/bgdecnat_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/bgdecnat_route_doc_test
+== fam-bgdecnat: ./build/bgdecnat_route_doc_test fixtures/welcome.html
+   exit=0 :: RESULT PASS
+== bgimgcnt: make build/bgimgcnt_route_doc_test
+   exit=0 :: gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/bgimgcnt_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/bgimgcnt_route_doc_test
+== fam-bgimgcnt: ./build/bgimgcnt_route_doc_test fixtures/welcome.html
+   exit=0 :: RESULT PASS
+== bgnatb: make build/bgnatb_route_doc_test
+   exit=0 :: gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/bgnatb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/bgnatb_route_doc_test
+== fam-bgnatb: ./build/bgnatb_route_doc_test fixtures/welcome.html
+   exit=0 :: RESULT PASS
+== bgnatc: make build/bgnatc_route_doc_test
+   exit=0 :: gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/bgnatc_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/bgnatc_route_doc_test
+== fam-bgnatc: ./build/bgnatc_route_doc_test fixtures/welcome.html
+   exit=0 :: RESULT PASS
+== ownbothc: make build/ownbothc_route_doc_test
+   exit=0 :: gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/ownbothc_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/ownbothc_route_doc_test
+== fam-ownbothc: ./build/ownbothc_route_doc_test fixtures/welcome.html
+   exit=0 :: RESULT PASS
+== ownbothdb: make build/ownbothdb_route_doc_test
+   exit=0 :: gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/ownbothdb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/ownbothdb_route_doc_test
+== fam-ownbothdb: ./build/ownbothdb_route_doc_test fixtures/welcome.html
+   exit=0 :: RESULT PASS
+== ownbothnb: make build/ownbothnb_route_doc_test
+   exit=0 :: gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/ownbothnb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/ownbothnb_route_doc_test
+== fam-ownbothnb: ./build/ownbothnb_route_doc_test fixtures/welcome.html
+   exit=0 :: RESULT PASS
+== owndecb: make build/owndecb_route_doc_test
+   exit=0 :: gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/owndecb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/owndecb_route_doc_test
+== fam-owndecb: ./build/owndecb_route_doc_test fixtures/welcome.html
+   exit=0 :: RESULT PASS
+== owndecc: make build/owndecc_route_doc_test
+   exit=0 :: gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/owndecc_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/owndecc_route_doc_test
+== fam-owndecc: ./build/owndecc_route_doc_test fixtures/welcome.html
+   exit=0 :: RESULT PASS
+== owndecdec: make build/owndecdec_route_doc_test
+   exit=0 :: gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/owndecdec_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/owndecdec_route_doc_test
+== fam-owndecdec: ./build/owndecdec_route_doc_test fixtures/welcome.html
+   exit=0 :: RESULT PASS
+== owndecnat: make build/owndecnat_route_doc_test
+   exit=0 :: gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/owndecnat_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/owndecnat_route_doc_test
+== fam-owndecnat: ./build/owndecnat_route_doc_test fixtures/welcome.html
+   exit=0 :: RESULT PASS
+== ownimgcnt: make build/ownimgcnt_route_doc_test
+   exit=0 :: gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/ownimgcnt_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/ownimgcnt_route_doc_test
+== fam-ownimgcnt: ./build/ownimgcnt_route_doc_test fixtures/welcome.html
+   exit=0 :: RESULT PASS
+== ownnatb: make build/ownnatb_route_doc_test
+   exit=0 :: gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/ownnatb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/ownnatb_route_doc_test
+== fam-ownnatb: ./build/ownnatb_route_doc_test fixtures/welcome.html
+   exit=0 :: RESULT PASS
+== ownnatb2: make build/ownnatb2_route_doc_test
+   exit=0 :: judges/multidoc/ownnatb2_route_doc_test.c:211:17: warning: ‘bg_nat_nat_bytes_scan’ defined but not used [-Wunused-function]
+  211 | static uint64_t bg_nat_nat_bytes_scan(uint32_t doc_id) {
+      |                 ^~~~~~~~~~~~~~~~~~~~~
+== fam-ownnatb2: ./build/ownnatb2_route_doc_test fixtures/welcome.html
+   exit=0 :: RESULT PASS
+== ownnatc: make build/ownnatc_route_doc_test
+   exit=0 :: gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/ownnatc_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/ownnatc_route_doc_test
+== fam-ownnatc: ./build/ownnatc_route_doc_test fixtures/welcome.html
+   exit=0 :: RESULT PASS
+== ownnatdecb: make build/ownnatdecb_route_doc_test
+   exit=0 :: gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/ownnatdecb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/ownnatdecb_route_doc_test
+== fam-ownnatdecb: ./build/ownnatdecb_route_doc_test fixtures/welcome.html
+   exit=0 :: RESULT PASS
+== totaldecb: make build/totaldecb_route_doc_test
+   exit=0 :: gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/totaldecb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/totaldecb_route_doc_test
+== fam-totaldecb: ./build/totaldecb_route_doc_test fixtures/welcome.html
+   exit=0 :: RESULT PASS
+== totaldecc: make build/totaldecc_route_doc_test
+   exit=0 :: gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/totaldecc_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/totaldecc_route_doc_test
+== fam-totaldecc: ./build/totaldecc_route_doc_test fixtures/welcome.html
+   exit=0 :: RESULT PASS
+== totaldecnatb: make build/totaldecnatb_route_doc_test
+   exit=0 :: judges/multidoc/totaldecnatb_route_doc_test.c:3800:24: warning: unused variable ‘page_unfailed_id_count’ [-Wunused-variable]
+ 3800 |         const uint64_t page_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~
+== fam-totaldecnatb: ./build/totaldecnatb_route_doc_test fixtures/welcome.html
+   exit=0 :: RESULT PASS
+== totalnatnatb: make build/totalnatnatb_route_doc_test
+   exit=0 :: judges/multidoc/totalnatnatb_route_doc_test.c:3827:24: warning: unused variable ‘page_unfailed_id_count’ [-Wunused-variable]
+ 3827 |         const uint64_t page_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~
+== fam-totalnatnatb: ./build/totalnatnatb_route_doc_test fixtures/welcome.html
+   exit=0 :: RESULT PASS
+FAMILY FAILS: none
