@@ -1,0 +1,21 @@
+FAIL page idx0 owned adopted img7 nat20x10 dec5x8: op 319 page 800 (unfailed owned record weighs here), op 253 pinned 1, partition 800+0==800
+FAIL page idx1 owned failed img9 nat5x5 dec3x7: op 319 page 800 still (failed owned record never weighs here; op 310 holds at 900, op 316 weighs 100), op 253 pinned 2, op 211 pinned 1, partitions 800+100==900 / 800+0==800
+FAIL page idx2 bg failed img0 nat9x1 dec2x3: op 319 page 800 still (ownerless record never weighs here), op 253 pinned 3, partitions 800+100==900 / 800+0==800
+FAIL page idx1 restamped img0: op 319 page 800 still (img_id stamps move nothing here), partition 800+100==900
+FAIL page idx2 bg adopted img77 not-failed: op 319 page 800 still (bg stamp moves nothing here; op 310 holds at 900), partitions 800+100==900 / 800+36==836
+FAIL page idx2 bg failed img0 nat9x1 dec0x3: op 319 page 800 still (ownerless record never weighs here; op 300 holds at 1 beside it, op 294 falls), partition 800+100==900
+FAIL page idx2 bg failed img0 nat9x1 dec2x0: op 319 page 800 still (ownerless record never weighs here; op 300 holds at 1)
+FAIL page idx2 bg failed img0 nat0x1 dec2x3: op 319 page 800 still (ownerless record never weighs here; op 288 holds at 1, op 294 holds at 1), partition 800+100==900
+FAIL page idx2 bg failed img0 nat9x0 dec2x3: op 319 page 800 still (ownerless record never weighs here)
+FAIL page idx2 bg restored nat9x1 dec2x3: op 319 page 800 still, op 289 pinned 36
+FAIL page idx0 owned restored nat20x10 dec5x8: op 319 page 800 restored (unfailed owned record weighs here)
+FAIL page idx0 owned restored2 nat20x10 dec5x8: op 319 page 800 restored, op 253 pinned 3
+FAIL page idx1 owned failed img9 nat5x5 dec0x7: op 319 page 800 still (dec gate drops the failed record itself, which never weighed here; op 304 holds at 900 beside it), partitions 800+0==800 / 800+0==800
+FAIL page idx1 owned failed img9 nat5x5 dec3x0: op 319 page 800 still (dec_h gate drops the failed record itself, which never weighed here; op 304 holds at 900)
+FAIL page idx1 owned failed restored nat5x5 dec3x7: op 319 page 800 still, partition 800+100==900
+FAIL page idx1 owned failed img9 nat0x5 dec3x7: op 319 page 800 still (nat gate drops the failed record itself, which never weighed here), partitions 800+0==800 / 800+0==800
+FAIL page idx1 owned failed img9 nat5x0 dec3x7: op 319 page 800 still (nat_h gate drops the failed record itself, which never weighed here)
+FAIL page idx1 owned failed restored2 nat5x5 dec3x7: op 319 page 800 still, partitions 800+100==900 / 800+0==800
+FAIL chrome idx0 failed img11 nat4x4 dec2x6 + idx1 bg not-failed img0 nat6x3 dec2x1: op 319 chrome 0 (failed owned record never weighs here; op 310 holds at 64, op 316 weighs 64) / page 800 still, partitions 0+64==64 / 0+72==72 chrome
+FAIL out-of-range stamp moves nothing; op 319 ignores arg1/arg2/arg_bytes (800/0); unknown doc answers 0
+RESULT FAIL

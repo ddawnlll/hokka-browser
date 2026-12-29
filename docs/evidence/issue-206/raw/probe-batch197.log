@@ -1,0 +1,231 @@
+after-loads:
+  doc0 19=3083 208=1589 5=3 UOWNBOTHnb: uownNB=0 unfbgNB=0 part310=OK op310=0 part262=OK op262=0 op319?=0 op318=0 op316=0 op317=0 op306=0 op312=0 op313=0 op253=0 op232=0 op211=0 256=3
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=12
+    rec2 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+  doc1 19=1494 208=1494 5=2 UOWNBOTHnb: uownNB=0 unfbgNB=0 part310=OK op310=0 part262=OK op262=0 op319?=0 op318=0 op316=0 op317=0 op306=0 op312=0 op313=0 op253=0 op232=0 op211=0 256=2
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=0 failed=0 img=7 nat=20x10 dec=5x8 ret=0
+after-page-rec0-owned-adopted-nat20x10-dec5x8:
+  doc0 19=3883 208=2389 5=3 UOWNBOTHnb: uownNB=800 unfbgNB=0 part310=OK op310=800 part262=OK op262=800 op319?=0 op318=1 op316=0 op317=0 op306=0 op312=0 op313=0 op253=1 op232=0 op211=0 256=3
+    rec0 img=7 nat=20x10 dec=5x8 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=12
+    rec2 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+  doc1 19=1494 208=1494 5=2 UOWNBOTHnb: uownNB=0 unfbgNB=0 part310=OK op310=0 part262=OK op262=0 op319?=0 op318=0 op316=0 op317=0 op306=0 op312=0 op313=0 op253=0 op232=0 op211=0 256=2
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=1 failed=1 img=9 nat=5x5 dec=3x7 ret=0
+after-page-rec1-owned-failed-img9-nat5x5-dec3x7:
+  doc0 19=3983 208=2489 5=3 UOWNBOTHnb: uownNB=800 unfbgNB=0 part310=OK op310=900 part262=OK op262=800 op319?=0 op318=1 op316=100 op317=84 op306=0 op312=0 op313=0 op253=2 op232=1 op211=1 256=2
+    rec0 img=7 nat=20x10 dec=5x8 failed=0 dom_dense=11
+    rec1 img=9 nat=5x5 dec=3x7 failed=1 dom_dense=12
+    rec2 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+  doc1 19=1494 208=1494 5=2 UOWNBOTHnb: uownNB=0 unfbgNB=0 part310=OK op310=0 part262=OK op262=0 op319?=0 op318=0 op316=0 op317=0 op306=0 op312=0 op313=0 op253=0 op232=0 op211=0 256=2
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=2 failed=1 img=0 nat=9x1 dec=2x3 ret=0
+after-page-rec2-bg-failed-img0-nat9x1-dec2x3:
+  doc0 19=3983 208=2489 5=3 UOWNBOTHnb: uownNB=800 unfbgNB=0 part310=OK op310=900 part262=OK op262=800 op319?=0 op318=1 op316=100 op317=84 op306=1 op312=1 op313=36 op253=3 op232=2 op211=2 256=1
+    rec0 img=7 nat=20x10 dec=5x8 failed=0 dom_dense=11
+    rec1 img=9 nat=5x5 dec=3x7 failed=1 dom_dense=12
+    rec2 img=0 nat=9x1 dec=2x3 failed=1 dom_dense=4294967295
+  doc1 19=1494 208=1494 5=2 UOWNBOTHnb: uownNB=0 unfbgNB=0 part310=OK op310=0 part262=OK op262=0 op319?=0 op318=0 op316=0 op317=0 op306=0 op312=0 op313=0 op253=0 op232=0 op211=0 256=2
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=1 failed=1 img=0 nat=5x5 dec=3x7 ret=0
+after-page-rec1-restamp-img0:
+  doc0 19=3883 208=2389 5=3 UOWNBOTHnb: uownNB=800 unfbgNB=0 part310=OK op310=900 part262=OK op262=800 op319?=0 op318=1 op316=100 op317=84 op306=1 op312=1 op313=36 op253=3 op232=2 op211=2 256=1
+    rec0 img=7 nat=20x10 dec=5x8 failed=0 dom_dense=11
+    rec1 img=0 nat=5x5 dec=3x7 failed=1 dom_dense=12
+    rec2 img=0 nat=9x1 dec=2x3 failed=1 dom_dense=4294967295
+  doc1 19=1494 208=1494 5=2 UOWNBOTHnb: uownNB=0 unfbgNB=0 part310=OK op310=0 part262=OK op262=0 op319?=0 op318=0 op316=0 op317=0 op306=0 op312=0 op313=0 op253=0 op232=0 op211=0 256=2
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=2 failed=0 img=77 nat=9x1 dec=2x3 ret=0
+after-page-rec2-bg-adopted-img77:
+  doc0 19=3919 208=2425 5=3 UOWNBOTHnb: uownNB=800 unfbgNB=36 part310=OK op310=900 part262=OK op262=836 op319?=0 op318=1 op316=100 op317=84 op306=1 op312=0 op313=0 op253=3 op232=1 op211=1 256=2
+    rec0 img=7 nat=20x10 dec=5x8 failed=0 dom_dense=11
+    rec1 img=0 nat=5x5 dec=3x7 failed=1 dom_dense=12
+    rec2 img=77 nat=9x1 dec=2x3 failed=0 dom_dense=4294967295
+  doc1 19=1494 208=1494 5=2 UOWNBOTHnb: uownNB=0 unfbgNB=0 part310=OK op310=0 part262=OK op262=0 op319?=0 op318=0 op316=0 op317=0 op306=0 op312=0 op313=0 op253=0 op232=0 op211=0 256=2
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=2 failed=1 img=0 nat=9x1 dec=0x3 ret=0
+after-page-rec2-bg-decw0-nat9x1:
+  doc0 19=3883 208=2389 5=3 UOWNBOTHnb: uownNB=800 unfbgNB=0 part310=OK op310=900 part262=OK op262=800 op319?=0 op318=1 op316=100 op317=84 op306=0 op312=0 op313=0 op253=2 op232=1 op211=2 256=1
+    rec0 img=7 nat=20x10 dec=5x8 failed=0 dom_dense=11
+    rec1 img=0 nat=5x5 dec=3x7 failed=1 dom_dense=12
+    rec2 img=0 nat=9x1 dec=0x3 failed=1 dom_dense=4294967295
+  doc1 19=1494 208=1494 5=2 UOWNBOTHnb: uownNB=0 unfbgNB=0 part310=OK op310=0 part262=OK op262=0 op319?=0 op318=0 op316=0 op317=0 op306=0 op312=0 op313=0 op253=0 op232=0 op211=0 256=2
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=2 failed=1 img=0 nat=9x1 dec=2x0 ret=0
+after-page-rec2-bg-dech0-nat9x1:
+  doc0 19=3883 208=2389 5=3 UOWNBOTHnb: uownNB=800 unfbgNB=0 part310=OK op310=900 part262=OK op262=800 op319?=0 op318=1 op316=100 op317=84 op306=0 op312=0 op313=0 op253=2 op232=1 op211=2 256=1
+    rec0 img=7 nat=20x10 dec=5x8 failed=0 dom_dense=11
+    rec1 img=0 nat=5x5 dec=3x7 failed=1 dom_dense=12
+    rec2 img=0 nat=9x1 dec=2x0 failed=1 dom_dense=4294967295
+  doc1 19=1494 208=1494 5=2 UOWNBOTHnb: uownNB=0 unfbgNB=0 part310=OK op310=0 part262=OK op262=0 op319?=0 op318=0 op316=0 op317=0 op306=0 op312=0 op313=0 op253=0 op232=0 op211=0 256=2
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=2 failed=1 img=0 nat=0x1 dec=2x3 ret=0
+after-page-rec2-bg-natw0-dec2x3:
+  doc0 19=3883 208=2389 5=3 UOWNBOTHnb: uownNB=800 unfbgNB=0 part310=OK op310=900 part262=OK op262=800 op319?=0 op318=1 op316=100 op317=84 op306=0 op312=0 op313=0 op253=2 op232=1 op211=2 256=1
+    rec0 img=7 nat=20x10 dec=5x8 failed=0 dom_dense=11
+    rec1 img=0 nat=5x5 dec=3x7 failed=1 dom_dense=12
+    rec2 img=0 nat=0x1 dec=2x3 failed=1 dom_dense=4294967295
+  doc1 19=1494 208=1494 5=2 UOWNBOTHnb: uownNB=0 unfbgNB=0 part310=OK op310=0 part262=OK op262=0 op319?=0 op318=0 op316=0 op317=0 op306=0 op312=0 op313=0 op253=0 op232=0 op211=0 256=2
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=2 failed=1 img=0 nat=9x0 dec=2x3 ret=0
+after-page-rec2-bg-nath0-dec2x3:
+  doc0 19=3883 208=2389 5=3 UOWNBOTHnb: uownNB=800 unfbgNB=0 part310=OK op310=900 part262=OK op262=800 op319?=0 op318=1 op316=100 op317=84 op306=0 op312=0 op313=0 op253=2 op232=1 op211=2 256=1
+    rec0 img=7 nat=20x10 dec=5x8 failed=0 dom_dense=11
+    rec1 img=0 nat=5x5 dec=3x7 failed=1 dom_dense=12
+    rec2 img=0 nat=9x0 dec=2x3 failed=1 dom_dense=4294967295
+  doc1 19=1494 208=1494 5=2 UOWNBOTHnb: uownNB=0 unfbgNB=0 part310=OK op310=0 part262=OK op262=0 op319?=0 op318=0 op316=0 op317=0 op306=0 op312=0 op313=0 op253=0 op232=0 op211=0 256=2
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=2 failed=1 img=0 nat=9x1 dec=2x3 ret=0
+after-page-rec2-bg-restored:
+  doc0 19=3883 208=2389 5=3 UOWNBOTHnb: uownNB=800 unfbgNB=0 part310=OK op310=900 part262=OK op262=800 op319?=0 op318=1 op316=100 op317=84 op306=1 op312=1 op313=36 op253=3 op232=2 op211=2 256=1
+    rec0 img=7 nat=20x10 dec=5x8 failed=0 dom_dense=11
+    rec1 img=0 nat=5x5 dec=3x7 failed=1 dom_dense=12
+    rec2 img=0 nat=9x1 dec=2x3 failed=1 dom_dense=4294967295
+  doc1 19=1494 208=1494 5=2 UOWNBOTHnb: uownNB=0 unfbgNB=0 part310=OK op310=0 part262=OK op262=0 op319?=0 op318=0 op316=0 op317=0 op306=0 op312=0 op313=0 op253=0 op232=0 op211=0 256=2
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=0 failed=1 img=7 nat=20x10 dec=0x8 ret=0
+after-page-rec0-owned-decw0-failed-nat20x10-dec0x8:
+  doc0 19=3883 208=2389 5=3 UOWNBOTHnb: uownNB=0 unfbgNB=0 part310=OK op310=100 part262=OK op262=0 op319?=0 op318=0 op316=100 op317=84 op306=1 op312=1 op313=36 op253=2 op232=2 op211=3 256=0
+    rec0 img=7 nat=20x10 dec=0x8 failed=1 dom_dense=11
+    rec1 img=0 nat=5x5 dec=3x7 failed=1 dom_dense=12
+    rec2 img=0 nat=9x1 dec=2x3 failed=1 dom_dense=4294967295
+  doc1 19=1494 208=1494 5=2 UOWNBOTHnb: uownNB=0 unfbgNB=0 part310=OK op310=0 part262=OK op262=0 op319?=0 op318=0 op316=0 op317=0 op306=0 op312=0 op313=0 op253=0 op232=0 op211=0 256=2
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=0 failed=0 img=7 nat=20x10 dec=5x0 ret=0
+after-page-rec0-owned-dech0-nat20x10-dec5x8:
+  doc0 19=3883 208=2389 5=3 UOWNBOTHnb: uownNB=0 unfbgNB=0 part310=OK op310=100 part262=OK op262=0 op319?=0 op318=0 op316=100 op317=84 op306=1 op312=1 op313=36 op253=2 op232=2 op211=2 256=1
+    rec0 img=7 nat=20x10 dec=5x0 failed=0 dom_dense=11
+    rec1 img=0 nat=5x5 dec=3x7 failed=1 dom_dense=12
+    rec2 img=0 nat=9x1 dec=2x3 failed=1 dom_dense=4294967295
+  doc1 19=1494 208=1494 5=2 UOWNBOTHnb: uownNB=0 unfbgNB=0 part310=OK op310=0 part262=OK op262=0 op319?=0 op318=0 op316=0 op317=0 op306=0 op312=0 op313=0 op253=0 op232=0 op211=0 256=2
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=0 failed=0 img=7 nat=20x10 dec=5x8 ret=0
+after-page-rec0-owned-restored:
+  doc0 19=3883 208=2389 5=3 UOWNBOTHnb: uownNB=800 unfbgNB=0 part310=OK op310=900 part262=OK op262=800 op319?=0 op318=1 op316=100 op317=84 op306=1 op312=1 op313=36 op253=3 op232=2 op211=2 256=1
+    rec0 img=7 nat=20x10 dec=5x8 failed=0 dom_dense=11
+    rec1 img=0 nat=5x5 dec=3x7 failed=1 dom_dense=12
+    rec2 img=0 nat=9x1 dec=2x3 failed=1 dom_dense=4294967295
+  doc1 19=1494 208=1494 5=2 UOWNBOTHnb: uownNB=0 unfbgNB=0 part310=OK op310=0 part262=OK op262=0 op319?=0 op318=0 op316=0 op317=0 op306=0 op312=0 op313=0 op253=0 op232=0 op211=0 256=2
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=0 failed=1 img=7 nat=0x10 dec=5x8 ret=0
+after-page-rec0-owned-natw0-failed-nat0x10-dec5x8:
+  doc0 19=3083 208=1589 5=3 UOWNBOTHnb: uownNB=0 unfbgNB=0 part310=OK op310=100 part262=OK op262=0 op319?=0 op318=0 op316=100 op317=84 op306=1 op312=1 op313=36 op253=2 op232=2 op211=3 256=0
+    rec0 img=7 nat=0x10 dec=5x8 failed=1 dom_dense=11
+    rec1 img=0 nat=5x5 dec=3x7 failed=1 dom_dense=12
+    rec2 img=0 nat=9x1 dec=2x3 failed=1 dom_dense=4294967295
+  doc1 19=1494 208=1494 5=2 UOWNBOTHnb: uownNB=0 unfbgNB=0 part310=OK op310=0 part262=OK op262=0 op319?=0 op318=0 op316=0 op317=0 op306=0 op312=0 op313=0 op253=0 op232=0 op211=0 256=2
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=0 failed=0 img=7 nat=20x0 dec=5x8 ret=0
+after-page-rec0-owned-nath0-nat20x0-dec5x8:
+  doc0 19=3083 208=1589 5=3 UOWNBOTHnb: uownNB=0 unfbgNB=0 part310=OK op310=100 part262=OK op262=0 op319?=0 op318=0 op316=100 op317=84 op306=1 op312=1 op313=36 op253=2 op232=2 op211=2 256=1
+    rec0 img=7 nat=20x0 dec=5x8 failed=0 dom_dense=11
+    rec1 img=0 nat=5x5 dec=3x7 failed=1 dom_dense=12
+    rec2 img=0 nat=9x1 dec=2x3 failed=1 dom_dense=4294967295
+  doc1 19=1494 208=1494 5=2 UOWNBOTHnb: uownNB=0 unfbgNB=0 part310=OK op310=0 part262=OK op262=0 op319?=0 op318=0 op316=0 op317=0 op306=0 op312=0 op313=0 op253=0 op232=0 op211=0 256=2
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=0 failed=0 img=7 nat=20x10 dec=5x8 ret=0
+after-page-rec0-owned-restored2:
+  doc0 19=3883 208=2389 5=3 UOWNBOTHnb: uownNB=800 unfbgNB=0 part310=OK op310=900 part262=OK op262=800 op319?=0 op318=1 op316=100 op317=84 op306=1 op312=1 op313=36 op253=3 op232=2 op211=2 256=1
+    rec0 img=7 nat=20x10 dec=5x8 failed=0 dom_dense=11
+    rec1 img=0 nat=5x5 dec=3x7 failed=1 dom_dense=12
+    rec2 img=0 nat=9x1 dec=2x3 failed=1 dom_dense=4294967295
+  doc1 19=1494 208=1494 5=2 UOWNBOTHnb: uownNB=0 unfbgNB=0 part310=OK op310=0 part262=OK op262=0 op319?=0 op318=0 op316=0 op317=0 op306=0 op312=0 op313=0 op253=0 op232=0 op211=0 256=2
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=1 failed=1 img=9 nat=5x5 dec=0x7 ret=0
+after-page-rec1-owned-failed-decw0-nat5x5-dec0x7:
+  doc0 19=3983 208=2489 5=3 UOWNBOTHnb: uownNB=800 unfbgNB=0 part310=OK op310=800 part262=OK op262=800 op319?=0 op318=1 op316=0 op317=0 op306=1 op312=1 op313=36 op253=2 op232=1 op211=2 256=1
+    rec0 img=7 nat=20x10 dec=5x8 failed=0 dom_dense=11
+    rec1 img=9 nat=5x5 dec=0x7 failed=1 dom_dense=12
+    rec2 img=0 nat=9x1 dec=2x3 failed=1 dom_dense=4294967295
+  doc1 19=1494 208=1494 5=2 UOWNBOTHnb: uownNB=0 unfbgNB=0 part310=OK op310=0 part262=OK op262=0 op319?=0 op318=0 op316=0 op317=0 op306=0 op312=0 op313=0 op253=0 op232=0 op211=0 256=2
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=1 failed=1 img=9 nat=5x5 dec=3x0 ret=0
+after-page-rec1-owned-failed-dech0-nat5x5-dec3x0:
+  doc0 19=3983 208=2489 5=3 UOWNBOTHnb: uownNB=800 unfbgNB=0 part310=OK op310=800 part262=OK op262=800 op319?=0 op318=1 op316=0 op317=0 op306=1 op312=1 op313=36 op253=2 op232=1 op211=2 256=1
+    rec0 img=7 nat=20x10 dec=5x8 failed=0 dom_dense=11
+    rec1 img=9 nat=5x5 dec=3x0 failed=1 dom_dense=12
+    rec2 img=0 nat=9x1 dec=2x3 failed=1 dom_dense=4294967295
+  doc1 19=1494 208=1494 5=2 UOWNBOTHnb: uownNB=0 unfbgNB=0 part310=OK op310=0 part262=OK op262=0 op319?=0 op318=0 op316=0 op317=0 op306=0 op312=0 op313=0 op253=0 op232=0 op211=0 256=2
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=1 failed=1 img=9 nat=5x5 dec=3x7 ret=0
+after-page-rec1-owned-failed-restored:
+  doc0 19=3983 208=2489 5=3 UOWNBOTHnb: uownNB=800 unfbgNB=0 part310=OK op310=900 part262=OK op262=800 op319?=0 op318=1 op316=100 op317=84 op306=1 op312=1 op313=36 op253=3 op232=2 op211=2 256=1
+    rec0 img=7 nat=20x10 dec=5x8 failed=0 dom_dense=11
+    rec1 img=9 nat=5x5 dec=3x7 failed=1 dom_dense=12
+    rec2 img=0 nat=9x1 dec=2x3 failed=1 dom_dense=4294967295
+  doc1 19=1494 208=1494 5=2 UOWNBOTHnb: uownNB=0 unfbgNB=0 part310=OK op310=0 part262=OK op262=0 op319?=0 op318=0 op316=0 op317=0 op306=0 op312=0 op313=0 op253=0 op232=0 op211=0 256=2
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=1 failed=1 img=9 nat=0x5 dec=3x7 ret=0
+after-page-rec1-owned-failed-natw0-nat0x5-dec3x7:
+  doc0 19=3883 208=2389 5=3 UOWNBOTHnb: uownNB=800 unfbgNB=0 part310=OK op310=800 part262=OK op262=800 op319?=0 op318=1 op316=0 op317=0 op306=1 op312=1 op313=36 op253=2 op232=1 op211=2 256=1
+    rec0 img=7 nat=20x10 dec=5x8 failed=0 dom_dense=11
+    rec1 img=9 nat=0x5 dec=3x7 failed=1 dom_dense=12
+    rec2 img=0 nat=9x1 dec=2x3 failed=1 dom_dense=4294967295
+  doc1 19=1494 208=1494 5=2 UOWNBOTHnb: uownNB=0 unfbgNB=0 part310=OK op310=0 part262=OK op262=0 op319?=0 op318=0 op316=0 op317=0 op306=0 op312=0 op313=0 op253=0 op232=0 op211=0 256=2
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=1 failed=1 img=9 nat=5x0 dec=3x7 ret=0
+after-page-rec1-owned-failed-nath0-nat5x0-dec3x7:
+  doc0 19=3883 208=2389 5=3 UOWNBOTHnb: uownNB=800 unfbgNB=0 part310=OK op310=800 part262=OK op262=800 op319?=0 op318=1 op316=0 op317=0 op306=1 op312=1 op313=36 op253=2 op232=1 op211=2 256=1
+    rec0 img=7 nat=20x10 dec=5x8 failed=0 dom_dense=11
+    rec1 img=9 nat=5x0 dec=3x7 failed=1 dom_dense=12
+    rec2 img=0 nat=9x1 dec=2x3 failed=1 dom_dense=4294967295
+  doc1 19=1494 208=1494 5=2 UOWNBOTHnb: uownNB=0 unfbgNB=0 part310=OK op310=0 part262=OK op262=0 op319?=0 op318=0 op316=0 op317=0 op306=0 op312=0 op313=0 op253=0 op232=0 op211=0 256=2
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=1 failed=1 img=9 nat=5x5 dec=3x7 ret=0
+after-page-rec1-owned-failed-restored2:
+  doc0 19=3983 208=2489 5=3 UOWNBOTHnb: uownNB=800 unfbgNB=0 part310=OK op310=900 part262=OK op262=800 op319?=0 op318=1 op316=100 op317=84 op306=1 op312=1 op313=36 op253=3 op232=2 op211=2 256=1
+    rec0 img=7 nat=20x10 dec=5x8 failed=0 dom_dense=11
+    rec1 img=9 nat=5x5 dec=3x7 failed=1 dom_dense=12
+    rec2 img=0 nat=9x1 dec=2x3 failed=1 dom_dense=4294967295
+  doc1 19=1494 208=1494 5=2 UOWNBOTHnb: uownNB=0 unfbgNB=0 part310=OK op310=0 part262=OK op262=0 op319?=0 op318=0 op316=0 op317=0 op306=0 op312=0 op313=0 op253=0 op232=0 op211=0 256=2
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=1 idx=0 failed=1 img=11 nat=4x4 dec=2x6 ret=0
+imgop4 doc=1 idx=1 failed=0 img=0 nat=6x3 dec=2x1 ret=0
+after-chrome-rec0-failed-nat4x4-dec2x6+bg-nat6x3-dec2x1:
+  doc0 19=4047 208=2489 5=3 UOWNBOTHnb: uownNB=800 unfbgNB=0 part310=OK op310=900 part262=OK op262=800 op319?=0 op318=1 op316=100 op317=84 op306=1 op312=1 op313=36 op253=3 op232=2 op211=2 256=1
+    rec0 img=7 nat=20x10 dec=5x8 failed=0 dom_dense=11
+    rec1 img=9 nat=5x5 dec=3x7 failed=1 dom_dense=12
+    rec2 img=0 nat=9x1 dec=2x3 failed=1 dom_dense=4294967295
+  doc1 19=1558 208=1558 5=2 UOWNBOTHnb: uownNB=0 unfbgNB=72 part310=OK op310=64 part262=OK op262=72 op319?=0 op318=0 op316=64 op317=48 op306=1 op312=0 op313=0 op253=2 op232=1 op211=1 256=1
+    rec0 img=11 nat=4x4 dec=2x6 failed=1 dom_dense=11
+    rec1 img=0 nat=6x3 dec=2x1 failed=0 dom_dense=4294967295
+life-reset page=1
+after-page-reset:
+  doc0 19=1646 208=0 5=0 UOWNBOTHnb: uownNB=0 unfbgNB=0 part310=OK op310=0 part262=OK op262=0 op319?=0 op318=0 op316=0 op317=0 op306=0 op312=0 op313=0 op253=0 op232=0 op211=0 256=0
+  doc1 19=1558 208=1558 5=2 UOWNBOTHnb: uownNB=0 unfbgNB=72 part310=OK op310=64 part262=OK op262=72 op319?=0 op318=0 op316=64 op317=48 op306=1 op312=0 op313=0 op253=2 op232=1 op211=1 256=1
+    rec0 img=11 nat=4x4 dec=2x6 failed=1 dom_dense=11
+    rec1 img=0 nat=6x3 dec=2x1 failed=0 dom_dense=4294967295
+after-page-reload:
+  doc0 19=3147 208=1589 5=3 UOWNBOTHnb: uownNB=0 unfbgNB=0 part310=OK op310=0 part262=OK op262=0 op319?=0 op318=0 op316=0 op317=0 op306=0 op312=0 op313=0 op253=0 op232=0 op211=0 256=3
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=12
+    rec2 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+  doc1 19=1558 208=1558 5=2 UOWNBOTHnb: uownNB=0 unfbgNB=72 part310=OK op310=64 part262=OK op262=72 op319?=0 op318=0 op316=64 op317=48 op306=1 op312=0 op313=0 op253=2 op232=1 op211=1 256=1
+    rec0 img=11 nat=4x4 dec=2x6 failed=1 dom_dense=11
+    rec1 img=0 nat=6x3 dec=2x1 failed=0 dom_dense=4294967295
+unknown op319=0 farargs-page=0 (expect 0 pre-fix)
