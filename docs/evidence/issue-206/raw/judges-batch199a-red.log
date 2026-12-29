@@ -1,0 +1,7 @@
+FAIL page idx2 bg adopted img77 not-failed: op 321 page 1 (unfailed bg record counts here; op 312 falls to 0, op 318 holds at 1), partitions 1+0==1 / 1+1==2
+FAIL chrome idx0 failed img11 nat4x4 dec2x6 + idx1 bg not-failed img0 nat6x3 dec2x1: op 321 chrome 1 (unfailed bg record counts here; op 318 chrome 0, op 309 holds at 1, op 315 counts 1), op 321 page 0 still, partitions 1+0==1 / 1+0==1 chrome
+FAIL chrome stamps: op 253 pinned 2, op 118 NONE_U32 on chrome idx1 still
+FAIL out-of-range stamp moves nothing; op 321 ignores arg1/arg2/arg_bytes (0/1); unknown doc answers 0
+FAIL page reset: op 321 page 0 (records cleared outright), chrome 1 still; closed-document op 118 answers 0 not NONE_U32
+FAIL page reload: op 321 page 0 restored (records re-registered unstamped at load), partitions 0+0==0 / 0+0==0
+RESULT FAIL
