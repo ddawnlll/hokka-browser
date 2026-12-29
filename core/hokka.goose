@@ -13467,10 +13467,99 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     // answering 0 at the at-length index, never NONE_U32)
     // and only an explicit reload re-registers the owned
     // records in that document.
-    // Ops 0-337 keep exact semantics (op 337 keeps its natural
+    // Ops 0-338 keep exact semantics (op 338 keeps its decoded
     // bytes — pinned, with the legacy ledger).
     // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
     if op == 338 { return background_id_both_decoded_image_bytes(eng); }
+// Owned-image IMG_ID+BOTH-GATED COUNT (batch 217, #206):
+    // the per-document owned adopted both-gated count,
+    // keyed by nothing (arg1/arg2/arg_bytes unused — the
+    // op-92/op-190 precedent). Op 339 counts records with
+    // `dom_dense != NONE_U32` AND `img_id != 0` AND
+    // `nat_w != 0` AND `nat_h != 0` AND `dec_w != 0` AND
+    // `dec_h != 0` — the `<img>`-owned resources behind the
+    // both gate that the host has adopted with an identity
+    // — with NO failed term. The plain-count twin of
+    // `unfailed_owned_id_both_image_count` op 327 (batch
+    // 205, #206) on the failed gate and of
+    // `failed_owned_id_both_image_count` op 333 (batch
+    // 211, #206) on the failed gate, exactly as
+    // `owned_both_image_count` op 309 (batch 187) twins
+    // `unfailed_owned_both_image_count` op 318 (batch 196)
+    // and `failed_owned_both_image_count` op 315 (batch
+    // 193) on the failed gate, opening the plain owned
+    // img_id+both family on the both gate (count op 339;
+    // natural and decoded charges follow; the owned mirror
+    // of the plain background family 336/337/338). This
+    // count twins op 327 and op 333 on the failed gate.
+    // This count partitions op 309's img_id slice with op
+    // 327 and op 333 on every stamp (pinned 0==0+0 fresh,
+    // 1==1+0 at the owned adopted stamp, 2==1+1 with the
+    // owned record itself stamp-failed at img 9, 2==1+1
+    // with the background record failed at img 0 — the
+    // owner gate drops it here while op 330 still holds at
+    // 0 and op 312 counts it — 2==1+1 with the background
+    // record adopted not-failed at img 77 — the owner gate
+    // holds it out here while op 324 counts 1 — 2==1+1 with
+    // the background record adopted not-failed at img 0 —
+    // 2==1+1 with the background record failed at img 77 —
+    // 2==1+1 with the background record failed at img 0
+    // again — 2==1+1 with the background record at dec_w 0
+    // / dec_h 0 / nat_w 0 / nat_h 0 — 1==0+1 at the owned
+    // zero-dims stamps beside the surviving failed owned
+    // record — 2==1+1 at the owned restored stamps —
+    // 2==0+2 with the second owned record stamp-failed at
+    // img 7 — 1==0+1 with that record re-stamped failed at
+    // img_id 0 — the img_id gate drops it here while op
+    // 309 still counts 2 — 1==0+1 in chrome with the failed
+    // owned record beside the background record failed at
+    // img 5 — 1==0+1 in chrome with the background record
+    // adopted not-failed at img 5).
+    // Until op 339 a host auditing owned resources could
+    // count the unfailed owned records at both dims with
+    // an identity (op 327 — the same stamps count 1 there
+    // while counting 1 here at the adopted stamps), count
+    // the failed owned records at both dims with an
+    // identity (op 333 — the same stamps count 1 there
+    // while the plain count holds at 2 at the failed-owned
+    // stamps), count the owned records at both dims
+    // without the img_id split (op 309 — the same stamp
+    // counts 2 there while counting 1 here at the
+    // img_id-0 stamp), count the background records at
+    // both dims with an identity (op 336 — the same stamps
+    // count 0 here), and read one record's raw
+    // `img_id`/`dom_dense` words (ops 112/118 — the
+    // per-record parents) yet never how many OWNED records
+    // stand at ADOPTED AT BOTH DIMS in the document without
+    // an op-112/118 scan.
+    // The read is PURE (never a decode, restamp, format, or
+    // dirty stamp — op 339 counts the records whose
+    // `dom_dense` word op 118 reports as not NONE_U32,
+    // whose `img_id` word op 112 reports as nonzero, and
+    // whose nat/dec words ops 113/114/115/116 report as
+    // nonzero; values derived from probe-batch211.c/.log
+    // per-record words, derive-batch217-count.py): a fresh
+    // owned record counts 0 here (page 0 / chrome 0 at load,
+    // behind zero dims), a background record never counts
+    // here (the owner gate — pinned at the background
+    // stamps below), an owned record at img_id 0 never
+    // counts here (the img_id gate — pinned at the
+    // img_id-0 stamp below), and an owned record counts
+    // here only while its img_id AND both dims all stand,
+    // failed or not.
+    // Lifecycle (probe-verified via probe-batch211): a routed
+    // `hokka_image_set_meta_decoded` stamp (image op 4)
+    // moves op 339 in the stamped document only when the
+    // restamped record stands owned, adopted, and at both
+    // dims; `dom_reset` clears `images` outright, so a
+    // closed document answers gated 0 (with op 118
+    // answering 0 at the at-length index, never NONE_U32)
+    // and only an explicit reload re-registers the owned
+    // records in that document.
+    // Ops 0-338 keep exact semantics (op 338 keeps its
+    // decoded bytes — pinned, with the legacy ledger).
+    // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
+    if op == 339 { return owned_id_both_image_count(eng); }
     0
 }
 
