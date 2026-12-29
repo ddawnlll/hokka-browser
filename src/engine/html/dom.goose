@@ -7,10 +7,10 @@
 import std;
 import base.character_encoding.utf8;
 import base.limits;
-import document.types;
-import dom.tree;
-import html.tags;
-import document.atoms;
+import engine.document.types;
+import engine.dom.tree;
+import engine.html.tags;
+import engine.document.atoms;
 
 // Maps Anser HtmlTag to Hokka TAG_* constant for CSS/layout/semantic compatibility.
 fn html_tag_to_hokka(t: HtmlTag) -> u16 {

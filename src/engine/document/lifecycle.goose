@@ -1,5 +1,5 @@
 // ============================================================================
-// src/document/lifecycle.goose — M4 Tab Lifecycle State Machine & Hokka Resource Ledger
+// src/engine/document/lifecycle.goose — M4 Tab Lifecycle State Machine & Hokka Resource Ledger
 // ============================================================================
 //
 // WHY
@@ -28,8 +28,8 @@
 // MONOGRAPH   [M:I1] [M:I2] [M:I3] [M:I9] [M:M4] [M:HOKKA_LEDGER] [M:0.5.2§6.3]
 // ============================================================================
 
-import document.types;
-import dom.tree;
+import engine.document.types;
+import engine.dom.tree;
 import base.localization.bridge;
 
 // Tab lifecycle states [M:M4] [M:0.5.2§6].

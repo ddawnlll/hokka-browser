@@ -36,9 +36,9 @@
 // MONOGRAPH   [M:Y5] [M:Y8] [M:I9] [M:K2] [M:0.5.2§10b] [M:M1c]
 // ============================================================================
 
-import document.types;
-import dom.tree;
-import html.parser;
+import engine.document.types;
+import engine.dom.tree;
+import engine.html.parser;
 import css.values;
 import css.length;
 import css.shorthands;

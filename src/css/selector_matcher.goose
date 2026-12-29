@@ -7,11 +7,11 @@
 import std;
 import base.character_encoding.utf8;
 import base.limits;
-import document.types;
-import html.tags;
-import document.atoms;
-import dom.tree;
-import html.dom;
+import engine.document.types;
+import engine.html.tags;
+import engine.document.atoms;
+import engine.dom.tree;
+import engine.html.dom;
 import css.selector_parser;
 
 fn sel_eq_str(a: const u8[:], b: const u8[:], ci: bool) -> bool {

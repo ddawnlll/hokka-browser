@@ -7,7 +7,7 @@
 import std;
 import base.character_encoding.utf8;
 import base.limits;
-import html.entities;
+import engine.html.entities;
 
 enum TokKind {
     Doctype,

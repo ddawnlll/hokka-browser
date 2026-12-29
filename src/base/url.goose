@@ -23,8 +23,8 @@
 // MONOGRAPH   [M:M2] [M:Y1] [M:0.5.2§12.1]
 // ============================================================================
 
-import document.types;
-import dom.tree;
+import engine.document.types;
+import engine.dom.tree;
 
 // Finds the index of "://" in `s`, or -1 if absent.
 fn find_scheme_sep(s: const u8[:]) -> i64 {

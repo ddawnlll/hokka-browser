@@ -1,5 +1,5 @@
 // ============================================================================
-// src/html/forms.goose — Focus, single-line/range editing, and GET submit
+// src/engine/html/forms.goose — Focus, single-line/range editing, and GET submit
 // ============================================================================
 //
 // WHY
@@ -27,7 +27,7 @@
 //
 // WHERE
 //   native shell / CLI ──keys──▶ hokka_input_* (this file)
-//                                 │ writes value attr via dom.set_attr
+//                                 │ writes value attr via engine.dom.set_attr
 //   host trampoline ──navigates──▶ returned submit URL
 //
 // INVARIANTS
@@ -47,8 +47,8 @@
 // MONOGRAPH   [M:Y8] [M:M2]
 // ============================================================================
 
-import document.types;
-import dom.tree;
+import engine.document.types;
+import engine.dom.tree;
 import input.pointer;
 import base.url;
 import layout.engine;

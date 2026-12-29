@@ -7,9 +7,9 @@
 import std;
 import base.character_encoding.utf8;
 import base.limits;
-import document.types;
-import html.tags;
-import document.atoms;
+import engine.document.types;
+import engine.html.tags;
+import engine.document.atoms;
 
 const MAX_SEL_DEPTH:     i64 = 8;
 const MAX_SEL_ITEMS:     i64 = 262144;

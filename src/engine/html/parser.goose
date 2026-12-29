@@ -1,5 +1,5 @@
 // ============================================================================
-// src/html/parser.goose — HTML tokenizer and Indexed DOM tree builder
+// src/engine/html/parser.goose — HTML tokenizer and Indexed DOM tree builder
 // ============================================================================
 //
 // WHY
@@ -26,8 +26,8 @@
 // MONOGRAPH   [M:Y1] [M:I6] [M:K1] [M:0.5.2§10d]
 // ============================================================================
 
-import document.types;
-import dom.tree;
+import engine.document.types;
+import engine.dom.tree;
 import base.character_encoding.decoding;
 
 // Maps an ASCII HTML tag name slice (case-insensitive) to a compact TAG_* ID.

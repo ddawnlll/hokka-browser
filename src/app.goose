@@ -29,23 +29,23 @@
 // MONOGRAPH   [M:Y8] [M:EXPORT_CONTRACT] [M:EXPORT_BUDGET] [M:V0] [M:M1c]
 // ============================================================================
 
-import document.types;
-import dom.tree;
+import engine.document.types;
+import engine.dom.tree;
 import events.dispatch;
-import html.parser;
+import engine.html.parser;
 import css.cascade;
 import layout.engine;
 import semantics.tree;
 import base.url;
-import document.lifecycle;
+import engine.document.lifecycle;
 import base.localization.bridge;
 import input.pointer;
 import base.limits;
-import html.tokenizer;
+import engine.html.tokenizer;
 import base.character_encoding.decoding;
-import html.dom;
-import html.dump;
-import html.tree_builder;
+import engine.html.dom;
+import engine.html.dump;
+import engine.html.tree_builder;
 import css.tokenizer;
 import css.values;
 import css.length;
@@ -53,8 +53,8 @@ import css.color;
 import css.keywords;
 import css.style_types;
 import css.shorthands;
-import html.forms;
-import html.tags;
+import engine.html.forms;
+import engine.html.tags;
 
 extern fn hokka_monotonic_us() -> f64;
 

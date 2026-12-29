@@ -40,7 +40,7 @@ MIGRATED_FILES = [
     "src/browser/ui/ui_shell.c",
     "src/browser/ui/ui_document.c",
     "src/browser/ui/page_menu.c",
-    "src/document/lifecycle.goose",
+    "src/engine/document/lifecycle.goose",
     "src/base/localization/bridge.goose",
     "src/operating_systems/linux/main.c",
     "resources/browser/ui/browser.html",
@@ -61,9 +61,9 @@ ALLOWLIST = {
     ("src/operating_systems/linux/main.c", "Monospace"): "Cairo font family identifier",
     ("src/operating_systems/linux/main.c", "Sans"): "Cairo font family identifier",
     ("src/operating_systems/linux/main.c", "Hokka"): "application name, brand invariant (app.title)",
-    ("src/document/lifecycle.goose", "Active"): "ledger JSON enum value, stable wire token",
-    ("src/document/lifecycle.goose", "Frozen"): "ledger JSON enum value, stable wire token",
-    ("src/document/lifecycle.goose", "Discarded"): "ledger JSON enum value, stable wire token",
+    ("src/engine/document/lifecycle.goose", "Active"): "ledger JSON enum value, stable wire token",
+    ("src/engine/document/lifecycle.goose", "Frozen"): "ledger JSON enum value, stable wire token",
+    ("src/engine/document/lifecycle.goose", "Discarded"): "ledger JSON enum value, stable wire token",
 }
 
 STRING_RE = re.compile(r'"((?:[^"\\]|\\.)*)"', re.DOTALL)

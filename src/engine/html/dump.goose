@@ -6,11 +6,11 @@
 
 import std;
 import base.limits;
-import document.types;
-import html.tags;
-import document.atoms;
-import dom.tree;
-import html.dom;
+import engine.document.types;
+import engine.html.tags;
+import engine.document.atoms;
+import engine.dom.tree;
+import engine.html.dom;
 
 struct DumpFrame {
     node_id:         u32  = NONE_U32,

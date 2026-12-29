@@ -7,7 +7,7 @@
 import std;
 import base.character_encoding.utf8;
 import base.limits;
-import document.atoms;
+import engine.document.atoms;
 import css.tokenizer;
 
 const CUSTOM_PROP_NONE:   u32 = 0xFFFFFFFF;

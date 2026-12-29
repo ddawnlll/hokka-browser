@@ -7,14 +7,14 @@
 import std;
 import base.character_encoding.utf8;
 import base.limits;
-import document.types;
-import html.tags;
-import document.atoms;
-import dom.tree;
-import html.dom;
-import html.foreign_content;
-import html.tokenizer;
-import html.tree_builder_state;
+import engine.document.types;
+import engine.html.tags;
+import engine.document.atoms;
+import engine.dom.tree;
+import engine.html.dom;
+import engine.html.foreign_content;
+import engine.html.tokenizer;
+import engine.html.tree_builder_state;
 
 // Returns `(leading_ws_len)` of `s` for ASCII whitespace splitting.
 fn leading_ws_len(s: const u8[:]) -> i64 {

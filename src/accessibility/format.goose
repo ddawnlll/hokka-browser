@@ -7,10 +7,10 @@ import std;
 import base.character_encoding.utf8;
 import css.tokenizer;
 import base.limits;
-import document.types;
-import document.atoms;
-import dom.tree;
-import html.dom;
+import engine.document.types;
+import engine.document.atoms;
+import engine.dom.tree;
+import engine.html.dom;
 import accessibility.roles;
 import accessibility.tree;
 

@@ -7,13 +7,13 @@
 // Writes directly to Semantic IR's bounded text buffer [M:0.5.2§10d].
 
 import accessibility.roles;
-import document.atoms;
+import engine.document.atoms;
 import css.values;
 import dictionary;
-import dom.tree;
-import html.dom;
-import html.tags;
-import document.types;
+import engine.dom.tree;
+import engine.html.dom;
+import engine.html.tags;
+import engine.document.types;
 import base.character_encoding.utf8;
 
 const MAX_SEMANTIC_LABEL_REFS: i64 = 64;

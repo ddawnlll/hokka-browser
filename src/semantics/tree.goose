@@ -26,16 +26,16 @@
 // MONOGRAPH   [M:I1] [M:Y5] [M:K8] [M:0.5.2§10d] [M:M1c]
 // ============================================================================
 
-import document.types;
-import dom.tree;
-import html.parser;
+import engine.document.types;
+import engine.dom.tree;
+import engine.html.parser;
 import accessibility.roles;
 import css.cascade;
 import css.values;
-import html.dom;
+import engine.html.dom;
 import semantics.names;
 import css.selector_matcher;
-import html.tags;
+import engine.html.tags;
 
 // Appends a JSON-escaped string (including surrounding quotes) into `out`.
 fn append_json_str(out: u8[>..]&, s: const u8[:]) {

@@ -32,8 +32,8 @@
 // MONOGRAPH   [M:Y8] [M:DISPATCH_SM] [M:TRAMPOLINE] [M:V0_EVIDENCE] [M:0.5.2§9.2]
 // ============================================================================
 
-import document.types;
-import dom.tree;
+import engine.document.types;
+import engine.dom.tree;
 
 // Registers a listener on generational handle `h`. Returns listener ID, or 0 if invalid.
 fn listener_add(eng: Engine&, h: u64, kind: u32, capture: bool, once: bool) -> u32 {

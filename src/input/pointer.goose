@@ -18,7 +18,7 @@
 //
 // WHERE
 //   native shell ──pointer events──▶ hokka_pointer_* (this file)
-//   core/css.goose :hover ──calls──▶ in_hover_chain (core/dom.goose)
+//   core/css.goose :hover ──calls──▶ in_hover_chain (core/engine.dom.goose)
 //   char widths ──call──▶ measure_text (core/layout.goose, leaf extern fn)
 //
 // INVARIANTS
@@ -33,8 +33,8 @@
 // MONOGRAPH   [M:Y8] [M:0.5.2§9.2] [M:M2]
 // ============================================================================
 
-import document.types;
-import dom.tree;
+import engine.document.types;
+import engine.dom.tree;
 import layout.engine;
 
 // Cursor kinds returned to the host by hokka_pointer_move.

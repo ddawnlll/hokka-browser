@@ -33,7 +33,7 @@
 // MONOGRAPH   [M:0.5.2§10d] [M:K1] [M:Y8]
 // ============================================================================
 
-import document.types;
+import engine.document.types;
 import base.character_encoding.utf8;
 
 // Leaf C functions from core/encoding_lexbor.c. Neither calls back into Goose [M:Y8].

@@ -1,5 +1,5 @@
 // ============================================================================
-// src/dom/tree.goose — Indexed DOM, generational handles, compaction, and trim
+// src/engine/dom/tree.goose — Indexed DOM, generational handles, compaction, and trim
 // ============================================================================
 //
 // WHY
@@ -12,7 +12,7 @@
 //   unlink/destroy, array compaction, full document reset, and trim.
 //
 // WHERE
-//   core/html.goose, core/dispatch.goose, core/hokka.goose ──calls──▶ core/dom.goose
+//   core/engine.html.goose, core/dispatch.goose, core/hokka.goose ──calls──▶ core/engine.dom.goose
 //                                                            │ mutates eng.nodes, eng.slots,
 //                                                            │         eng.text_buf, eng.attrs
 //
@@ -28,7 +28,7 @@
 // MONOGRAPH   [M:I1] [M:I6] [M:HANDLE] [M:0.5.2§5] [M:0.5.2§9.2]
 // ============================================================================
 
-import document.types;
+import engine.document.types;
 
 // Low 31 bits of a handle's generation field; the top bit is the document tag.
 const HANDLE_GEN_MASK: u32 = 2147483647;

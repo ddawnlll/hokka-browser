@@ -56,9 +56,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # Root Goose entry files classify by name; everything else by top directory.
 DIRECTORY_CLASSES = {
     "base": "base",
-    "html": "engine",
-    "dom": "engine",
-    "document": "engine",
+    "engine": "engine",
     "css": "engine",
     "layout": "engine",
     "events": "engine",
@@ -88,28 +86,28 @@ EXCEPTIONS = [
     (
         "G2",
         "base/character_encoding/decoding.goose",
-        "document.types",
+        "engine.document.types",
         "decoding resolves the document charset type",
         "move the charset type into base during the F6 engine move",
     ),
     (
         "G2",
         "base/localization/bridge.goose",
-        "document.types",
+        "engine.document.types",
         "the localization bridge identifies documents by engine doc types",
         "pass only opaque doc_id values once F6 lands",
     ),
     (
         "G2",
         "base/url.goose",
-        "dom.tree",
+        "engine.dom.tree",
         "URL resolution still walks document tree types",
         "split pure URL parsing (base) from tree glue (engine) in F6",
     ),
     (
         "G2",
         "base/url.goose",
-        "document.types",
+        "engine.document.types",
         "URL resolution still depends on document types",
         "split pure URL parsing (base) from document glue (engine) in F6",
     ),
@@ -507,8 +505,8 @@ def run_self_test() -> int:
     expect(
         "engine Goose importing platform module rejected",
         {
-            "src/app.goose": "import html.evil;\n",
-            "src/html/evil.goose": "import operating_systems.win32.evil;\n",
+            "src/app.goose": "import engine.html.evil;\n",
+            "src/engine/html/evil.goose": "import operating_systems.win32.evil;\n",
             "src/operating_systems/win32/evil.goose": "// platform fixture\n",
         },
         [],
@@ -536,8 +534,8 @@ def run_self_test() -> int:
         "base Goose importing engine module rejected",
         {
             "src/app.goose": "import base.character_encoding.bad;\n",
-            "src/base/character_encoding/bad.goose": "import document.types;\n",
-            "src/document/types.goose": "// engine fixture\n",
+            "src/base/character_encoding/bad.goose": "import engine.document.types;\n",
+            "src/engine/document/types.goose": "// engine fixture\n",
         },
         [],
         rejected=True,
@@ -575,11 +573,11 @@ def run_self_test() -> int:
         rejected=True,
     )
     expect(
-        "exception lookalike module document.types_evil rejected",
+        "exception lookalike module engine.document.types_evil rejected",
         {
             "src/app.goose": "import base.character_encoding.bad;\n",
-            "src/base/character_encoding/bad.goose": "import document.types_evil;\n",
-            "src/document/types_evil.goose": "// engine fixture\n",
+            "src/base/character_encoding/bad.goose": "import engine.document.types_evil;\n",
+            "src/engine/document/types_evil.goose": "// engine fixture\n",
         },
         [],
         rejected=True,
@@ -587,9 +585,9 @@ def run_self_test() -> int:
     expect(
         "second same-line Goose platform import rejected",
         {
-            "src/app.goose": "import html.evil;\n",
-            "src/html/evil.goose": "import html.other; import operating_systems.win32.evil;\n",
-            "src/html/other.goose": "// engine fixture\n",
+            "src/app.goose": "import engine.html.evil;\n",
+            "src/engine/html/evil.goose": "import html.other; import operating_systems.win32.evil;\n",
+            "src/engine/html/other.goose": "// engine fixture\n",
             "src/operating_systems/win32/evil.goose": "// platform fixture\n",
         },
         [],

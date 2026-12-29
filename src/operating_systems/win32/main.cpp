@@ -144,7 +144,7 @@ enum {
     WM_HOKKA_BROWSER_UI_CMD   = WM_APP + 7,   // wParam = HokkaBrowserUiCmd, lParam = its arg, from the UIA bridge (#198)
 };
 
-// Goose core lifecycle state/reason values matching src/document/lifecycle.goose [M:M4].
+// Goose core lifecycle state/reason values matching src/engine/document/lifecycle.goose [M:M4].
 // Prefixed CORE_* to avoid colliding with HOKKA_TAB_ONDISK in windows/hokka_ui.h.
 static constexpr uint8_t CORE_TAB_ACTIVE    = 0;
 static constexpr uint8_t CORE_TAB_KEEPALIVE = 1;

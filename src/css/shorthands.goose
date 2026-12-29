@@ -6,7 +6,7 @@
 import std;
 import base.character_encoding.utf8;
 import base.limits;
-import document.atoms;
+import engine.document.atoms;
 import css.tokenizer;
 import css.values;
 import css.color;

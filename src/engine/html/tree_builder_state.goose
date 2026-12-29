@@ -8,13 +8,13 @@
 import std;
 import base.character_encoding.utf8;
 import base.limits;
-import document.types;
-import html.tags;
-import document.atoms;
-import dom.tree;
-import html.dom;
-import html.foreign_content;
-import html.tokenizer;
+import engine.document.types;
+import engine.html.tags;
+import engine.document.atoms;
+import engine.dom.tree;
+import engine.html.dom;
+import engine.html.foreign_content;
+import engine.html.tokenizer;
 
 enum InsertionMode {
     Initial,

@@ -32,8 +32,8 @@
 // MONOGRAPH   [M:Y1] [M:I6] [M:K2] [M:0.5.2§5]
 // ============================================================================
 
-import document.types;
-import dom.tree;
+import engine.document.types;
+import engine.dom.tree;
 import css.tokenizer;
 import css.values;
 import css.color;
@@ -41,7 +41,7 @@ import css.shorthands;
 import css.style_types;
 import css.selector_parser;
 import css.selector_matcher;
-import html.parser;
+import engine.html.parser;
 
 // Trims leading and trailing ASCII whitespace from a byte slice.
 fn trim_ws(s: const u8[:]) -> const u8[:] {

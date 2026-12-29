@@ -34,7 +34,7 @@
 // MONOGRAPH   [M:PORTABILITY] [M:Y8] [M:M4]
 // ============================================================================
 
-import document.types;
+import engine.document.types;
 
 // Leaf C functions from core/hokka_l10n.c. None calls back into Goose [M:Y8].
 extern fn hokka_l10n_copy(id: i32, out: u8&, cap: i64) -> i64;

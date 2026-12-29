@@ -1,5 +1,5 @@
 // ============================================================================
-// src/document/types.goose — Contiguous data structures for Hokka's engine core
+// src/engine/document/types.goose — Contiguous data structures for Hokka's engine core
 // ============================================================================
 //
 // WHY
@@ -16,7 +16,7 @@
 // WHERE
 //   core/hokka.goose ──imports──▶ core/types.goose   (this file)
 //   core/hokka.goose exports ──select──▶ eng_page | eng_chrome by doc_cur
-//   core/dom.goose, dispatch.goose, html.goose, css.goose, layout.goose,
+//   core/engine.dom.goose, dispatch.goose, engine.html.goose, css.goose, layout.goose,
 //   semantic.goose ──read/write──▶ eng.* (an `eng: Engine&` parameter)
 //
 // INVARIANTS
@@ -33,8 +33,8 @@
 import std;
 import os;
 import base.limits;
-import html.tags;
-import document.atoms;
+import engine.html.tags;
+import engine.document.atoms;
 
 const NONE_U32: u32 = 4294967295;
 const MAX_TREE_DEPTH: u32 = 256; // Cap recursive DOM/layout/semantic depth against stack overflow [M:0.5.2§12.1].

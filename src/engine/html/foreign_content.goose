@@ -6,10 +6,10 @@
 
 import base.character_encoding.utf8;
 import base.limits;
-import document.types;
-import document.atoms;
-import dom.tree;
-import html.dom;
+import engine.document.types;
+import engine.document.atoms;
+import engine.dom.tree;
+import engine.html.dom;
 
 const SVG_TAG_LOWER: const u8[:][37] = [
     "altglyph", "altglyphdef", "altglyphitem", "animatecolor", "animatemotion",
