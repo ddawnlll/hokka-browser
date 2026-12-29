@@ -14227,3 +14227,97 @@ WPT url (--hokka-only) 912/915, 3 failed, 0 crashed/timed_out
 v8-judge PASS in this worktree this run (all V0 judges
 passed).
 #206 stays OPEN.
+## Batch 203 (#206): op 325 — unfailed background img_id+both-gated natural bytes
+
+Numeric op 325 on `hokka_doc_state_op` sums `nat_w*nat_h*4` over
+records with `failed == 0` (op 117 word) AND
+`dom_dense == NONE_U32` (ownerless only, op 118 word) AND
+`img_id != 0` (op 112 word) AND `nat_w != 0` AND `nat_h != 0`
+AND `dec_w != 0` AND `dec_h != 0` — the unfailed CSS
+background-image records behind the both gate that ALSO carry
+an identity, weighed by natural bytes — the natural-bytes
+twin of `unfailed_background_id_both_image_count` op 324
+(batch 202) on the charge, exactly as
+`unfailed_background_both_natural_image_bytes` op 322
+(batch 200) twins op 321 on the charge and this sum twins
+op 322 on the img_id term; this sum twins
+`unfailed_id_nat_dec_natural_image_bytes` op 275 (batch 154)
+on the owner gate.
+Until op 325 a host auditing live background resources could
+weigh the unfailed ownerless records at both dims by natural
+bytes (op 322 — weigh 36 there while weighing 0 here at the
+img_id-0 stamp), weigh the unfailed adopted records at both
+dims by natural bytes (op 275 — weigh 800 there while
+weighing 0 here at the owned stamps), count the unfailed
+ownerless adopted records at both dims (op 324), count the
+unfailed ownerless records at both dims (op 321), weigh the
+failed ownerless records at both dims by natural bytes
+(op 313), and read one record's raw
+`img_id`/`failed`/`dom_dense` words (ops 112/117/118 — the
+per-record parents) yet never how many natural bytes
+UNFAILED ownerless records stand ADOPTED AT BOTH DIMS in the
+document without an op-112/117/118 scan. This sum resolves
+op 325 + (unfailed owned img_id+both-gated natural scan) ==
+op 275 on EVERY stamp (pinned 0+0==0 fresh, 0+800==800 at
+the owned stamps, 36+800==836 with the background record
+adopted not-failed at img 77, 0+800==800 with the background
+record adopted not-failed at img 0 — the img_id gate drops
+it here while op 322 still weighs it at 36 — 72+0==72 in
+chrome with the background record adopted not-failed at
+img 5). The sum also sits inside op 322 on every stamp
+(pinned 36<=36 at the background-adopted stamp,
+0<=36 at the img_id-0 stamp).
+Probe-verified (probe-batch203.c/.log, 0 MISMATCH): fresh
+page 3 records (idx0/idx1 owned dom_dense 11/12, idx2
+ownerless NONE_U32), chrome 2 records (idx0 owned 11,
+idx1 ownerless); op 325 answers 0 (fallback) pre-fix and
+would answer 36 page on the adopted background stamp / 72
+chrome on the pinned stamps; companion ops pinned per
+record (112-118) and in aggregate (306/312/321/322/324,
+227/229/231, 275/276/277, 253/254/255, 261/263, 232/233/234,
+211, 288/289/290, 291); reset answers 0 with op 118
+at-length 0 (never NONE_U32); reload re-registers the
+records unstamped at load. Fresh cores with the bg325
+titles: page 1589 / chrome 1494 (probe-batch203).
+Note: the fix is built on RED `3675006`. Op 325 is the
+natural-bytes cell of the owner x img_id family on the
+both gate (after batch 202 op 324 unfailed background
+img_id+both-gated count) — this sum partitioning op 275
+with the owned natural scan and sitting inside op 322;
+the both-gated owner-split family (ownerless
+306/307/308, owned 309/310/311) cut by the failed word on
+both sides with the unfailed-owner complement reads now
+(owned 318/319/320, background 321/322/323) gains its
+identity cut starting here (324 count, 325 natural).
+The judge is the new `ubgidbothnb` binary and Makefile
+rule (batch 202 fixture pattern, transposed on the
+charge to natural bytes) — `make multidoc-test` wiring
+included in the RED commit.
+Ops 0-324 untouched. No `__hk_*` prim (#19,
+grep-verified: 0 matches for hokka_doc_state_op in
+host/js_prims.c).
+Wired into multidoc-test via the new rule (RED judge
+3675006).
+
+Verified (Linux, base 3675006 RED): RED pre-fix
+RESULT FAIL exit 1 (7 legs, judges-batch203a-red.log);
+ubgidbothnb RESULT PASS (targeted);
+multidoc-test PASS (186 RESULT PASS legs incl.
+ubgidbothnb + core_snapshot, 0 FAIL);
+prior family re-runs PASS (ubgbothdb/ubgbothnb/ubgbothc/
+uownbothdb/uownbothnb/uownbothc/fownbothdb/fownbothnb/
+fownbothc/fbgbothdb/fbgbothnb/fbgbothc/ownbothdb/
+ownbothnb/ownbothc/bgbothdb/bgbothnb/bgbothc/totalbothd/
+totalbothb/totalbothc/bothdecg/bothdec/bothnat/bothimg/
+unfailedbothdb/unfailedbothnb/unfailedbothc/
+unfailedbgidbothc — 30 binaries);
+page-click exit 0; form-input ALL PASS;
+pointer-selection RESULT: all checks passed;
+citations PASS (2517 verified);
+regression_gate --help exit 0 + --self-test PASS;
+WPT url (--hokka-only) 912/915, 3 failed, 0 crashed/timed_out
+(identical to batch202 modulo duration/time;
+execution_summary equal).
+v8-judge PASS in this worktree this run (all V0 judges
+passed).
+#206 stays OPEN.
