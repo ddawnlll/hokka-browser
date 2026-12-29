@@ -1,0 +1,6 @@
+FAIL page idx2 bg failed img77: op 349 page 36 (failed bg record with img_id charges here while op 346 charges 36, op 331 charges 36, op 325 falls to 0, op 314 weighs 24, op 229 weighs 108), partition 36==0+36
+FAIL chrome idx0 failed img11 nat4x4 dec2x6 + idx1 bg failed img5 nat6x3 dec2x1: op 349 chrome 72 (failed background record with img_id charges here with no dims term; op 346 chrome charges 72, op 337 chrome charges 72, op 331 chrome 72 beside it, op 229 chrome 56), op 349 page 0 still, partition 72==0+72 chrome
+FAIL chrome stamps: op 253 pinned 2, op 118 NONE_U32 on chrome idx1 still
+FAIL page idx2 bg failed img77 dec0x3: op 349 page 36 (no dec dims term here while op 337/op 331 fall to 0; op 346 charges 36, op 349 <= op 289)
+FAIL page idx2 bg failed img77 restored: op 349 page 36 still (op 331 back to 36; op 346 == unfailed scan + op 349)
+RESULT FAIL
