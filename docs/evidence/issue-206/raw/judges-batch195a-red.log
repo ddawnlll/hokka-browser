@@ -1,0 +1,23 @@
+FAIL page idx1 owned failed img9 nat5x5 dec3x7: op 317 page 84 (failed owned record weighs here; op 311 holds at 244, op 316 weighs 100), op 253 pinned 2, op 211 pinned 1, partitions 84+160==244 / 84+0==84
+FAIL page idx2 bg failed img0 nat9x1 dec2x3: op 317 page 84 still (ownerless record never weighs here), op 253 pinned 3, partitions 84+160==244 / 84+24==108
+FAIL page idx1 restamped img0: op 317 page 84 still (img_id stamps move nothing here), partition 84+160==244
+FAIL page idx2 bg adopted img77 not-failed: op 317 page 84 still (bg stamp moves nothing here; op 311 holds at 244), partitions 84+160==244 / 84+0==84
+FAIL page idx2 bg failed img0 nat9x1 dec0x3: op 317 page 84 still (ownerless record never weighs here; op 300 holds at 1 beside it, op 294 falls), partition 84+160==244
+FAIL page idx2 bg failed img0 nat9x1 dec2x0: op 317 page 84 still (ownerless record never weighs here; op 300 holds at 1)
+FAIL page idx2 bg failed img0 nat0x1 dec2x3: op 317 page 84 still (ownerless record never weighs here; op 288 holds at 1, op 294 holds at 1), partition 84+160==244
+FAIL page idx2 bg failed img0 nat9x0 dec2x3: op 317 page 84 still (ownerless record never weighs here)
+FAIL page idx2 bg restored nat9x1 dec2x3: op 317 page 84 still, op 289 pinned 36
+FAIL page idx0 owned img7 nat20x10 dec0x8: op 317 page 84 still (dec gate drops the failed re-stamp here; op 311 falls to 84 beside it), partitions 84+0==84 / 84+24==108
+FAIL page idx0 owned img7 nat20x10 dec5x0: op 317 page 84 (adopted re-stamp drops the owned record here; op 311 holds at 84)
+FAIL page idx0 owned restored nat20x10 dec5x8: op 317 page 84 still (unfailed owned record never weighs here)
+FAIL page idx0 owned img7 nat0x10 dec5x8: op 317 page 84 still (nat gate drops the failed re-stamp here; op 311 falls to 84 beside it)
+FAIL page idx0 owned img7 nat20x0 dec5x8: op 317 page 84 (adopted re-stamp drops the owned record here; op 311 holds at 84)
+FAIL page idx0 owned restored2 nat20x10 dec5x8: op 317 page 84 still, op 253 pinned 3
+FAIL page idx1 owned failed restored nat5x5 dec3x7: op 317 page 84 restored, partition 84+160==244
+FAIL page idx1 owned failed restored2 nat5x5 dec3x7: op 317 page 84 restored, partitions 84+160==244 / 84+24==108
+FAIL chrome idx0 failed img11 nat4x4 dec2x6 + idx1 bg not-failed img0 nat6x3 dec2x1: op 317 chrome 48 (failed owned record weighs here; op 314 holds at 0) / page 84 still, partitions 48+0==48 / 48+0==48 chrome
+FAIL chrome stamps: op 253 pinned 2, op 118 NONE_U32 on chrome idx1 still
+FAIL out-of-range stamp moves nothing; op 317 ignores arg1/arg2/arg_bytes (84/48); unknown doc answers 0
+FAIL page reset: op 317 page 0 (records cleared outright), chrome 48 still (failed owned record stands); closed-document op 118 answers 0 not NONE_U32
+FAIL page reload: op 317 page 0 restored (records re-registered unstamped at load), partition 0+0==0
+RESULT FAIL
