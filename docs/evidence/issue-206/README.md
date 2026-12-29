@@ -15492,3 +15492,26 @@ Evidence: raw/judges-batch222{,a-red}.log, -owniddecb.log PASS,
 (1 sec9 pin: idx0 nat_w-0 stamp restamped dec5x8 so op344 holds 244 while
 op343 falls to 100 — prior leg pinned dec0x8 at 84 under a nat label;
 core behavior unchanged).
+
+## Batch 223 — background img_id-gated count (op 345, #206)
+
+Op 345 counts background (dom_dense==NONE_U32) records with img_id!=0, NO dims
+term, NO failed term — the count twin of background_id_both_image_count op 336
+(batch 214) on the dims gate, exactly as id_image_count op 243 (batch 121)
+twins id_natural_image_count op 285 on the charge and this count twins op 243
+on the owner term. Partitions op 243's background slice with its owned
+complement (0 fresh, 0 at the owned stamps, 0 at bg-img0 stamps while op 306
+counts 1, 1==1+0 at bg adopted img77, 1==0+1 at bg failed img77, 1 at bg-img77
+dec/nat zero-dims stamps while op 336 falls to 0, 1 in chrome failed/adopted
+img5) and sits inside op 288 (1<=1, 0<=1) and op 243 (1<=3, 0<=2, 1<=2 chrome).
+Failed split is scan-level (unfailed/failed background-id scans; no plain
+failed/unfailed background-id nogate ops exist). Probe-derived from
+probe-batch211 per-record words (derive-batch223-count.py; 70 rows 0 bad;
+op243 computed from same words, op288 column cross-checked). #206 stays OPEN.
+Evidence: raw/judges-batch223{,a-red}.log, -bgidcnt.log PASS,
+-multidoc.log (206 RESULT PASS, exit 0), -family.log (36 PASS),
+-page-click/form-input/pointer PASS, -citations.log (2657),
+-rg-help/-rg-selftest.log PASS, -wpt.log (url 912/915, identical to batch
+222 except duration), -v8-judge.log PASS (all V0). Judge-leg corrections in
+the RED commit (length-preserving bgx223 fixture tokens so fresh cores
+1593/1498 hold; core behavior unchanged).

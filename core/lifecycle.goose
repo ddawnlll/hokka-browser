@@ -6791,6 +6791,74 @@ fn owned_id_decoded_image_bytes(eng: Engine&) -> u64 {
     }
     b
 }
+// Background-image IMG_ID-GATED COUNT: every record whose
+// `dom_dense` is NONE_U32 (4294967295) — the parse-time
+// background word for CSS background-image resources
+// (`css_compute_styles` in core/css.goose stamps NONE_U32
+// only on CSS background-image resources, which no `<img>`
+// node owns) — AND which carries a nonzero `img_id` (the
+// identity word op 112 reports) — each charging 1, with NO
+// failed term and NO nat/dec terms. The count twin of
+// `background_id_both_image_count` op 336 (batch 214, #206)
+// on the dims gate, exactly as `id_image_count` op 243
+// (batch 121) twins `id_natural_image_count` op 285 (batch
+// 163) on the charge and this count twins op 243 on the
+// owner term. This count partitions op 243's background
+// slice with its owned complement — pinned equality on
+// every stamp (0 fresh, 0 at the owned adopted stamp, 0
+// with the owned record itself stamp-failed at img 9, 0
+// with the background record failed at img 0 — the img_id
+// gate drops it here while op 306 still counts it — 1==1+0
+// with the background record adopted not-failed at img 77
+// — the failed word drops it from the failed scan while
+// op 324 counts it — 0 with the background record adopted
+// at img 0 — the img_id gate drops it here while op 306
+// still counts it — 1==0+1 with the background record
+// failed at img 77 — 0 at every bg zero-dims stamp — the bg
+// stamps there all stand at img_id 0 — 0 at the owned
+// zero-dims stamps — 0 with the second owned record
+// stamp-failed at img 7 — 0 with that record re-stamped
+// failed at img_id 0 — 1==0+1 in chrome with the failed
+// owned record beside the background record failed at img
+// 5 — 1==1+0 in chrome with the background record adopted
+// at img 5).
+// The img_id separation from op 288 (a background record
+// restamped adopted at img_id 0 drops here to 0 while
+// op 288 holds at 1 — the img_id separation rides the
+// background gate); the owner separation from op 243's
+// with-img_id count (an owned record adopted weighs there
+// at 1 while this count stands at 0 from the background
+// records pinned beside it at the owned-adopted stamp —
+// the owner word drops the owned record here); the failed
+// separation (a background record restamped failed moves
+// between the unfailed/failed background-id scans while
+// this count holds at 1 — pinned 1==1+0 at the adopted
+// stamp and 1==0+1 at the failed stamp — the failed word
+// drops nothing here); the dims separation from op 336 (a
+// background record restamped img77 at any zero dim holds
+// here at 1 while op 336 falls to 0 — the dims separation
+// rides the gate, not the product); the owner separation
+// from op 342's owned img_id-gated count (an owned record
+// at img7 weighs 2 there while this count stands at 0); the
+// owner separation from op 306's background both-gated
+// count (a background record at img 0 counts there while
+// this count stands at 0); this count sits inside op 243
+// (every counted record carries an img_id — pinned 1<=3
+// at the bg-img77 stamps, 0<=2 at the bg-img0 stamps,
+// 0<=0 fresh, 1<=2 in chrome) and inside op 288 (every
+// counted record is a background record — pinned 1<=1 at
+// the bg-img77 stamps, 0<=1 at the bg-img0 stamps, 0<=1
+// fresh, 1<=1 in chrome).
+fn background_id_image_count(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        let im .= eng.images[i];
+        if im.dom_dense == NONE_U32 && im.img_id != 0 {
+            b += 1;
+        }
+    }
+    b
+}
 // Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
 // into the fused total for the selected engine (batch 91, #206).
 fn tab_gpu_bytes_total(eng: Engine&) -> u64 {
