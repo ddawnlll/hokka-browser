@@ -12705,6 +12705,79 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     // natural charge — pinned, with the legacy ledger).
     // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
     if op == 329 { return unfailed_owned_id_both_decoded_image_bytes(eng); }
+// Failed background-image IMG_ID+BOTH-GATED COUNT (batch 208, #206):
+    // the per-document failed background adopted both-gated
+    // count, keyed by nothing (arg1/arg2/arg_bytes
+    // unused — the op-92/op-190 precedent). Op 330 counts
+    // records with `failed != 0` AND
+    // `dom_dense == NONE_U32` AND `img_id != 0` AND
+    // `nat_w != 0` AND `nat_h != 0` AND `dec_w != 0` AND
+    // `dec_h != 0` — the failed CSS background-image
+    // resources behind the both gate that the host has
+    // adopted with an identity — the count twin of
+    // `failed_background_both_image_count` op 312
+    // (batch 190, #206) on the img_id term, opening the
+    // failed background img_id+both family on the both
+    // gate (count op 330, then natural and decoded charges;
+    // the failed mirror of the unfailed background family
+    // 324/325/326). This count twins
+    // `failed_id_nat_dec_image_count` op 227 (batch 106,
+    // #206) on the owner gate and
+    // `unfailed_background_id_both_image_count` op 324
+    // (batch 202) on the failed gate. This count and the
+    // failed owned img_id+both-gated scan partition op 227
+    // on every stamp (pinned 0+0==0 fresh, 0+1==1 at the
+    // owned stamps, 1+1==2 with the background record
+    // failed at img 77, 0+1==1 with the background record
+    // failed at img 0 — the img_id gate drops it here
+    // while op 312 still counts it — 0+1==1 with the
+    // background record adopted not-failed at img 77 — the
+    // failed gate drops it here while op 324 counts it —
+    // 0+1==1 in chrome with the failed owned record and
+    // the background record adopted not-failed at img 5).
+    // Until op 330 a host auditing failed background
+    // resources could count the failed background records
+    // at both dims (op 312 — the same stamp counts 1 there
+    // while counting 0 here at the img_id-0 stamp), count
+    // the failed adopted records at both dims (op 227 —
+    // the same stamps count 1 there while counting 0 here
+    // at the owned stamps), count the unfailed background
+    // adopted records at both dims (op 324), count the
+    // unfailed background records at both dims (op 321),
+    // weigh the unfailed owned adopted records at both
+    // dims by decoded bytes (op 329), and read one record's
+    // raw `img_id`/`failed`/`dom_dense` words (ops
+    // 112/117/118 — the per-record parents) yet never how
+    // many FAILED background records stand ADOPTED AT BOTH
+    // DIMS in the document without an op-112/117/118 scan.
+    // The read is PURE (never a decode, restamp, format, or
+    // dirty stamp — op 330 counts the records whose
+    // `failed` word op 117 reports as nonzero, whose
+    // `dom_dense` word op 118 reports as NONE_U32, whose
+    // `img_id` word op 112 reports as nonzero, and whose
+    // nat/dec words ops 113/114/115/116 report as nonzero;
+    // values probe-verified, probe-batch208.c/.log): a
+    // fresh background record counts 0 here (page 0 /
+    // chrome 0 at load, behind zero dims), an unfailed
+    // background record never counts here (the failed
+    // gate — pinned at the background-adopted stamps
+    // below), an owned record never counts here (the
+    // owner gate — pinned at the owned stamps below), and
+    // a failed background record counts here only while
+    // its failed stamp AND its nonzero img_id both stand.
+    // Lifecycle (probe-verified): a routed
+    // `hokka_image_set_meta_decoded` stamp (image op 4)
+    // moves op 330 in the stamped document only when the
+    // restamped record stands failed, background, adopted,
+    // and at both dims; `dom_reset` clears `images`
+    // outright, so a closed document answers gated 0
+    // (with op 118 answering 0 at the at-length index,
+    // never NONE_U32) and only an explicit reload
+    // re-registers the background records in that document.
+    // Ops 0-329 keep exact semantics (op 329 keeps its
+    // decoded charge — pinned, with the legacy ledger).
+    // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
+    if op == 330 { return failed_background_id_both_image_count(eng); }
     0
 }
 
