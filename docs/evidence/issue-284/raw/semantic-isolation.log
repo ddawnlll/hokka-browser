@@ -1,0 +1,19 @@
+$ ./build/Hokka.exe --version
+Hokka 0.10.0-dev
+
+$ ./build/Hokka.exe --smoke-check tests/fixtures/welcome.html
+Hokka Win32 smoke-check PASS: title="Hokka v0.7.3 — Developer Preview" nodes=220 scene=100 semantic=53 content_h=2399.9
+Hokka Win32 integrated V8 DOM smoke-check PASS: js_engine=v8 working_set_kib=25068
+
+$ ./build/Hokka.exe --no-js --smoke-check tests/fixtures/welcome.html
+Hokka Win32 smoke-check PASS: title="Hokka v0.7.3 — Developer Preview" nodes=220 scene=100 semantic=53 content_h=2399.9
+Hokka Win32 --no-js smoke-check PASS: js_engine=none working_set_kib=15872
+
+$ ./build/Hokka.exe --probe-backend <out> (hidden-window backend probe)
+tier=cpu probe_ms=0.002 reason=ok detail=
+
+$ (Get-Item build/Hokka.exe).VersionInfo
+FileVersion=0.10.0-dev
+ProductVersion=0.10.0-dev
+FileVersionRaw=0.10.0.562
+ProductName=Hokka
