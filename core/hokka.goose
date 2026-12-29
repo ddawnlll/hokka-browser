@@ -14294,6 +14294,85 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
 // bytes — pinned, with the legacy ledger).
 // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
     if op == 348 { return failed_background_id_image_count(eng); }
+// Failed background-image IMG_ID-GATED NATURAL BYTES
+// (batch 227, #206): the per-document failed background
+// natural charge, keyed by nothing (arg1/arg2/arg_bytes
+// unused — the op-92/op-190 precedent). Op 349 charges
+// records with `dom_dense == NONE_U32` AND `img_id != 0`
+// AND failed — the CSS background-image resources the host
+// has stamped failed with an identity — at
+// nat_w*nat_h*4, with NO dec term and NO dims gate. The
+// natural-bytes twin of `failed_background_id_image_count`
+// op 348 (batch 226, #206) on the charge, exactly as
+// `background_id_natural_image_bytes` op 346 (batch 224)
+// twins `background_id_image_count` op 345 (batch 223) on
+// the charge and this charge twins op 346 on the failed
+// term. This charge partitions op 346's failed slice with
+// its unfailed complement on every stamp (pinned 0 fresh,
+// 0 at the owned adopted stamp, 0 with the owned record
+// itself stamp-failed at img 9 — the owner gate drops it
+// here while op 334 charges it — 0 with the background
+// record failed at img 0 — the img_id gate drops it here
+// while op 313 charges it — 36==36+0 with the background
+// record adopted not-failed at img 77 — the failed word
+// drops it here while op 325 charges it — 0 with the
+// background record adopted at img 0 — the img_id gate
+// drops it here while op 289 charges it — 36==0+36 with
+// the background record failed at img 77 — 0 at every bg
+// zero-dims stamp — the bg stamps there all stand at
+// img_id 0 — 0 at the owned zero-dims stamps — 0 with the
+// second owned record stamp-failed at img 7 — 0 with that
+// record re-stamped failed at img_id 0 — 72==0+72 in
+// chrome with the failed owned record beside the
+// background record failed at img 5 — 72==72+0 in chrome
+// with the background record adopted at img 5).
+// Until op 349 a host auditing the natural bytes of failed
+// background resources could charge the failed background
+// records at both dims with an identity (op 331 — the same
+// zero-dec-dims failed stamps charge 36 here while falling
+// to 0 there), charge every background record with an
+// identity (op 346 — the same adopted stamps charge 36
+// there while charging 0 here), count the failed
+// background records with an identity (op 348 — the same
+// stamps count 1 there while charging 36 here), charge
+// every background record (op 289 — the same img_id-0
+// stamps charge 36 there while charging 0 here), and read
+// one record's raw `img_id`/`failed`/`dom_dense` words
+// (ops 112/117/118 — the per-record parents) yet never how
+// many natural bytes failed background records stand with
+// an identity without an op-112/117/118 scan.
+// The read is PURE (never a decode, restamp, format, or
+// dirty stamp — op 349 charges the records whose
+// `dom_dense` word op 118 reports as NONE_U32, whose
+// `img_id` word op 112 reports as nonzero, and whose
+// `failed` word op 117 reports as set; values derived from
+// probe-batch211.c/.log per-record words,
+// derive-batch227-failednat.py): a fresh background
+// record charges 0 here (page 0 / chrome 0 at load, behind
+// img_id 0 and not failed), an owned record never charges
+// here (the owner gate — pinned at the owned stamps
+// below), a background record at img_id 0 never charges
+// here (the img_id gate — pinned at the img_id-0 stamps
+// below), an adopted background record never charges here
+// (the failed gate — pinned 36==36+0 at the adopted stamps
+// below), and a failed background record charges here at
+// nat_w*nat_h*4 only while its img_id stands, whatever its
+// dec dims (a zero-dec-dims failed stamp still charges
+// here; a zero-nat-dim failed stamp charges 0 by the
+// product).
+// Lifecycle (probe-verified via probe-batch211): a routed
+// `hokka_image_set_meta_decoded` stamp (image op 4) moves
+// op 349 in the stamped document only when the restamped
+// record stands background, failed, and with an identity;
+// `dom_reset` clears `images` outright, so a closed
+// document answers gated 0 (with op 118 answering 0 at the
+// at-length index, never NONE_U32) and only an explicit
+// reload re-registers the background records in that
+// document.
+// Ops 0-348 keep exact semantics (op 348 keeps its count —
+// pinned, with the legacy ledger).
+// No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
+    if op == 349 { return failed_background_id_natural_image_bytes(eng); }
     0
 }
 
