@@ -19,7 +19,7 @@
 // ============================================================================
 
 #include "browser/ui/page_menu.h"
-#include "networking/broker.h"
+#include "services/networking/broker.h"
 #include "base/localization/localization.h"
 #include "base/localization/tables.h"
 

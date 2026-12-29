@@ -1,5 +1,5 @@
 // ============================================================================
-// src/javascript/v8_host/src/main.rs — Real V8 + Goose Y8 trampoline and V0 judge
+// src/services/javascript/v8_host/src/main.rs — Real V8 + Goose Y8 trampoline and V0 judge
 // ============================================================================
 //
 // WHY

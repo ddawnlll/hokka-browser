@@ -20,9 +20,9 @@
 #   5. Resolves & SHA-256 verifies pinned prebuilt V8 via tools/install-v8.ps1
 #      ($env:RUSTY_V8_ARCHIVE), or copies $env:HOKKA_V8_PREBUILT_LIB directly
 #      when set (skipping Cargo), producing build/hokka_v8.lib. Cargo's
-#      src/javascript/v8_host/build.rs compiles the shared JS primitives
-#      src/javascript/primitives.c into that library [M:JS_ABI].
-#   6. Compiles src/networking/broker.c, src/render/rasterization/cpu/scene_painter.c, src/browser/input/page_pointer.c, src/developer_tools/{core,host}.c,
+#      src/services/javascript/v8_host/build.rs compiles the shared JS primitives
+#      src/services/javascript/primitives.c into that library [M:JS_ABI].
+#   6. Compiles src/services/networking/broker.c, src/render/rasterization/cpu/scene_painter.c, src/browser/input/page_pointer.c, src/developer_tools/{core,host}.c,
 #      src/developer_tools/ui.c, src/render/gpu/{backend,wgpu_present}.c and
 #      src/platform/win32/{devtools_win,wgpu_renderer,gpu_host,gpu_canvas_ring,hokka_ui,main}.cpp
 #      (gpu_host: on-demand GPU owner and --gpu-process helper), then links
@@ -45,7 +45,7 @@
 # INVARIANTS
 #   - Every downloaded toolchain archive is SHA-256 verified before extraction;
 #     in-repo pinned binaries (wgpu-native) are SHA-256 verified before use.
-#   - build/hokka_core.lib is built before src/javascript/v8_host so build.rs links it.
+#   - build/hokka_core.lib is built before src/services/javascript/v8_host so build.rs links it.
 #   - Every native compiler/linker/test invocation checks $LASTEXITCODE.
 #
 # MONOGRAPH   [M:I9] [M:0.5.2§10b] [M:M1c]
@@ -316,7 +316,7 @@ if ($UsePrebuiltV8) {
     $env:RUSTY_V8_ARCHIVE = $V8ArchiveOut.Trim()
     Write-Host "Using RUSTY_V8_ARCHIVE: $($env:RUSTY_V8_ARCHIVE)"
 
-    Push-Location (Join-Path $SrcDir 'javascript\v8_host')
+    Push-Location (Join-Path $SrcDir 'services\javascript\v8_host')
     try {
         Invoke-Native 'cargo' @('build', '--release', '--lib')
         $prev = $ErrorActionPreference
@@ -365,7 +365,7 @@ $BrowserUiUiaObj = Join-Path $BuildDir 'browser_uia.obj'
 $L10nSettingsObj = Join-Path $BuildDir 'l10n_settings.obj'
 $L10nDetectWinObj = Join-Path $BuildDir 'l10n_detect_win.obj'
 
-Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'networking\broker.c'), "/Fo$NetObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'services\networking\broker.c'), "/Fo$NetObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'render\rasterization\cpu\scene_painter.c'), "/Fo$PainterObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'browser\input\page_pointer.c'), "/Fo$PointerObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'developer_tools\core.c'), "/Fo$DtCoreObj"))

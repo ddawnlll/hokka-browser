@@ -1,5 +1,5 @@
 // ============================================================================
-// src/javascript/v8_abi.c — hokka_js_abi.h implemented by the V8 engine
+// src/services/javascript/v8_abi.c — hokka_js_abi.h implemented by the V8 engine
 // ============================================================================
 //
 // WHY
@@ -25,8 +25,8 @@
 // MONOGRAPH   [M:JS_ABI] [M:PORTABILITY] [M:Y8] [M:M3]
 // ============================================================================
 
-#include "javascript/js_abi.h"
-#include "javascript/v8_runtime.h"
+#include "services/javascript/js_abi.h"
+#include "services/javascript/v8_runtime.h"
 
 // Set once hokka_v8_init() has run; 0 means the --no-js state.
 static int g_js_ready = 0;

@@ -1,5 +1,5 @@
 // ============================================================================
-// src/javascript/v8_runtime.h — C ABI for Hokka's integrated real V8 document runtime
+// src/services/javascript/v8_runtime.h — C ABI for Hokka's integrated real V8 document runtime
 // ============================================================================
 //
 // WHY
@@ -33,7 +33,7 @@
 
 // Shared data types come from the engine-neutral ABI; shells include that
 // header, not this one [M:JS_ABI].
-#include "javascript/js_abi.h"
+#include "services/javascript/js_abi.h"
 
 #ifdef __cplusplus
 extern "C" {

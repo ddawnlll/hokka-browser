@@ -1,5 +1,5 @@
 // ============================================================================
-// src/javascript/v8_host/build.rs — Link Hokka's compiled Goose static library
+// src/services/javascript/v8_host/build.rs — Link Hokka's compiled Goose static library
 // ============================================================================
 //
 // WHY
@@ -9,15 +9,15 @@
 // WHAT
 //   Instructs Cargo to search ../../build for static library hokka_core and
 //   rerun whenever libhokka_core.a (Unix) or hokka_core.lib (Windows) changes.
-//   Compiles the engine-neutral primitives src/javascript/primitives.c and the shells'
-//   JS ABI implementation src/javascript/v8_abi.c into this crate's static
+//   Compiles the engine-neutral primitives src/services/javascript/primitives.c and the shells'
+//   JS ABI implementation src/services/javascript/v8_abi.c into this crate's static
 //   library, so every shell linking hokka_v8 also links them [M:JS_ABI].
 //   On Windows also links the system libraries the WinHTTP broker and
 //   DirectWrite/Direct2D rendering need.
 //
 // WHERE
 //   cargo build ──runs──▶ build.rs ──links──▶ build/libhokka_core.a
-//                                  └─compiles─▶ src/javascript/primitives.c, src/javascript/v8_abi.c (cc crate)
+//                                  └─compiles─▶ src/services/javascript/primitives.c, src/services/javascript/v8_abi.c (cc crate)
 //
 // INVARIANTS
 //   - build/libhokka_core.a must be built before cargo build/test.
@@ -29,14 +29,17 @@ use std::path::PathBuf;
 
 fn main() {
     let manifest_dir = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
-    let raw_build_dir = manifest_dir
-        .parent()
-        .and_then(|p| p.parent())
-        .and_then(|p| p.parent())
-        .map(|p| p.join("build"))
-        .unwrap_or_else(|| manifest_dir.join("../../../build"));
+    // Repo root is the nearest ancestor carrying VERSION (depth-independent:
+    // this crate now lives at src/services/javascript/v8_host, #282 B8).
+    let repo_root = manifest_dir
+        .ancestors()
+        .skip(1)
+        .find(|ancestor| ancestor.join("VERSION").is_file())
+        .map(|ancestor| ancestor.to_path_buf())
+        .unwrap_or_else(|| manifest_dir.join("../../../.."));
+    let raw_build_dir = repo_root.join("build");
     if !raw_build_dir.exists() {
-        panic!("build/ directory not found at {}; run `make core` before building src/javascript/v8_host", raw_build_dir.display());
+        panic!("build/ directory not found at {}; run `make core` before building src/services/javascript/v8_host", raw_build_dir.display());
     }
     // canonicalize() can return EACCES inside restricted sandboxes when walking parent folders; fall back safely.
     let build_dir = raw_build_dir.canonicalize().unwrap_or(raw_build_dir);
@@ -47,7 +50,7 @@ fn main() {
     // linkers must see them before it.
     // hokka_js_v8.c implements the shells' engine-neutral ABI on top of V8.
     let js_dir = manifest_dir.join("..");
-    let src_dir = manifest_dir.join("../..");
+    let src_dir = repo_root.join("src");
     cc::Build::new()
         .file(js_dir.join("primitives.c"))
         .file(js_dir.join("v8_abi.c"))

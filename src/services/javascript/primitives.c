@@ -1,5 +1,5 @@
 // ============================================================================
-// src/javascript/primitives.c — engine-neutral JS host primitives (leaf C)
+// src/services/javascript/primitives.c — engine-neutral JS host primitives (leaf C)
 // ============================================================================
 //
 // WHY
@@ -37,7 +37,7 @@
 // MONOGRAPH   [M:JS_ABI] [M:PORTABILITY] [M:Y8] [M:HANDLE] [M:M2] [M:M3]
 // ============================================================================
 
-#include "javascript/primitives.h"
+#include "services/javascript/primitives.h"
 
 #include <stdbool.h>
 #include <stdlib.h>

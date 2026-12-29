@@ -169,15 +169,15 @@ v8-lib: $(V8_LIB)
 
 # No dependency on libhokka_core.a: the staticlib links it with -bundle off, so cargo can
 # build in parallel with the Goose core under `make -j`.
-$(V8_LIB): src/javascript/v8_host/src/lib.rs src/javascript/v8_host/src/dom_api.js src/javascript/v8_host/src/url_api.rs src/javascript/primitives.c src/javascript/primitives.h src/javascript/v8_abi.c src/javascript/js_abi.h src/javascript/v8_runtime.h src/javascript/v8_host/build.rs src/javascript/v8_host/Cargo.toml toolchain/v8-version.txt
+$(V8_LIB): src/services/javascript/v8_host/src/lib.rs src/services/javascript/v8_host/src/dom_api.js src/services/javascript/v8_host/src/url_api.rs src/services/javascript/primitives.c src/services/javascript/primitives.h src/services/javascript/v8_abi.c src/services/javascript/js_abi.h src/services/javascript/v8_runtime.h src/services/javascript/v8_host/build.rs src/services/javascript/v8_host/Cargo.toml toolchain/v8-version.txt
 	@mkdir -p $(BUILD_DIR)
 	@if [ -n "$$HOKKA_V8_PREBUILT_LIB" ]; then \
 	  ./tools/install-v8.sh >/dev/null; \
 	  cp "$$HOKKA_V8_PREBUILT_LIB" $(V8_LIB); \
 	else \
 	  V8_ARCH="$$(./tools/install-v8.sh)"; \
-	  RUSTY_V8_ARCHIVE="$$V8_ARCH" cargo build --manifest-path src/javascript/v8_host/Cargo.toml --release --lib; \
-	  V8_TARGET="$$(cargo metadata --manifest-path src/javascript/v8_host/Cargo.toml --format-version 1 --no-deps | python3 -c 'import sys,json; print(json.load(sys.stdin)["target_directory"])')"; \
+	  RUSTY_V8_ARCHIVE="$$V8_ARCH" cargo build --manifest-path src/services/javascript/v8_host/Cargo.toml --release --lib; \
+	  V8_TARGET="$$(cargo metadata --manifest-path src/services/javascript/v8_host/Cargo.toml --format-version 1 --no-deps | python3 -c 'import sys,json; print(json.load(sys.stdin)["target_directory"])')"; \
 	  cp "$$V8_TARGET/release/libhokka_v8.a" $(V8_LIB); \
 	fi
 
@@ -189,7 +189,7 @@ CLI_OBJS := $(addprefix $(BUILD_DIR)/cli/,cli.o net_broker.o scene_painter.o dev
 $(BUILD_DIR)/cli/cli.o: src/cli.c $(BUILD_DIR)/hokka_core.h $(BUILD_DIR)/hokka_version.h
 	@mkdir -p $(BUILD_DIR)/cli
 	$(CC) $(CFLAGS) -MMD -MP $(SHAPER_CFLAGS) -DHOKKA_WITH_V8 -c $< -o $@
-$(BUILD_DIR)/cli/net_broker.o: src/networking/broker.c $(BUILD_DIR)/hokka_core.h $(BUILD_DIR)/hokka_version.h
+$(BUILD_DIR)/cli/net_broker.o: src/services/networking/broker.c $(BUILD_DIR)/hokka_core.h $(BUILD_DIR)/hokka_version.h
 	@mkdir -p $(BUILD_DIR)/cli
 	$(CC) $(CFLAGS) -MMD -MP $(SHAPER_CFLAGS) -DHOKKA_WITH_V8 -c $< -o $@
 $(BUILD_DIR)/cli/scene_painter.o: src/render/rasterization/cpu/scene_painter.c $(BUILD_DIR)/hokka_core.h
@@ -238,7 +238,7 @@ h0: all
 	python3 tests/judges/h0_runner.py
 
 v8-judge: $(BUILD_DIR)/libhokka_core.a
-	cd src/javascript/v8_host && cargo run --release
+	cd src/services/javascript/v8_host && cargo run --release
 
 memory-history-test: $(BUILD_DIR)/memory_history_test
 	./$(BUILD_DIR)/memory_history_test

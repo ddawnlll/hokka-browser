@@ -1,5 +1,5 @@
 // ============================================================================
-// src/networking/broker.c — HTTP/HTTPS & local file network broker (libcurl / WinHTTP)
+// src/services/networking/broker.c — HTTP/HTTPS & local file network broker (libcurl / WinHTTP)
 // ============================================================================
 //
 // WHY
@@ -32,7 +32,7 @@
 // MONOGRAPH   [M:M2] [M:Y8] [M:0.5.2§4.1] [M:0.5.2§12.1]
 // ============================================================================
 
-#include "networking/broker.h"
+#include "services/networking/broker.h"
 #include "hokka_version.h"  // generated from VERSION by tools/gen_version.py (#278)
 
 #include <stdio.h>

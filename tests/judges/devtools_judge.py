@@ -14,7 +14,7 @@
 #      OS-specific #includes and zero link dependency on hokka_v8.h.
 #   2. Verifies toolchain/v8-version.txt (v136.0.0), toolchain/SHA256SUMS
 #      (all 4 V8 targets + 4 Goose targets), scripts/install-v8.{sh,ps1}, and
-#      src/javascript/v8_host/Cargo.toml match.
+#      src/services/javascript/v8_host/Cargo.toml match.
 #   3. Runs tools/check-citations.py.
 #   4. Verifies src/platform/cocoa/HokkaDevToolsView.m, src/platform/cocoa/main.m, and src/platform/linux/main.c
 #      reference exact devtools_core.h / devtools_ui.h / hokka_v8.h symbols.
@@ -126,7 +126,7 @@ def check_v8_pin_and_installers() -> None:
 
     cargo_txt = cargo_path.read_text(encoding="utf-8")
     m = re.search(r'v8\s*=\s*"=([0-9]+\.[0-9]+\.[0-9]+)"', cargo_txt)
-    assert m, "src/javascript/v8_host/Cargo.toml must pin v8 = \"=<semver>\""
+    assert m, "src/services/javascript/v8_host/Cargo.toml must pin v8 = \"=<semver>\""
     assert f"v{m.group(1)}" == v8_ver, (
         f"Cargo.toml v8 version v{m.group(1)} != toolchain/v8-version.txt {v8_ver}"
     )
@@ -219,7 +219,7 @@ def check_shell_symbol_alignment() -> None:
         "hokka_v8_storage_json",
     )
     for sym in v8_symbols:
-        assert sym in v8_h, f"src/javascript/v8_runtime.h missing expected symbol {sym}"
+        assert sym in v8_h, f"src/services/javascript/v8_runtime.h missing expected symbol {sym}"
 
     stale_patterns = (
         r"\bHOKKA_DEVTOOLS_PANEL_",

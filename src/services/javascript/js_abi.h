@@ -1,5 +1,5 @@
 // ============================================================================
-// src/javascript/js_abi.h — engine-neutral JavaScript ABI for every shell
+// src/services/javascript/js_abi.h — engine-neutral JavaScript ABI for every shell
 // ============================================================================
 //
 // WHY

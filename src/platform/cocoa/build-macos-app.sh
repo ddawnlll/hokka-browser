@@ -96,7 +96,7 @@ xcrun clang -isysroot "$SDK_PATH" -fobjc-arc -O2 -Wall -Wextra \
     "$ROOT_DIR/src/platform/cocoa/HokkaDevToolsView.m" \
     "$ROOT_DIR/src/platform/cocoa/HokkaShellLayer.m" \
     "$ROOT_DIR/src/platform/cocoa/main.m" \
-    "$ROOT_DIR/src/networking/broker.c" \
+    "$ROOT_DIR/src/services/networking/broker.c" \
     "$BUILD_DIR/libhokka_v8.a" \
     "$BUILD_DIR/libhokka_core.a" \
     -L"$APP_DIR/Contents/Frameworks" \

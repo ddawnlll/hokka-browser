@@ -1,5 +1,5 @@
 // ============================================================================
-// src/javascript/primitives.h — engine-neutral JS host primitives (C ABI)
+// src/services/javascript/primitives.h — engine-neutral JS host primitives (C ABI)
 // ============================================================================
 //
 // WHY
@@ -41,7 +41,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "javascript/js_abi.h"
+#include "services/javascript/js_abi.h"
 
 #ifdef __cplusplus
 extern "C" {

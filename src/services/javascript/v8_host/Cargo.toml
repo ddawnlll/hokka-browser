@@ -13,5 +13,5 @@ v8 = "=136.0.0"
 ada-url = "4.0"
 
 [build-dependencies]
-# Compiles src/javascript/primitives.c (shared engine-neutral primitives, #147).
+# Compiles src/services/javascript/primitives.c (shared engine-neutral primitives, #147).
 cc = "1"

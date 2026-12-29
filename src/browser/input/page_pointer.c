@@ -25,7 +25,7 @@
 #include <string.h>
 
 #include "hokka_core.h"
-#include "javascript/js_abi.h"
+#include "services/javascript/js_abi.h"
 #include "browser/input/page_pointer.h"
 
 void hokka_page_pointer_reset(HokkaPagePointer *pt) {

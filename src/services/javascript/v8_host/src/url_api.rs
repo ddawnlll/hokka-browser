@@ -1,5 +1,5 @@
 // ============================================================================
-// src/javascript/v8_host/src/url_api.rs — WHATWG URL Standard & URLSearchParams for V8
+// src/services/javascript/v8_host/src/url_api.rs — WHATWG URL Standard & URLSearchParams for V8
 // ============================================================================
 //
 // WHY

@@ -33,7 +33,7 @@
 
 #include "hokka_core.h"
 #include "browser/ui/ui_document.h"
-#include "networking/broker.h"
+#include "services/networking/broker.h"
 
 static int g_fail = 0;
 

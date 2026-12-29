@@ -1,5 +1,5 @@
 // ============================================================================
-// src/networking/broker.h — Central authority network broker interface
+// src/services/networking/broker.h — Central authority network broker interface
 // ============================================================================
 //
 // WHY

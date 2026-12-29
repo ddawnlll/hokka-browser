@@ -42,7 +42,7 @@
 
 #include "developer_tools/ui.h"
 #include "hokka_core.h"
-#include "networking/broker.h"
+#include "services/networking/broker.h"
 
 // Value of one hex digit, or -1.
 static int hex_value(char c) {

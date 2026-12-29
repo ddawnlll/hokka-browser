@@ -36,7 +36,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "networking/broker.h"
+#include "services/networking/broker.h"
 #include "render/rasterization/cpu/scene_painter.h"
 
 #ifdef __cplusplus

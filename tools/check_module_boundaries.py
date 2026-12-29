@@ -60,8 +60,7 @@ DIRECTORY_CLASSES = {
     "render": "render",
     "browser": "browser",
     "platform": "platform",
-    "networking": "services",
-    "javascript": "services",
+    "services": "services",
     "developer_tools": "devtools",
 }
 ROOT_FILE_CLASSES = {

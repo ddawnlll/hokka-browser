@@ -1,5 +1,5 @@
 // ============================================================================
-// src/javascript/v8_host/src/lib.rs — Integrated M3 V8 Document Runtime (Y8 compliant)
+// src/services/javascript/v8_host/src/lib.rs — Integrated M3 V8 Document Runtime (Y8 compliant)
 // ============================================================================
 //
 // WHY

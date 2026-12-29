@@ -1791,7 +1791,7 @@ hokka-browser/
 
 ### Status boundary (0.9.1)
 
-- **Implemented:** Domain-organized `src/`, `dependencies/`, `resources/`, `tests/{unit,integration,web_platform,judges,fixtures}/`, `benchmarks/`, `tools/`, `website/`, updated `Makefile`, `src/javascript/v8_host/build.rs`, platform build scripts, and CI workflows.
+- **Implemented:** Domain-organized `src/`, `dependencies/`, `resources/`, `tests/{unit,integration,web_platform,judges,fixtures}/`, `benchmarks/`, `tools/`, `website/`, updated `Makefile`, `src/services/javascript/v8_host/build.rs`, platform build scripts, and CI workflows.
 - **Partially implemented:** `src/app.goose` is the Goose core root compilation unit, while `main()` still resides in `src/cli.c` and `src/platform/{linux/main.c,cocoa/main.m,win32/main.cpp}`. `src/engine/document/types.goose` retains the unified `Engine` root struct and shared POD types to avoid layout/ABI changes. Oversized platform and DevTools files were moved intact.
 - **Planned (not scaffolded as empty dirs):** `scheduling/`, `workers/`, `scene/`, `rasterization/gpu/shaders/`, `agent/`, `storage/`, `security/`, `media/`, `canvas/`, `svg/`, `webgl/`, `webgpu/`, `mods/`, `processes/`, `operating_systems/{freedesktop,x11,wayland}/`, `src/memory_budget.goose`, `src/geometry.goose`, `src/command_line.goose`, `src/platform/platform_abi.goose`.
 - **Retired:** Windows 95 and Windows XP compatibility targets; inactive BSD adapters are not scaffolded.
