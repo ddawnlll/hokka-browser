@@ -12699,3 +12699,120 @@ raw/probe-batch186.c/log, raw/run-batch186.py,
 raw/gen-batch186.py,
 raw/buildprobe-batch186.py, raw/gh-comment186.py.
 raw/judges-batch186-<family>.log (22 prior-family re-runs).
+
+
+## Batch 187 (#206): op 309 — owned both-gated count
+
+Numeric op 309 on `hokka_doc_state_op` counts records with
+`dom_dense != NONE_U32` (owned only) AND `nat_w != 0` AND
+`nat_h != 0` AND `dec_w != 0` AND `dec_h != 0` — the
+`<img>`-owned records behind the both gate — NO failed term,
+NO img_id term (the both-gated count twin of
+`total_both_image_count` op 253 on the owned gate, exactly
+as op 306 twins op 253 on the ownerless gate; this count
+twins op 306 on the owned gate).
+Until op 309 a host auditing owned resources could count
+the owned records ungated (op 291 — count 2 there while
+counting 1 here at an owned dec_w 0), count the owned
+records at decoded dims (op 297 — count 2 there while
+counting 1 here at nat_w 0), count the owned records at
+natural dims (op 303 — count 2 there while counting 1 here
+at dec_w 0), count the ownerless records at both dims
+(op 306 — count 1 there while counting 2 here), count every
+record at both dims (op 253 — count 3 there while counting
+2 here), weigh every record at both dims by natural pixels
+(op 254 — weigh 936 there while counting 2 here), count the
+failed records (op 211 — a failed owned record raises it
+while this count stands at 2 with no failed term), and read
+one record's raw `dom_dense` word (op 118 — the per-record
+parent) yet never how many OWNED records stand AT BOTH DIMS
+in the document without an op-118 scan. This count resolves
+op 309 + op 306 == op 253 on EVERY stamp (pinned 1+0==1
+with one owned record adopted img 7 nat 20x10 dec 5x8;
+2+1==3 with the background record itself stamp-failed at
+img_id 0 nat 9x1 dec 2x3 (ops 289/290/294/300/301/302/307/308
+climb beside it), restamped img 0, adopted img 77
+not-failed, at bg dec_w 0 / dec_h 0 (op 309 holds at 2
+beside op 253 falling to 2 while op 306 falls to 0 — the bg
+separation), at bg nat_w 0 / nat_h 0 (op 309 holds at 2
+beside op 253 falling to 2); 1+1==2 with an owned record
+restamped at dec_w 0 / dec_h 0 / nat_w 0 / nat_h 0 (op 309
+falls beside op 253 falling to 2: op 306 holds at 1, op 303
+holds at 2 at dec stamps, op 297 holds at 2 at nat stamps);
+and 1+1==2 in chrome with the owned record failed img 11
+nat 4x4 dec 2x6 and the background record at nat 6x3
+dec 2x1; the failed separation — a failed owned record
+still counts here at 2 while op 211 climbs to 2; the img_id
+separation — restamping img 0 / adopting img 77 moves
+nothing here; the gate separation — op 306 counts 1 there
+on the ownerless gate while counting 2 here on the owned
+gate).
+Probe-verified (probe-batch187.c/.log, 0 MISMATCH): fresh
+page 3 records (idx0/idx1 owned dom_dense 11/12, idx2
+ownerless NONE_U32), chrome 2 records (idx0 owned 11,
+idx1 ownerless); op 309 answers 0 (fallback) pre-fix and
+would answer 0/0 fresh, 1/2 page and 1 chrome on the
+pinned stamps; companion ops pinned per record (112-118)
+and in aggregate (253=0/1/2/3/2/2/2/2/2,
+254=0/800/900/936/900/900/136/136/136,
+255=0/160/244/268/244/244/108/108/56,
+289=0/36/36/0/72, 290=0/24/24/0/8,
+294=0/0/1/0/1, 295=0/36/36/0/72,
+296=0/24/24/24/8, 300=0/0/1/1/0/1,
+301=0/36/36/36/72, 302=0/24/24/0/8,
+303=0/1/2/2/2/1/2, 306=0/0/1/1/0/1,
+307=0/36/36/0/72, 308=0/24/24/0/8,
+297=0/1/2/2/1/2, 211=0/1/2/1, 256=3/2/1/2);
+reset answers 0 with op 118 at-length 0 (never NONE_U32);
+reload re-registers the owned records unstamped at load.
+Fresh cores with the bg309 titles: page 1589 /
+chrome 1494 (probe-batch187).
+Note: the fix is built on RED `e48010b`. Op 309 is the
+owned-gate both-gated count after batch 186 (op 308
+ownerless decoded bytes) — this count partitioning op 253
+with op 306; the owned natural-bytes twin is the next
+cell. The judge is the new `ownbothc` binary and
+Makefile rule (batch 184 fixture pattern, transposed from
+`bgbothc`) — `make multidoc-test` wiring included in the RED
+commit.
+Ops 0-308 untouched. No `__hk_*` prim (#19, grep-verified:
+0 matches for hokka_doc_state_op in host/js_prims.c).
+Wired into multidoc-test via the new rule (RED judge
+e48010b).
+
+Verified (Linux, base e48010b RED): RED pre-fix
+RESULT FAIL exit 1 (21 legs, judges-batch187a-red.log);
+ownbothc RESULT PASS (targeted);
+multidoc-test PASS (170 RESULT PASS legs incl.
+ownbothc + core_snapshot, 0 FAIL);
+prior family re-runs PASS (bgbothdb/bgbothnb/bgbothc/
+ownnatdecb/ownnatb2/bgnatb/bgnatc/bgdecb/bgdecnat/
+bgdecdec/bgdecc/ownnatc/owndecdec/owndecnat/owndecc/
+owndecb/ownnatb/ownimgcnt/bgimgcnt/totaldecc/totaldecb/
+totaldecnatb/totalnatnatb);
+v8-judge ALL V0 REAL-V8 JUDGES PASSED (worktree-local
+CARGO_TARGET_DIR=build/cargo-local rebuild);
+page-click exit 0 (CLICKED OK); form-input ALL PASS;
+pointer-selection RESULT: all checks passed;
+citations PASS (2405 verified);
+regression_gate --help exit 0 + --self-test PASS;
+WPT url (--hokka-only) 912/915, 3 failed, 0 crashed/timed_out
+(identical to batch186 modulo duration/time).
+Full regression_gate not re-run (pre-existing m2_net denial
+failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch187*.log. #206 stays OPEN.
+Not pushed to main.
+
+Raw logs: raw/judges-batch187a-red.log,
+raw/judges-batch187-ownbothc.log,
+raw/judges-batch187-multidoc.log,
+raw/judges-batch187-v8.log,
+raw/judges-batch187-pageclick.log, raw/judges-batch187-forminput.log,
+raw/judges-batch187-pointersel.log, raw/judges-batch187-citations.log,
+raw/judges-batch187-rg-help.log, raw/judges-batch187-rg-selftest.log,
+raw/judges-batch187-wpt.log, raw/judges-batch187-wpt.json,
+raw/judges-batch187-wpt.html, raw/run-batch187.log,
+raw/probe-batch187.c/log, raw/run-batch187.py,
+raw/gen-batch187.py, raw/fixgen-batch187.py,
+raw/buildprobe-batch187.py, raw/gh-comment187.py.
+raw/judges-batch187-<family>.log (23 prior-family re-runs).
