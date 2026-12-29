@@ -1,0 +1,54 @@
+== core: make core
+   exit=0 lines=0
+== multidoc: make multidoc-test
+   exit=0 lines=1414
+   PASSlegs= 163 FAILs= 0
+== bgnatb: ./build/bgnatb_route_doc_test fixtures/welcome.html
+   exit=0 lines=1
+== bgnatc: ./build/bgnatc_route_doc_test fixtures/welcome.html
+   exit=0 lines=1
+== owndecdec: ./build/owndecdec_route_doc_test fixtures/welcome.html
+   exit=0 lines=1
+== owndecnat: ./build/owndecnat_route_doc_test fixtures/welcome.html
+   exit=0 lines=1
+== owndecc: ./build/owndecc_route_doc_test fixtures/welcome.html
+   exit=0 lines=1
+== bgdecdec: ./build/bgdecdec_route_doc_test fixtures/welcome.html
+   exit=0 lines=1
+== bgdecnat: ./build/bgdecnat_route_doc_test fixtures/welcome.html
+   exit=0 lines=1
+== bgdecc: ./build/bgdecc_route_doc_test fixtures/welcome.html
+   exit=0 lines=1
+== owndecb: ./build/owndecb_route_doc_test fixtures/welcome.html
+   exit=0 lines=1
+== ownnatb: ./build/ownnatb_route_doc_test fixtures/welcome.html
+   exit=0 lines=1
+== ownimgcnt: ./build/ownimgcnt_route_doc_test fixtures/welcome.html
+   exit=0 lines=1
+== bgdecb: ./build/bgdecb_route_doc_test fixtures/welcome.html
+   exit=0 lines=1
+== bgimgcnt: ./build/bgimgcnt_route_doc_test fixtures/welcome.html
+   exit=0 lines=1
+== totaldecc: ./build/totaldecc_route_doc_test fixtures/welcome.html
+   exit=0 lines=1
+== totaldecb: ./build/totaldecb_route_doc_test fixtures/welcome.html
+   exit=0 lines=1
+== totaldecnatb: ./build/totaldecnatb_route_doc_test fixtures/welcome.html
+   exit=0 lines=1
+== citations: make citations
+   exit=0 lines=2
+== rg-help: python3 judges/regression_gate.py --help
+   exit=0 lines=19
+== rg-selftest: python3 judges/regression_gate.py --self-test
+   exit=0 lines=1
+== v8: make v8-judge (first attempt under systemd PATH: cargo not found, exit 2; rerun foreground with full PATH)
+   exit=0 lines=15
+== pageclick: make page-click-test
+   exit=0 lines=33
+== forminput: make form-input-test
+   exit=0 lines=19
+== pointersel: make pointer-selection-test
+   exit=0 lines=42
+== wpt: python3 judges/wpt_runner.py --hokka-only --suite url
+   exit=0 lines=7
+DONE multidoc_rc= 0 wpt_rc= 0

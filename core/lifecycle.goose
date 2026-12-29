@@ -3976,6 +3976,55 @@ fn background_natural_image_count(eng: Engine&) -> u64 {
     }
     b
 }
+// Background-image (ownerless) NATURAL-GATED NATURAL BYTES
+// (RGBA8 per natural pixel): every record whose `dom_dense`
+// is NONE_U32 (4294967295) — the parse-time owner word for
+// CSS background-image resources (`css_compute_styles` in
+// core/css.goose stamps NONE_U32 only on CSS
+// background-image resources, which no `<img>` node owns) —
+// AND whose natural dims are BOTH nonzero (`nat_w != 0` AND
+// `nat_h != 0`, the words ops 113/114 report) — NO failed
+// term, NO img_id term, NO dec-nonzero terms — each charging
+// nat_w*nat_h*4. The natural-charge twin of
+// `background_natural_image_count` op 300 (batch 178, #206)
+// on the ownerless nat gate, exactly as
+// `background_natural_image_bytes` op 289 (batch 167) twins
+// `background_image_count` op 288 on the ownerless gate and
+// this sum twins op 300 on the charge — the ownerless twin
+// of `total_natural_natural_image_bytes` op 282. This sum
+// and the owned records at natural dims (summed by
+// op-113/114/118 scan in the judge) partition op 282 itself
+// — pinned equality of the partition on every stamp
+// (0+800==800 with one owned record adopted, 36+900==936
+// with the background record itself stamp-failed at img_id
+// 0 nat 9x1 dec 2x3, 72+64==136 in chrome with the
+// background record at nat 6x3 dec 2x1). The ownerless
+// separation from op 282 (an adopted background record
+// weighs its 36 natural bytes here while op 282 stands at
+// 936 total — the img_id stamps move nothing here); NO
+// failed term separates it from op 211 (a failed background
+// record still weighs here in full at 36 while op 211
+// climbs to 2 — the failed separation, inverted); NO dec
+// terms separate it from op 300 (a background record
+// restamped at dec_w 0 or dec_h 0 still weighs here at 36
+// while op 294 falls to 0 — the dec separation); the nat
+// terms separate it from op 289 (a background record
+// restamped at nat_w 0 or nat_h 0 drops here to 0 while
+// op 289 charges its zero term at 0 beside op 288 holding
+// at 1 — the nat separation rides the gate); the natural
+// charge separates it from op 300's per-record charge on
+// the ownerless nat gate (the pinned stamps count 1 there
+// while weighing 36 here — the count/charge separation).
+fn background_natural_natural_image_bytes(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        let im .= eng.images[i];
+        if im.dom_dense == NONE_U32 && im.nat_w != 0 && im.nat_h != 0 {
+            b += ((im.nat_w as u64) * (im.nat_h as u64)) * 4;
+        }
+    }
+    b
+}
 // Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
 // into the fused total for the selected engine (batch 91, #206).
 fn tab_gpu_bytes_total(eng: Engine&) -> u64 {

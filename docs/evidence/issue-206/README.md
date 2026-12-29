@@ -11766,3 +11766,126 @@ raw/judges-batch178-wpt.html, raw/run-batch178.log,
 raw/probe-batch178.c/log, raw/run-batch178.py,
 raw/gen-batch178.py.
 raw/judges-batch178-<family>.log (15 prior-family re-runs).
+
+
+## Batch 179 (#206): op 301 — background natural-gated natural bytes
+
+Numeric op 301 on `hokka_doc_state_op` sums `nat_w*nat_h*4`
+over records with `dom_dense == NONE_U32` (4294967295) AND
+`nat_w != 0` AND `nat_h != 0` — the CSS background-image
+resources (`css_compute_styles` in core/css.goose stamps
+NONE_U32 only on those, which no `<img>` node owns) at
+natural dims — NO failed term, NO img_id term, NO
+dec-nonzero terms (the natural-gated natural-byte twin of
+`background_image_count` op 288 inside the ownerless
+family and the byte twin of `background_natural_image_count`
+op 300, exactly as `background_natural_image_bytes` op 289
+twins op 288 on the charge, partitioning op 282 with the
+owned natural-gated scan — the mirror of batch 176, where
+op 298 + op 295 partition op 280).
+Until op 301 a host auditing background resources could
+count the ownerless records (op 288 — the same stamps
+count 1 there while weighing 0 here at nat_w 0), weigh
+the ownerless records by natural pixels ungated (op 289
+— the same stamps weigh 36 there while weighing 0 here
+at nat_w 0), count the ownerless records at natural dims
+(op 300 — the same stamps count 1 there while weighing
+36 here), weigh every record at natural dims (op 282 —
+the same stamps weigh 936 there while weighing 36 here),
+weigh the ownerless records by decoded pixels (op 290 —
+the same stamps weigh 24 there while weighing 36 here),
+count the failed records (op 211 — a failed background
+record raises it while this sum stands at 36 with no
+failed term), and read one record's raw `dom_dense` word
+(op 118 — the per-record parent) yet never how many
+OWNERLESS natural bytes stand AT NATURAL DIMS in the
+document without an op-118 scan. This sum resolves
+op 301 + ownedNatGatedNatScan == op 282 on EVERY stamp
+(pinned 0+800==800 with one owned record adopted img 7
+nat 20x10 dec 5x8; 36+900==936 with the background record
+itself stamp-failed at img_id 0 nat 9x1 dec 2x3 (ops
+289/290/294/295/296/300 climb beside it), restamped img 0,
+adopted img 77 not-failed, at dec_w 0 / dec_h 0 (op 301
+holds at 36 while op 294 falls to 0 and returns beside
+it), at nat_w 0 / nat_h 0 (op 301 falls to 0 beside
+op 282); 36+900==936 with an owned record restamped at
+dec_w 0 / dec_h 0 (op 297 falls to 1 beside it) / nat_w 0
+/ nat_h 0 (op 282 falls to 136 beside it); and 72+64==136
+in chrome with the owned record failed img 11 nat 4x4
+dec 2x6 and the background record at nat 6x3 dec 2x1; the
+failed separation — a failed background record still
+weighs here in full at 36 while op 211 climbs to 2; the
+img_id separation — restamping img 0 / adopting img 77
+moves nothing here; the dec separation — a background
+record at dec 0x3 / 2x0 still weighs here at 36 while
+op 294 falls to 0 beside it).
+Probe-verified (probe-batch179.c/.log): fresh page 3
+records (idx0/idx1 owned dom_dense 11/12, idx2 ownerless
+NONE_U32), chrome 2 records (idx0 owned 11, idx1
+ownerless); op 301 answers 0 (fallback) pre-fix and would
+answer 0/0 fresh, 0/0/36 page and 72 chrome on the pinned
+stamps; companion ops pinned per record (112-118) and in
+aggregate (288=1/1, 291=2/1, 297=2/1, 298=0/800/900/936/900/136/136/64,
+299=0/160/244/268/244/108/56, 289=0/36/36/0/72,
+290=0/24/0/8, 292=0/800/900/100/64, 293=0/160/244/84/48,
+294=0/1/0/1, 295=0/36/0/72, 296=0/24/0/8,
+300=0/0/1/1/0/1, 280=0/800/900/936/900/136/136,
+281=0/160/244/268/244/108/56, 282=0/800/900/936/900/136/136,
+283=0/160/244/268/244/136/48, 251=0/1/2/3/2/2,
+252=0/1/2/3/2/2, 211=0/1/2/1, 256=3/2/1/2);
+reset answers 0 with op 118 at-length 0 (never NONE_U32);
+reload re-registers the background record unstamped at
+load. Fresh cores with the bg301 titles: page 1589 /
+chrome 1494 (probe-batch179).
+Note: the fix is built on RED `04c326a`. Op 301 is the
+natural-gated natural-byte twin opening the ownerless
+natural-gated axis after batch 178's background
+natural-gated count (op 300) — this sum partitioning
+op 282 with the owned natural-gated scan, the decoded
+bytes as the next twin; it is not a duplicate dec-gated
+cell. The judge extends the existing `bgnatb` binary and
+Makefile rule (batch 167 fixture) in place — no new
+target needed.
+Ops 0-300 untouched. No `__hk_*` prim (#19, grep-verified:
+0 matches for hokka_doc_state_op in host/js_prims.c).
+Wired into multidoc-test via the existing rule (RED judge
+04c326a).
+
+Verified (Linux, base 04c326a RED): RED pre-fix
+RESULT FAIL exit 1 (17 legs, judges-batch179a-red.log);
+bgnatb RESULT PASS (targeted);
+multidoc-test PASS (163 RESULT PASS legs incl.
+bgnatb + core_snapshot, 0 FAIL;
+dom `afd8f0618564a522`, scene `4ca1509b333d7406`, sem
+`efd68a939062bed7` unchanged);
+prior family re-runs PASS (bgnatc/owndecdec/owndecnat/
+owndecc/bgdecdec/bgdecnat/bgdecc/owndecb/ownnatb/
+ownimgcnt/bgdecb/bgimgcnt/totaldecc/totaldecb/
+totaldecnatb);
+v8-judge ALL V0 REAL-V8 JUDGES PASSED (worktree-local
+CARGO_TARGET_DIR=build/cargo-local rebuild; first
+detached attempt failed on systemd PATH without cargo,
+rerun foreground exit 0);
+page-click exit 0 (CLICKED OK); form-input ALL PASS;
+pointer-selection RESULT: all checks passed;
+citations PASS (2356 verified);
+regression_gate --help exit 0 + --self-test PASS;
+WPT url (--hokka-only) 912/915, 3 failed, 0 crashed/timed_out
+(identical to batch178 modulo duration/time).
+Full regression_gate not re-run (pre-existing m2_net denial
+failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch179*.log. #206 stays OPEN.
+Not pushed to main.
+
+Raw logs: raw/judges-batch179a-red.log,
+raw/judges-batch179-bgnatb.log,
+raw/judges-batch179-multidoc.log,
+raw/judges-batch179-v8.log,
+raw/judges-batch179-pageclick.log, raw/judges-batch179-forminput.log,
+raw/judges-batch179-pointersel.log, raw/judges-batch179-citations.log,
+raw/judges-batch179-rg-help.log, raw/judges-batch179-rg-selftest.log,
+raw/judges-batch179-wpt.log, raw/judges-batch179-wpt.json,
+raw/judges-batch179-wpt.html, raw/run-batch179.log,
+raw/probe-batch179.c/log, raw/run-batch179.py,
+raw/gen-batch179.py, raw/gen-batch179-main.py.
+raw/judges-batch179-<family>.log (16 prior-family re-runs).

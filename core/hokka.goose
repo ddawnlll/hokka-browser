@@ -10792,6 +10792,71 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     // pinned, with the legacy ledger).
     // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
     if op == 300 { return background_natural_image_count(eng); }
+// Background-image natural-gated NATURAL BYTES (batch 179, #206):
+    // the per-document ownerless natural bytes at natural dims,
+    // keyed by nothing (arg1/arg2/arg_bytes unused — the
+    // op-92/op-190 precedent). Op 301 sums nat_w*nat_h*4 over
+    // records with `dom_dense == NONE_U32` AND `nat_w != 0` AND
+    // `nat_h != 0` — the CSS background-image resources
+    // `css_compute_styles` (core/css.goose) registers with no
+    // owning `<img>` node, at natural dims — NO failed term,
+    // NO img_id term, NO dec-nonzero terms: the natural-gated
+    // natural-byte twin of `background_image_count` op 288
+    // (batch 166) on the ownerless gate and the byte twin of
+    // `background_natural_image_count` op 300 (batch 178),
+    // exactly as `background_natural_image_bytes` op 289
+    // (batch 167) twins op 288 on the charge inside the
+    // ownerless family. This sum and the owned records'
+    // natural-gated natural bytes (op-113/114/118 scan)
+    // partition op 282 on every stamp (pinned 0+800==800 on
+    // the adopted-owned stamp, 36+900==936 with the background
+    // record itself stamp-failed at img_id 0 nat 9x1 dec 2x3,
+    // 72+64==136 in chrome with the background record at nat
+    // 6x3 dec 2x1).
+    // Until op 301 a host auditing background resources could
+    // count the ownerless records (op 288 — the same stamps
+    // count 1 there while weighing 0 here at nat_w 0), weigh
+    // the ownerless records by natural pixels ungated (op 289
+    // — the same stamps weigh 36 there while weighing 0 here
+    // at nat_w 0, and weigh its 36 here while its zero term
+    // rides the product at nat_w 0 on the ungated twin),
+    // count the ownerless records at natural dims (op 300 —
+    // the same stamps count 1 there while weighing 36 here),
+    // weigh every record at natural dims (op 282 — the same
+    // stamps weigh 936 there while weighing 36 here), weigh
+    // the ownerless records by decoded pixels (op 290 — the
+    // same stamps weigh 24 there while weighing 36 here),
+    // count the failed records (op 211 — a failed background
+    // record raises it while this sum stands at 36 with no
+    // failed term), and read one record's raw `dom_dense`
+    // word (op 118 — the per-record parent) yet never how
+    // many OWNERLESS natural bytes stand AT NATURAL DIMS in
+    // the document without an op-118 scan.
+    // The read is PURE (never a decode, restamp, format, or
+    // dirty stamp — op 301 sums the records whose
+    // `dom_dense` word op 118 reports as NONE_U32 and whose
+    // nat words ops 113/114 report as nonzero; values
+    // probe-verified, probe-batch179.c/.log): a fresh
+    // background record weighs 0 here (page 0 / chrome 0 at
+    // load, behind zero natural dims), a failed background
+    // record still weighs here at natural dims while op 256
+    // drops it (the failed separation pinned below), and an
+    // adopted background record at natural dims still weighs
+    // here (the img_id separation pinned below).
+    // Lifecycle (probe-verified): a routed
+    // `hokka_image_set_meta_decoded` stamp (image op 4) moves
+    // op 301 in the stamped document only by the restamped
+    // record's natural dims when that record stands
+    // ownerless — the ownerless gate reads the parse-time
+    // `dom_dense` stamp only; `dom_reset` clears `images`
+    // outright, so a closed document answers gated 0 (with
+    // op 118 answering 0 at the at-length index, never
+    // NONE_U32) and only an explicit reload re-registers the
+    // background record in that document.
+    // Ops 0-300 keep exact semantics (op 300 keeps its gate —
+    // pinned, with the legacy ledger).
+    // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
+    if op == 301 { return background_natural_natural_image_bytes(eng); }
     0
 }
 
