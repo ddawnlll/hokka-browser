@@ -270,6 +270,8 @@
 #define DOC_IMAGE_OWNED_ID_DEC_BYTES 344u
 // Batch-223 background img_id-gated count (plain parent).
 #define DOC_IMAGE_BG_ID_COUNT 345u
+// Batch-224 background img_id-gated natural bytes (scan complement parent).
+#define DOC_IMAGE_BG_ID_NAT_BYTES 346u
 // Batch-226 failed background img_id-gated count (background companion).
 #define DOC_IMAGE_FAILED_BG_ID_COUNT 348u
 // Batch-349 failed background img_id-gated natural bytes (companion).
@@ -989,7 +991,7 @@ int main(int argc, char **argv) {
         stamp_image(DOC_PAGE, 99, 1, 3, 8, 8, 8, 8);
         const uint64_t page_bg_id_nat = hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_NAT_BYTES, DOC_PAGE, 0, 0, 0);
         const uint64_t chrome_bg_id_nat = hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_NAT_BYTES, DOC_CHROME, 0, 0, 0);
-        check(page_bg_id_nat == 1 && chrome_bg_id_nat == 1 &&
+        check(page_bg_id_nat == 100 && chrome_bg_id_nat == 64 &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_NAT_BYTES, DOC_PAGE, 4242u, 7u, 99ULL) == page_bg_id_nat &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_NAT_BYTES, DOC_CHROME, 4242u, 7u, 99ULL) == chrome_bg_id_nat &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_NAT_BYTES, DOC_UNKNOWN, 0, 0, 0) == 0 &&
@@ -1024,12 +1026,12 @@ int main(int argc, char **argv) {
                   failed_own_id_nat_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_BG_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_ID_COUNT, DOC_PAGE, 0, 0, 0) == 3 &&
-              hokka_doc_state_op(DOC_IMAGE_BG_ID_COUNT, DOC_PAGE, 0, 0, 0) +
+              hokka_doc_state_op(DOC_IMAGE_BG_ID_NAT_BYTES, DOC_PAGE, 0, 0, 0) +
                   own_id_nat_scan(DOC_PAGE) ==
-                  hokka_doc_state_op(DOC_IMAGE_ID_COUNT, DOC_PAGE, 0, 0, 0) &&
+                  hokka_doc_state_op(DOC_IMAGE_ID_NAT_BYTES, DOC_PAGE, 0, 0, 0) &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_NAT_BYTES, DOC_PAGE, 0, 0, 0) <=
                   hokka_doc_state_op(DOC_IMAGE_OWNED_ID_NAT_BYTES, DOC_PAGE, 0, 0, 0),
-              "page idx2 bg adopted img77 dec0x3: op 352 page 100 (failed gate drops the adopted bg record here while op 345 counts 1 and op 306 falls to 0; op 243 counts 3 = op 345 + owned scan)");
+              "page idx2 bg adopted img77 dec0x3: op 352 page 100 (failed gate drops the adopted bg record here while op 345 counts 1 and op 306 falls to 0; op 344 blocks == bg nat + owned scan (op 243 counts 3))");
         stamp_image(DOC_PAGE, 2, 0, 77, 9, 1, 2, 3);
         check(hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 100 &&
               hokka_doc_state_op(DOC_IMAGE_BG_BOTH_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
@@ -1074,7 +1076,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_NAT_BYTES, DOC_PAGE, 0, 0, 0) ==
                   failed_own_id_nat_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_NAT_BYTES, DOC_PAGE, 0, 0, 0) <=
-                  hokka_doc_state_op(DOC_IMAGE_OWNED_COUNT, DOC_PAGE, 0, 0, 0),
+                  hokka_doc_state_op(DOC_IMAGE_OWNED_NAT_BYTES, DOC_PAGE, 0, 0, 0),
               "page idx2 bg failed img77 dec0x3: op 352 page 100 still (owner gate drops the bg record here while op 330 falls to 0; op 345 counts 1, op 352 <= op 343)");
         stamp_image(DOC_PAGE, 2, 1, 77, 0, 1, 2, 3);
         check(hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 100 &&

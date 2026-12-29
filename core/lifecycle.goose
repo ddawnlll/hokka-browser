@@ -7292,6 +7292,74 @@ fn failed_owned_id_image_count(eng: Engine&) -> u64 {
     }
     b
 }
+// Failed owned-image IMG_ID-GATED NATURAL BYTES: every
+// record whose `dom_dense` is not NONE_U32 — the owned word
+// (an `<img>` node owns the record; op 118 reports a live
+// dense index for it) — AND which carries a nonzero `img_id`
+// (the identity word op 112 reports) — AND which stands
+// failed (the failed word op 117 reports) — each charging
+// nat_w*nat_h*4 (RGBA8 per natural pixel), with NO dec term
+// and NO dims gate. The natural-bytes twin of
+// `failed_owned_id_image_count` op 351 (batch 229, #206) on
+// the charge, exactly as `owned_id_natural_image_bytes`
+// op 343 (batch 221, #206) twins `owned_id_image_count`
+// op 342 (batch 220, #206) on the charge and this charge
+// twins op 343 on the failed term. This charge partitions
+// op 343's failed slice with its unfailed complement —
+// pinned equality on every stamp (0 fresh, 800==800+0 at
+// the owned adopted stamp, 900==800+100 with the owned
+// record itself stamp-failed at img 9, 900==800+100 with
+// the background record failed at img 0 — the owner gate
+// drops the background record here while op 313 charges
+// it — 900==800+100 with the background record adopted at
+// img 77 — the failed word drops the background record
+// here while op 325 charges it — 900==800+100 with the
+// background record adopted at img 0 — the img_id gate
+// drops the background record here while op 322 charges
+// it — 900==800+100 with the background record failed at
+// img 77 — 900==800+100 at every bg zero-dims stamp — the
+// bg stamps there all stand at img_id 0 — 900==0+900 with
+// the owned idx0 record itself stamp-failed at dec_w 0 —
+// no dec term drops nothing here while op 334 falls to
+// 100 — 100==0+100 with that record re-stamped failed at
+// img_id 0 while op 292 still charges 900 — 64==0+64 in
+// chrome with the failed owned record beside the
+// background record failed at img 5 — 64==0+64 in chrome
+// with the background record adopted at img 5).
+// The img_id separation from op 316 (an owned record
+// restamped failed at img_id 0 charges there at 900 while
+// dropping here to 100 — the img_id separation rides the
+// owned gate); the bg separation from op 349 (a failed
+// background record with img_id charges there at 36 while
+// this charge holds at its owned stamps — the owner word
+// drops the background record here); the failed
+// separation from op 343 (an owned record restamped
+// adopted drops here to 100 while op 343 holds at 900 —
+// pinned 800==800+0 at the adopted stamp and 900==800+100
+// at the failed stamp — the failed word drops nothing
+// there); the dims separation from op 334 (a failed owned
+// record with img_id at any zero dim charges here at 900
+// while op 334 falls to 100 — no dims term here); the dec
+// separation from op 351's count (a failed owned record
+// at dec_w 0 charges here at its natural bytes while
+// op 334 falls — no dec term here); this charge sits
+// inside op 343 (every charged record carries an img_id
+// and is an owned record — pinned 100<=900 at the
+// owned-failed stamp, 900<=900 at the both-failed stamp,
+// 0<=0 fresh, 64<=64 in chrome) and inside op 292 (every
+// charged record is an owned record — pinned 100<=900 at
+// the owned-failed stamp, 900<=900 at the both-failed
+// stamps, 0<=0 fresh, 64<=64 in chrome).
+fn failed_owned_id_natural_image_bytes(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        let im .= eng.images[i];
+        if im.failed != 0 && im.dom_dense != NONE_U32 && im.img_id != 0 {
+            b += ((im.nat_w as u64) * (im.nat_h as u64)) * 4;
+        }
+    }
+    b
+}
 // Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
 // into the fused total for the selected engine (batch 91, #206).
 fn tab_gpu_bytes_total(eng: Engine&) -> u64 {

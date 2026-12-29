@@ -15657,3 +15657,35 @@ Evidence: raw/judges-batch229{,a-red}.log, -fownidcnt.log PASS,
 228 except duration), -v8-judge.log PASS (all V0). Judge-leg correction
 in the fix commit (1 sec7 pin: page target 1 at the chrome stamps, the
 surviving failed owned idx1 record; core behavior unchanged).
+
+## Batch 230 — failed owned img_id-gated natural bytes (op 352, #206)
+
+Op 352 charges failed owned (dom_dense!=NONE_U32) records with img_id!=0 at
+nat_w*nat_h*4, NO dec term and NO dims gate — the natural-bytes twin of
+failed_owned_id_image_count op 351 (batch 229) on the charge, exactly as
+owned_id_natural_image_bytes op 343 (batch 221) twins owned_id_image_count
+op 342 (batch 220) on the charge and this charge twins op 343 on the failed
+term; the failed owned img_id-gated family natural member (count op 351;
+decoded charge follows; the owned mirror of failed_background family
+348/349/350). Partitions op 343 (op343 == unfailed nat scan + op352;
+0==0+0 fresh, 800==800+0 at the owned adopted stamp, 900==800+100 with the
+owned record itself stamp-failed at img 9, 900==800+100 with the background
+record failed at img 0 — the owner gate drops it here while op 313 charges
+it — 900==800+100 with the background record adopted / failed at img 77 /
+img 0, 900==0+900 with the owned idx0 record itself stamp-failed at dec_w 0
+beside the surviving failed owned record — no dec term drops nothing here
+while op 334 falls to 100, 100==0+100 at the owned nat_w 0 / nat_h 0 stamps,
+0 at the failed owned nat_w 0 / nat_h 0 stamps by the nat product,
+100==0+100 with that record re-stamped failed at img_id 0 while op 292 still
+charges 900, 64==0+64 in chrome) and sits inside op 343 (100<=900, 900<=900,
+0<=0, 64<=64) and op 292 (100<=900, 900<=900, 0<=0, 64<=64). Probe-derived
+from probe-batch211 per-record words (derive-batch230-failednatown.py;
+70 rows 0 bad; op292/op334/op316 columns cross-checked).
+fixgen-batch230.py reproduces the core diff. #206 stays OPEN.
+Evidence: raw/judges-batch230{,a-red}.log, -fownidnatb.log PASS,
+-multidoc.log (213 RESULT PASS, exit 0), -family.log (43 PASS),
+-page-click/form-input/pointer PASS, -citations.log (2706),
+-rg-help/-rg-selftest.log PASS, -wpt.log (url 912/915, identical to batch
+229 except duration), -v8-judge.log PASS (all V0). Judge-leg corrections
+in the fix commit (sec8 far-args values 100/64, sec9 op244 complement,
+sec9 <= op292 pin; core behavior unchanged).

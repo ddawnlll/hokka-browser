@@ -1,0 +1,4 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/fownidnatb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/fownidnatb_route_doc_test
+judges/multidoc/fownidnatb_route_doc_test.c:420:17: warning: ‘bg_id_nat_scan’ defined but not used [-Wunused-function]
+  420 | static uint64_t bg_id_nat_scan(uint32_t doc_id) {
+      |                 ^~~~~~~~~~~~~~
