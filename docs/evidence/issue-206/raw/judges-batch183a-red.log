@@ -1,0 +1,22 @@
+FAIL page idx0 owned adopted img7 nat20x10 dec5x8: op 305 page 160, op 283 pinned 160, partition 160+0==160
+FAIL page idx1 owned failed img9 nat5x5 dec3x7: op 305 page 244 (failed record still weighs here), op 283 pinned 244, op 211 pinned 1
+FAIL page idx2 bg failed img0 nat9x1 dec2x3: op 305 page 244 still (ownerless record never weighs here), op 283 pinned 268, partition 244+24==268
+FAIL page idx1 restamped img0: op 305 page 244 still (img_id stamps move nothing here), partition 244+24==268
+FAIL page idx2 bg adopted img77 not-failed: op 305 page 244 still (adopted bg record still never weighs here), partition 244+24==268
+FAIL page idx2 bg failed img0 nat9x1 dec0x3: op 305 page 244 still (bg dec_w stamps move nothing here; op 302 falls to its zero term beside it), op 301 pinned 36, partition 244+0==244
+FAIL page idx2 bg failed img0 nat9x1 dec2x0: op 305 page 244 still (bg dec_h stamps move nothing here)
+FAIL page idx2 bg failed img0 nat0x1 dec2x3: op 305 page 244 still (bg nat gate drops only op 302 beside it; op 290 holds at 24), partition 244+0==244
+FAIL page idx2 bg failed img0 nat9x0 dec2x3: op 305 page 244 still (bg nat_h gate moves only op 302)
+FAIL page idx2 bg restored nat9x1 dec2x3: op 305 page 244 still, op 301 pinned 36
+FAIL page idx0 owned img7 nat20x10 dec0x8: op 305 page 84 (zero decoded term behind the nat gate; op 283 falls beside it), partition 84+24==108
+FAIL page idx0 owned img7 nat20x10 dec5x0: op 305 page 84 still (dec_h stamps ride the product here)
+FAIL page idx0 owned restored nat20x10 dec5x8: op 305 page 244 restored, op 283 pinned 268
+FAIL page idx0 owned img7 nat0x10 dec5x8: op 305 page 84 (nat gate drops the owned record; op 293 holds at 244 beside it), partition 84+24==108
+FAIL page idx0 owned img7 nat20x0 dec5x8: op 305 page 84 still (nat_h gate drops beside op 283)
+FAIL page idx0 owned restored2 nat20x10 dec5x8: op 305 page 244 restored, op 283 pinned 268
+FAIL chrome idx0 failed img11 nat4x4 dec2x6 + idx1 bg not-failed img0 nat6x3 dec2x1: op 305 chrome 48 / page 244 still, partition 48+8==56 chrome / 244+24==268 page
+FAIL chrome stamps: op 283 pinned 56, op 118 NONE_U32 on chrome idx1 still
+FAIL out-of-range stamp moves nothing; op 305 ignores arg1/arg2/arg_bytes (244/48); unknown doc answers 0
+FAIL page reset: op 305 page 0 (records cleared outright), chrome 48 still; closed-document op 118 answers 0 not NONE_U32
+FAIL page reload: op 305 page 0 restored (records re-registered unstamped at load), partition 0+0==0
+RESULT FAIL
