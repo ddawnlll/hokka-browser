@@ -1,0 +1,12 @@
+FAIL page idx2 bg failed img0 nat9x1 dec2x3: op 314 page 24 (failed record still weighs here; no failed term), op 312/op 313/op 253 pinned 1/36/3, partitions 24+0==24 / 24+84==108
+FAIL page idx1 restamped img0: op 314 page 24 still (img_id stamps move nothing here), partition 24+0==24
+FAIL page idx2 bg restored nat9x1 dec2x3: op 314 page 24 restored, op 289 pinned 36
+FAIL page idx0 owned img7 nat20x10 dec0x8: op 314 page 24 still (owned dec stamps move nothing here; op 255 falls to 108 beside it, partition 24+84==108)
+FAIL page idx0 owned img7 nat20x10 dec5x0: op 314 page 24 still (owned dec_h stamps move nothing here)
+FAIL page idx0 owned restored nat20x10 dec5x8: op 314 page 24 still
+FAIL page idx0 owned img7 nat0x10 dec5x8: op 314 page 24 still (bg both gate unaffected by owned stamps; op 255 falls to 108 beside it)
+FAIL page idx0 owned img7 nat20x0 dec5x8: op 314 page 24 still (owned nat_h stamps move nothing here)
+FAIL page idx0 owned restored2 nat20x10 dec5x8: op 314 page 24 still, op 253 pinned 3
+FAIL chrome idx0 failed img11 nat4x4 dec2x6 + idx1 bg not-failed img0 nat6x3 dec2x1: op 314 chrome 0 (chrome bg record not failed; op 308 holds at 8) / page 24 still, partitions 0+8==8 / 0+48==48 chrome
+FAIL out-of-range stamp moves nothing; op 313 ignores arg1/arg2/arg_bytes (24/0); unknown doc answers 0
+RESULT FAIL
