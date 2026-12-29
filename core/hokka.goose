@@ -13821,6 +13821,85 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     // decoded bytes — pinned, with the legacy ledger).
     // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
     if op == 342 { return owned_id_image_count(eng); }
+// Owned-image IMG_ID-GATED NATURAL BYTES (batch 221, #206):
+    // the per-document owned adopted natural charge, keyed
+    // by nothing (arg1/arg2/arg_bytes unused — the
+    // op-92/op-190 precedent). Op 343 charges nat_w*nat_h*4
+    // over records with `dom_dense != NONE_U32` AND
+    // `img_id != 0` — the `<img>`-owned resources the host
+    // has adopted with an identity — with NO failed term
+    // and NO nat/dec terms. The natural-bytes twin of
+    // `owned_id_image_count` op 342 (batch 220, #206) on
+    // the charge, exactly as `id_natural_image_bytes`
+    // op 244 (batch 122) twins `id_image_count` op 243
+    // (batch 121) on the charge and this sum twins op 244
+    // on the owner term. This sum partitions op 244's
+    // owned slice with its background complement on every
+    // stamp (pinned 0 fresh, 800 at the owned adopted
+    // stamp, 900 with the owned record itself stamp-failed
+    // at img 9, 900 with the background record failed at
+    // img 0 — the owner gate drops it here while op 307
+    // still weighs it at 36 — 900+36==936 with the
+    // background record adopted not-failed at img 77 — the
+    // owner gate holds it out here while op 325 weighs it
+    // at 36 — 900 with the background record adopted at
+    // img 0 and failed at img 77 — 900 at every dec-zero
+    // stamp — the dims gate drops nothing here while op 340
+    // falls to 100 — 100 at the owned nat_w-0 stamp — the
+    // nat charge rides the product — 800 at the owned
+    // nat_h-0 stamps of the failed record — 900 with the
+    // second owned record stamp-failed at img 7 — 100 with
+    // that record re-stamped failed at img_id 0 — the
+    // img_id gate drops it here while op 292 still weighs
+    // 900 — 64 in chrome with the failed owned record
+    // beside the background record failed at img 5 — 64 in
+    // chrome with the background record adopted not-failed
+    // at img 5).
+    // Until op 343 a host auditing owned resources could
+    // count the owned records with an identity (op 342 —
+    // the same nat-zero stamps count 2 there while weighing
+    // 100 here), weigh the owned records at both dims with
+    // an identity (op 340 — the same dec-zero stamps weigh
+    // 100 there while weighing 900 here), weigh every
+    // record with an identity (op 244 — the same
+    // background-adopted stamps weigh 936 there while
+    // weighing 900 here), weigh the owned records with no
+    // identity split (op 292 — the same img_id-0 stamp
+    // weighs 900 there while weighing 100 here), weigh the
+    // background records (op 289 — the same bg stamps weigh
+    // 36 there while weighing 900 here), and read one
+    // record's raw `img_id`/`nat_w`/`nat_h`/`dom_dense`
+    // words (ops 112/113/114/118 — the per-record parents)
+    // yet never how many natural bytes the OWNED adopted
+    // records stand for without an op-112/118 scan.
+    // The read is PURE (never a decode, restamp, format, or
+    // dirty stamp — op 343 charges the records whose
+    // `dom_dense` word op 118 reports as not NONE_U32 and
+    // whose `img_id` word op 112 reports as nonzero;
+    // values derived from probe-batch211.c/.log per-record
+    // words, derive-batch221-natural.py): a fresh owned
+    // record weighs 0 here (page 0 / chrome 0 at load,
+    // behind img_id 0), a background record never weighs
+    // here (the owner gate — pinned at the background
+    // stamps below), an owned record at img_id 0 never
+    // weighs here (the img_id gate — pinned at the img_id-0
+    // stamp below), and an owned record weighs here only
+    // while its img_id stands, whatever its dec dims,
+    // failed or not (a zero natural dim charges a zero
+    // term — the product rides the charge, not the gate).
+    // Lifecycle (probe-verified via probe-batch211): a routed
+    // `hokka_image_set_meta_decoded` stamp (image op 4)
+    // moves op 343 in the stamped document only when the
+    // restamped record stands owned and adopted;
+    // `dom_reset` clears `images` outright, so a closed
+    // document answers gated 0 (with op 118 answering 0 at
+    // the at-length index, never NONE_U32) and only an
+    // explicit reload re-registers the owned records in
+    // that document.
+    // Ops 0-342 keep exact semantics (op 342 keeps its
+    // count — pinned, with the legacy ledger).
+    // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
+    if op == 343 { return owned_id_natural_image_bytes(eng); }
     0
 }
 

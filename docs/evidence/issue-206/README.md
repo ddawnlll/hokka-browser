@@ -15444,3 +15444,25 @@ re-run clean), -family.log (16 PASS),
 -page-click/form-input/pointer PASS, -citations.log (2636),
 -rg-help/-rg-selftest.log PASS, -wpt.log (url 912/915, identical to batch
 219), -v8-judge.log PASS (all V0).
+
+## Batch 221 — owned img_id-gated natural bytes (op 343, #206)
+
+Op 343 charges nat_w*nat_h*4 over owned (dom_dense!=NONE_U32) records with
+img_id!=0, NO dims term, NO failed term — the natural-bytes twin of
+owned_id_image_count op 342 (batch 220) on the charge, exactly as
+id_natural_image_bytes op 244 twins id_image_count op 243 on the charge and
+this sum twins op 244 on the owner term. Partitions op 244's owned slice
+with its background complement (0 fresh, 800 adopted, 900==800+100 failed,
+900+36==936 at the bg-img77 stamps, 900 at every dec-zero stamp while op 340
+falls to 100, 100 at the img_id-0 stamp while op 292 still weighs 900,
+64 in chrome) and sits inside op 244 (800<=800, 900<=936, 100<=100) and
+op 292 (800<=800, 900<=900, 100<=900, 64<=64). Failed split is scan-level
+(unfailed/failed owned-id natural scans; no plain failed/unfailed owned-id
+nogate ops exist). Probe-derived from probe-batch211 per-record words
+(derive-batch221-natural.py; 70 rows 0 bad; op289 column cross-checked).
+#206 stays OPEN.
+Evidence: raw/judges-batch221{,a-red}.log, -ownidnatb.log PASS,
+-multidoc.log (204 RESULT PASS, exit 0), -family.log (17 PASS),
+-page-click/form-input/pointer PASS, -citations.log (2643),
+-rg-help/-rg-selftest.log PASS, -wpt.log (url 912/915, identical to batch
+220), -v8-judge.log PASS (all V0).
