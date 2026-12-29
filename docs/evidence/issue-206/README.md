@@ -13590,3 +13590,91 @@ v8-judge BLOCKED in this worktree (infra, pre-existing):
 (Exit 101; judged build/libhokka_v8.a present but the cargo
 host build cannot find its C sources here). Unrelated to
 op 317 (no V8/host change); logged, not claimed PASS.
+
+
+## Batch 196 (#206): op 318 — unfailed owned both-gated count
+
+Numeric op 318 on `hokka_doc_state_op` counts records with
+`failed == 0` (op 117 word) AND `dom_dense != NONE_U32`
+(owned only, op 118 word) AND `nat_w != 0` AND `nat_h != 0`
+AND `dec_w != 0` AND `dec_h != 0` — the unfailed `<img>`
+records behind the both gate — NO img_id term (the
+unfailed-owned count twin of `owned_both_image_count`
+op 309 on the failed word, exactly as
+`failed_owned_both_image_count` op 315 twins op 309 on the
+failed word). Until op 318 a host auditing live element
+resources could count the owned records at both dims
+(op 309 — count 2 there while counting 1 here at the
+owned-failed stamp), count the failed owned records at
+both dims (op 315 — count 1 there while counting 0 here
+in chrome), count the unfailed records at both dims
+(op 261 — count 2 there while counting 1 here at the
+background-adopted stamp), count the failed records
+(op 211), count every record at both dims (op 253), and
+read one record's raw `failed`/`dom_dense` words
+(ops 117/118 — the per-record parents) yet never how many
+UNFAILED owned records stand AT BOTH DIMS in the document
+without an op-117/118 scan. This count resolves op 318 +
+op 315 == op 309 and op 318 + unfailedBgBothCnt == op 261
+on EVERY stamp (pinned 1+1==2 / 1+0==1 at the owned-failed
+stamp img_id 9 nat 5x5 dec 3x7 beside idx0 adopted
+img 7 nat 20x10 dec 5x8, 1+0==1 / 1+1==2 at the
+background-adopted stamp, 0+1==1 / 0+0==0 at the owned
+idx0 dec_w 0 / nat_w 0 failed re-stamps — the gates drop
+the re-stamp, op 309 falling to 1 — 1+0==1 at the owned
+idx1 failed dec_w 0 / nat_w 0 re-stamps — the gates drop
+the failed record, which never counted here — 0+1==1 /
+0+1==1 in chrome with the owned record failed img 11
+nat 4x4 dec 2x6 beside the unfailed background record).
+Probe-verified (probe-batch196.c/.log, 0 MISMATCH): fresh
+page 3 records (idx0/idx1 owned dom_dense 11/12, idx2
+ownerless NONE_U32), chrome 2 records (idx0 owned 11,
+idx1 ownerless); op 318 answers 0 (fallback) pre-fix and
+would answer 0/0 fresh, 1 page / 0 chrome on the pinned
+stamps; companion ops pinned per record (112-118) and in
+aggregate (309/310/311, 315/316/317, 306/307/308,
+312/313/314, 253/254/255, 261, 232/233/234, 211, 256);
+reset answers 0 with op 118 at-length 0 (never NONE_U32);
+reload re-registers the owned records unstamped at load.
+Fresh cores with the bg318 titles: page 1589 / chrome 1494
+(probe-batch196).
+Note: the fix is built on RED `96843c9`. Op 318 is the
+unfailed owned both-gated count after batch 195
+(op 317 failed owned both-gated decoded bytes) — this
+count partitioning op 309 with op 315 and op 261 with the
+unfailed-ownerless scan; the both-gated owner-split family
+(ownerless 306/307/308, owned 309/310/311) is now cut by
+the failed word on both sides (ownerless 312 count, 313
+natural bytes, 314 decoded bytes; owned 315 count, 316
+natural bytes, 317 decoded bytes) with the first
+unfailed-owned complement read (318 count). The judge is
+the new `uownbothc` binary and Makefile rule (batch 195
+fixture pattern, transposed from `fownbothdb` on the
+failed word) — `make multidoc-test` wiring included in
+the RED commit.
+Ops 0-317 untouched. No `__hk_*` prim (#19, grep-verified:
+0 matches for hokka_doc_state_op in host/js_prims.c).
+Wired into multidoc-test via the new rule (RED judge
+96843c9).
+
+Verified (Linux, base 96843c9 RED): RED pre-fix
+RESULT FAIL exit 1 (24 legs, judges-batch196a-red.log);
+uownbothc RESULT PASS (targeted);
+multidoc-test PASS (179 RESULT PASS legs incl.
+uownbothc + core_snapshot, 0 FAIL);
+prior family re-runs PASS (fownbothdb/fownbothnb/
+fownbothc/fbgbothdb/fbgbothnb/fbgbothc/ownbothdb/
+ownbothnb/ownbothc/bgbothdb/bgbothnb/bgbothc/
+totalbothd/totalbothb/totalbothc/bothdecg/bothdec/
+bothnat/bothimg/unfailedbothdb/unfailedbothnb/
+unfailedbothc — 22 binaries);
+page-click exit 0; form-input ALL PASS;
+pointer-selection RESULT: all checks passed;
+citations PASS (2468 verified);
+regression_gate --help exit 0 + --self-test PASS;
+WPT url (--hokka-only) 912/915, 3 failed, 0 crashed/timed_out
+(identical to batch195 modulo duration/time).
+v8-judge PASS in this worktree this run (all V0 judges
+passed; prior batch BLOCKED infra note no longer
+reproduces — cargo host build found its C sources).
+#206 stays OPEN.

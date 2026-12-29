@@ -492,7 +492,7 @@ int main(int argc, char **argv) {
                   hokka_doc_state_op(DOC_IMAGE_OWNED_BOTH_COUNT, DOC_PAGE, 0, 0, 0),
               "page idx2 bg restored nat9x1 dec2x3: op 318 page 1 still, op 289 pinned 36");
         stamp_image(DOC_PAGE, 0, 1, 7, 20, 10, 0, 8);
-        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_BOTH_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
+        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_BOTH_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_IMAGE_TOTAL_BOTH_COUNT, DOC_PAGE, 0, 0, 0) == 2 &&
               hokka_doc_state_op(DOC_IMAGE_OWNED_DEC_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_OWNED_DEC_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 100 &&
@@ -505,7 +505,7 @@ int main(int argc, char **argv) {
                   hokka_doc_state_op(DOC_IMAGE_OWNED_BOTH_COUNT, DOC_PAGE, 0, 0, 0),
               "page idx0 owned img7 nat20x10 dec0x8: op 318 page 0 (dec gate drops the failed re-stamp here; op 309 falls to 1 beside it; op 317 holds at 84), partitions 0+1==1 / 0+0==0");
         stamp_image(DOC_PAGE, 0, 0, 7, 20, 10, 5, 0);
-        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_BOTH_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
+        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_BOTH_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_IMAGE_TOTAL_BOTH_COUNT, DOC_PAGE, 0, 0, 0) == 2 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_BOTH_COUNT, DOC_PAGE, 0, 0, 0) ==
                   unfailed_owned_both_cnt_scan(DOC_PAGE),
@@ -516,7 +516,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_COUNT, DOC_PAGE, 0, 0, 0) == 2,
               "page idx0 owned restored nat20x10 dec5x8: op 318 page 1 restored (unfailed owned record counts here)");
         stamp_image(DOC_PAGE, 0, 1, 7, 0, 10, 5, 8);
-        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_BOTH_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
+        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_BOTH_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_IMAGE_TOTAL_BOTH_COUNT, DOC_PAGE, 0, 0, 0) == 2 &&
               hokka_doc_state_op(DOC_IMAGE_OWNED_COUNT, DOC_PAGE, 0, 0, 0) == 2 &&
               hokka_doc_state_op(DOC_IMAGE_OWNED_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 100 &&
@@ -527,7 +527,7 @@ int main(int argc, char **argv) {
                   hokka_doc_state_op(DOC_IMAGE_OWNED_BOTH_COUNT, DOC_PAGE, 0, 0, 0),
               "page idx0 owned img7 nat0x10 dec5x8: op 318 page 0 (nat gate drops the failed re-stamp here; op 309 falls to 1 beside it)");
         stamp_image(DOC_PAGE, 0, 0, 7, 20, 0, 5, 8);
-        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_BOTH_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
+        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_BOTH_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_IMAGE_TOTAL_BOTH_COUNT, DOC_PAGE, 0, 0, 0) == 2 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_BOTH_COUNT, DOC_PAGE, 0, 0, 0) ==
                   unfailed_owned_both_cnt_scan(DOC_PAGE),
@@ -538,7 +538,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 900,
               "page idx0 owned restored2 nat20x10 dec5x8: op 318 page 1 restored, op 253 pinned 3");
         stamp_image(DOC_PAGE, 1, 1, 9, 5, 5, 0, 7);
-        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_BOTH_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
+        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_BOTH_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_TOTAL_BOTH_COUNT, DOC_PAGE, 0, 0, 0) == 2 &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_BOTH_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_BOTH_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 36 &&
@@ -554,7 +554,7 @@ int main(int argc, char **argv) {
                   hokka_doc_state_op(DOC_IMAGE_OWNED_BOTH_COUNT, DOC_PAGE, 0, 0, 0),
               "page idx1 owned failed img9 nat5x5 dec0x7: op 318 page 1 still (dec gate drops the failed record itself, which never counted here; op 304 holds at 900 beside it), partitions 1+0==1 / 1+0==1");
         stamp_image(DOC_PAGE, 1, 1, 9, 5, 5, 3, 0);
-        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_BOTH_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
+        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_BOTH_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_TOTAL_BOTH_COUNT, DOC_PAGE, 0, 0, 0) == 2 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_BOTH_COUNT, DOC_PAGE, 0, 0, 0) ==
                   unfailed_owned_both_cnt_scan(DOC_PAGE),
@@ -567,7 +567,7 @@ int main(int argc, char **argv) {
                   hokka_doc_state_op(DOC_IMAGE_OWNED_BOTH_COUNT, DOC_PAGE, 0, 0, 0),
               "page idx1 owned failed restored nat5x5 dec3x7: op 318 page 1 still, partition 1+1==2");
         stamp_image(DOC_PAGE, 1, 1, 9, 0, 5, 3, 7);
-        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_BOTH_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
+        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_BOTH_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_TOTAL_BOTH_COUNT, DOC_PAGE, 0, 0, 0) == 2 &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_BOTH_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 36 &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_BOTH_DEC_BYTES, DOC_PAGE, 0, 0, 0) == 24 &&
@@ -580,7 +580,7 @@ int main(int argc, char **argv) {
                   hokka_doc_state_op(DOC_IMAGE_OWNED_BOTH_COUNT, DOC_PAGE, 0, 0, 0),
               "page idx1 owned failed img9 nat0x5 dec3x7: op 318 page 1 still (nat gate drops the failed record itself), partitions 1+0==1 / 1+0==1");
         stamp_image(DOC_PAGE, 1, 1, 9, 5, 0, 3, 7);
-        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_BOTH_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
+        check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_BOTH_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_TOTAL_BOTH_COUNT, DOC_PAGE, 0, 0, 0) == 2 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_BOTH_COUNT, DOC_PAGE, 0, 0, 0) ==
                   unfailed_owned_both_cnt_scan(DOC_PAGE),
