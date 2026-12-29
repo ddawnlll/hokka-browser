@@ -67,7 +67,7 @@ endif
 .PHONY: all core v8-lib cli v8-judge encoding-lexbor-test \
         memory-history-test pointer-selection-test \
         form-input-test image-transient-test page-click-test \
-        h0 test run semantic benchmark citations evidence-validate \
+        h0 test run semantic benchmark citations evidence-validate boundaries \
         image-mem-judge image-mem-charts \
         image-display-judge image-display-charts \
         clean macos-app linux-app ucd-conformance fuzz-font \
@@ -208,6 +208,10 @@ $(BUILD_DIR)/hokka: $(CLI_OBJS) $(BUILD_DIR)/libhokka_core.a $(V8_LIB)
 citations:
 	python3 tools/check-citations.py
 
+# Foundation module boundaries (#280): Goose imports, C includes, semantic links.
+boundaries:
+	python3 tools/check_module_boundaries.py
+
 # v0.7.1 WPT foundation (pinned 7901dcf; see docs/evidence/wpt-071/README.md)
 wpt071-manifest:
 	python3 tests/web_platform/wpt_manifest_gen.py
@@ -288,7 +292,7 @@ image-transient-test: core
 	$(CC) -O1 -g -fsanitize=address,undefined -Wall -Wextra $(IMAGE_CFLAGS) -Isrc tests/judges/image_transient_test.c src/images/decoder.c $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -lpthread -o $(BUILD_DIR)/image_transient_test
 	./$(BUILD_DIR)/image_transient_test
 
-test: all citations l10n-check l10n-test hardcoded-strings-check entities-test encoding-lexbor-test encoding-transport-test memory-history-test pointer-selection-test form-input-test image-transient-test page-click-test
+test: all citations boundaries l10n-check l10n-test hardcoded-strings-check entities-test encoding-lexbor-test encoding-transport-test memory-history-test pointer-selection-test form-input-test image-transient-test page-click-test
 	python3 tests/judges/run_judges.py
 	python3 tests/judges/select_control_judge.py
 	python3 tests/judges/message_channel_judge.py
