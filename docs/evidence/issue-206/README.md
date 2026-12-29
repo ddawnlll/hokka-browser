@@ -12128,3 +12128,118 @@ raw/probe-batch181.c/log, raw/run-batch181.py,
 raw/gen-batch181.py, raw/gen-batch181-main.py,
 raw/buildprobe-batch181.py, raw/gh-comment181.py.
 raw/judges-batch181-<family>.log (16 prior-family re-runs).
+
+
+## Batch 182 (#206): op 304 — owned natural-gated natural bytes
+
+Numeric op 304 on `hokka_doc_state_op` sums nat_w*nat_h*4 over
+records with `dom_dense != NONE_U32` (4294967295 is never weighed
+here) AND `nat_w != 0` AND `nat_h != 0` — the `<img>`-owned
+records behind the natural gate, by natural pixels — NO failed
+term, NO img_id term, NO dec terms (the natural-charge twin of
+`owned_natural_image_count` op 303 inside the natural-gated
+family, exactly as `background_natural_natural_image_bytes`
+op 301 twins op 300 inside the ownerless family, partitioning
+op 282 with op 301).
+Until op 304 a host auditing owned resources could weigh the
+owned records by natural pixels ungated (op 292 — the same
+stamps weigh 900 there while weighing 100 here at nat_w 0, and
+weigh 100 there while the zero term rides the product at nat_w
+0 on the gated twin), weigh the ownerless records at natural
+dims by natural pixels (op 301 — the background record weighs
+36 there while never weighing here), weigh every record at
+natural dims by natural pixels (op 282 — the same stamps weigh
+936 there while weighing 900 here), count the owned records at
+natural dims (op 303 — the same stamps count 2 there while
+weighing 900 here), weigh the owned records by decoded pixels
+ungated (op 293 — the same stamps weigh 244 there while
+weighing 900 here), count the failed records (op 211 — a failed
+owned record raises it while this sum stands at 900 with no
+failed term), and read one record's raw `dom_dense` word
+(op 118 — the per-record parent) yet never how many OWNED
+natural bytes stand AT NATURAL DIMS in the document without an
+op-118 scan. This sum resolves op 304 + op 301 == op 282 on
+EVERY stamp (pinned 800+0==800 with one owned record adopted
+img 7 nat 20x10 dec 5x8; 900+36==936 with the background record
+itself stamp-failed at img_id 0 nat 9x1 dec 2x3 (ops 289/290/
+294/295/296/300/301/302 climb beside it), restamped img 0,
+adopted img 77 not-failed, at dec_w 0 / dec_h 0 (op 304 holds
+at 900 beside op 294/295 falling), at nat_w 0 / nat_h 0
+(op 304 holds at 900 beside op 301 falling to 0); 900+36==936
+with an owned record restamped at dec_w 0 / dec_h 0 (op 297
+falls to 1 beside it: op 304 holds at 900) / nat_w 0 / nat_h 0
+(op 304 falls to 100 beside op 282 falling to 136); and
+64+72==136 in chrome with the owned record failed img 11
+nat 4x4 dec 2x6 and the background record at nat 6x3 dec 2x1;
+the failed separation — a failed owned record still weighs
+here at 900 while op 211 climbs to 2; the img_id separation —
+restamping img 0 / adopting img 77 moves nothing here; the dec
+separation — an owned record at dec 0x8 / 5x0 still weighs
+here at 900 while op 297 falls to 1 beside it).
+Probe-verified (probe-batch182.c/.log): fresh page 3 records
+(idx0/idx1 owned dom_dense 11/12, idx2 ownerless NONE_U32),
+chrome 2 records (idx0 owned 11, idx1 ownerless); op 304
+answers 0 (fallback) pre-fix and would answer 0/0 fresh,
+800/900 page and 64 chrome on the pinned stamps; companion ops
+pinned per record (112-118) and in aggregate (288=1/1,
+289=0/36/36/0/72, 290=0/24/24/0/8, 291=2/2/2/1,
+292=0/800/900/100/64, 293=0/160/244/84/48,
+294=0/0/1/0/1, 295=0/0/36/0/72, 296=0/0/24/0/8,
+297=0/1/2/1/1, 298=0/800/900/100/64, 299=0/160/244/84/48,
+300=0/0/1/1/0/1, 301=0/0/36/36/72, 302=0/0/24/0/8,
+303=0/1/2/1/1, 251=0/1/2/3/2/2, 252=0/1/2/3/2/2,
+211=0/1/2/1, 256=3/2/1/2);
+reset answers 0 with op 118 at-length 0 (never NONE_U32);
+reload re-registers the owned records unstamped at load.
+Fresh cores with the own304 titles: page 1590 /
+chrome 1495 (probe-batch182).
+Note: the fix is built on RED `8bf7c85`. Op 304 is the
+natural-charge twin closing the owned natural-gated natural
+pair after batch 181's owned natural-gated count (op 303) —
+this sum partitioning op 282 with op 301, the decoded-byte
+owned twin as the next cell; it is not a duplicate dec-gated
+cell. The judge is the new `ownnatb2` binary and Makefile rule
+(batch 179 fixture pattern) — `make multidoc-test` wiring
+included in the RED commit.
+Ops 0-303 untouched. No `__hk_*` prim (#19, grep-verified:
+0 matches for hokka_doc_state_op in host/js_prims.c).
+Wired into multidoc-test via the new rule (RED judge
+8bf7c85).
+
+Verified (Linux, base 8bf7c85 RED): RED pre-fix
+RESULT FAIL exit 1 (21 legs, judges-batch182a-red.log);
+ownnatb2 RESULT PASS (targeted);
+multidoc-test PASS (165 RESULT PASS legs incl.
+ownnatb2 + core_snapshot, 0 FAIL;
+dom `afd8f0618564a522`, scene `4ca1509b333d7406`, sem
+`efd68a939062bed7` unchanged);
+prior family re-runs PASS (bgnatb/bgnatc/bgdecb/
+bgdecnat/bgdecdec/bgdecc/ownnatc/owndecdec/owndecnat/
+owndecc/owndecb/ownnatb/ownimgcnt/bgimgcnt/totaldecc/
+totaldecb/totaldecnatb/totalnatnatb);
+v8-judge ALL V0 REAL-V8 JUDGES PASSED (worktree-local
+CARGO_TARGET_DIR=build/cargo-local rebuild);
+page-click exit 0 (CLICKED OK); form-input ALL PASS;
+pointer-selection RESULT: all checks passed;
+citations PASS (2370 verified);
+regression_gate --help exit 0 + --self-test PASS;
+WPT url (--hokka-only) 912/915, 3 failed, 0 crashed/timed_out
+(identical to batch181 modulo duration/time).
+Full regression_gate not re-run (pre-existing m2_net denial
+failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch182*.log. #206 stays OPEN.
+Not pushed to main.
+
+Raw logs: raw/judges-batch182a-red.log,
+raw/judges-batch182-ownnatb2.log,
+raw/judges-batch182-multidoc.log,
+raw/judges-batch182-v8.log,
+raw/judges-batch182-pageclick.log, raw/judges-batch182-forminput.log,
+raw/judges-batch182-pointersel.log, raw/judges-batch182-citations.log,
+raw/judges-batch182-rg-help.log, raw/judges-batch182-rg-selftest.log,
+raw/judges-batch182-wpt.log, raw/judges-batch182-wpt.json,
+raw/judges-batch182-wpt.html, raw/run-batch182.log,
+raw/probe-batch182.c/log, raw/run-batch182.py,
+raw/gen-batch182.py, raw/gen-batch182-main.py,
+raw/buildprobe-batch182.py, raw/gh-comment182.py.
+raw/judges-batch182-<family>.log (18 prior-family re-runs).
