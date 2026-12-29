@@ -1,0 +1,5 @@
+FAIL page idx2 bg failed img77: op 332 page 24 (failed bg record with img_id weighs here by decoded bytes; op 314 weighs 24, op 331 weighs 36, op 330 counts 1, op 229 weighs 108), partition 24+84==108
+FAIL chrome idx0 failed img11 nat4x4 dec2x6 + idx1 bg failed img5 nat6x3 dec2x1: op 332 chrome 8 (failed bg record with img_id weighs here by decoded bytes; op 314 chrome 8, op 331 chrome 72, op 330 chrome 1, op 229 chrome 56), op 332 page 0 still, partition 8+48==56 chrome
+FAIL chrome stamps: op 253 pinned 2, op 118 NONE_U32 on chrome idx1 still
+RESULT FAIL
+exit:1
