@@ -1,0 +1,22 @@
+FAIL page idx0 owned adopted img7 nat20x10 dec5x8: op 309 page 1 (adopted owned record counts here; op 306 holds 0 beside it), op 253 pinned 1, partition 1+0==1
+FAIL page idx1 owned failed img9 nat5x5 dec3x7: op 309 page 2 (failed owned record still counts here; no failed term), op 253 pinned 2, op 211 pinned 1, partition 2+0==2
+FAIL page idx2 bg failed img0 nat9x1 dec2x3: op 309 page 2 still (bg record never counts here; op 306 climbs to 1 beside it), op 253 pinned 3, partition 2+1==3
+FAIL page idx1 restamped img0: op 309 page 2 still (img_id stamps move nothing here), partition 2+1==3
+FAIL page idx2 bg adopted img77 not-failed: op 309 page 2 still (adopted bg record never counts here), partition 2+1==3
+FAIL page idx2 bg failed img0 nat9x1 dec0x3: op 309 page 2 still (bg dec stamps move nothing here; op 306 falls to 0 beside it, op 300 holds at 1), partition 2+0==2
+FAIL page idx2 bg failed img0 nat9x1 dec2x0: op 309 page 2 still (bg dec_h stamps move nothing here; op 300 holds at 1)
+FAIL page idx2 bg failed img0 nat0x1 dec2x3: op 309 page 2 still (bg nat stamps move nothing here; op 288 holds at 1, op 294 holds at 1), partition 2+0==2
+FAIL page idx2 bg failed img0 nat9x0 dec2x3: op 309 page 2 still (bg nat_h stamps move nothing here)
+FAIL page idx2 bg restored nat9x1 dec2x3: op 309 page 2 still, op 306 pinned 1 beside it, op 289 pinned 36
+FAIL page idx0 owned img7 nat20x10 dec0x8: op 309 page 1 (dec gate drops the owned record here; op 303 holds at 2 beside it, op 306 holds at 1), partition 1+1==2
+FAIL page idx0 owned img7 nat20x10 dec5x0: op 309 page 1 still (dec_h gate drops beside op 253; op 303 holds at 2)
+FAIL page idx0 owned restored nat20x10 dec5x8: op 309 page 2 restored
+FAIL page idx0 owned img7 nat0x10 dec5x8: op 309 page 1 (nat gate drops the owned record here; op 297 holds at 2 beside it), partition 1+1==2
+FAIL page idx0 owned img7 nat20x0 dec5x8: op 309 page 1 still (nat_h gate drops beside op 253; op 297 holds at 2)
+FAIL page idx0 owned restored2 nat20x10 dec5x8: op 309 page 2 still, op 253 pinned 3
+FAIL chrome idx0 failed img11 nat4x4 dec2x6 + idx1 bg not-failed img0 nat6x3 dec2x1: op 309 chrome 1 / page 2 still, partition 1+1==2 chrome / 2+1==3 page
+FAIL chrome stamps: op 253 pinned 2, op 118 NONE_U32 on chrome idx1 still
+FAIL out-of-range stamp moves nothing; op 309 ignores arg1/arg2/arg_bytes (2/1); unknown doc answers 0
+FAIL page reset: op 309 page 0 (records cleared outright), chrome 1 still; closed-document op 118 answers 0 not NONE_U32
+FAIL page reload: op 309 page 0 restored (records re-registered unstamped at load), partition 0+0==0
+RESULT FAIL
