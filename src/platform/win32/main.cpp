@@ -4584,6 +4584,17 @@ static void CALLBACK run_panel_bench(HWND, UINT, UINT_PTR id, DWORD) {
     PostMessageW(g_app.main_hwnd, WM_CLOSE, 0, 0);
 }
 
+// Tears down shared Goose runtime state on every early-exit path from
+// wWinMain: detaches the network observer, destroys DevTools, then exits
+// the Goose runtime. Every headless mode plus the normal message-loop
+// exit shares this exact sequence (#283 extraction, behavior unchanged).
+static void shutdown_goose_runtime() {
+    hokka_net_set_observer(nullptr, nullptr);
+    hokka_devtools_destroy(g_app.dt);
+    g_app.dt = nullptr;
+    goose_exit();
+}
+
 int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     init_stdio_handles();
@@ -4755,63 +4766,42 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
     if (print_version_requested) {
         std::fprintf(stdout, "Hokka %s\n", HOKKA_VERSION_STRING);
         std::fflush(stdout);
-        hokka_net_set_observer(nullptr, nullptr);
-        hokka_devtools_destroy(g_app.dt);
-        g_app.dt = nullptr;
-        goose_exit();
+        shutdown_goose_runtime();
         return 0;
     }
 
     if (!smoke_path.empty()) {
         int rc = run_smoke_check(smoke_path);
-        hokka_net_set_observer(nullptr, nullptr);
-        hokka_devtools_destroy(g_app.dt);
-        g_app.dt = nullptr;
-        goose_exit();
+        shutdown_goose_runtime();
         return rc;
     }
 
     if (!register_window_classes(hinst)) {
-        hokka_net_set_observer(nullptr, nullptr);
-        hokka_devtools_destroy(g_app.dt);
-        g_app.dt = nullptr;
-        goose_exit();
+        shutdown_goose_runtime();
         return 1;
     }
 
     if (!tier_bench_prefix.empty()) {
         int rc = run_tier_bench(hinst, tier_bench_prefix);
-        hokka_net_set_observer(nullptr, nullptr);
-        hokka_devtools_destroy(g_app.dt);
-        g_app.dt = nullptr;
-        goose_exit();
+        shutdown_goose_runtime();
         return rc;
     }
 
     if (!probe_backend_path.empty()) {
         int rc = run_probe_backend(hinst, probe_backend_path);
-        hokka_net_set_observer(nullptr, nullptr);
-        hokka_devtools_destroy(g_app.dt);
-        g_app.dt = nullptr;
-        goose_exit();
+        shutdown_goose_runtime();
         return rc;
     }
 
     if (!capture_devtools_path.empty()) {
         int rc = run_capture_devtools(capture_devtools_path, g_app.initial_url);
-        hokka_net_set_observer(nullptr, nullptr);
-        hokka_devtools_destroy(g_app.dt);
-        g_app.dt = nullptr;
-        goose_exit();
+        shutdown_goose_runtime();
         return rc;
     }
 
     if (!screenshot_path.empty()) {
         int rc = run_screenshot(screenshot_path, g_app.initial_url);
-        hokka_net_set_observer(nullptr, nullptr);
-        hokka_devtools_destroy(g_app.dt);
-        g_app.dt = nullptr;
-        goose_exit();
+        shutdown_goose_runtime();
         return rc;
     }
 
@@ -4850,9 +4840,6 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
     }
 
     hokka_input_trace_close();
-    hokka_net_set_observer(nullptr, nullptr);
-    hokka_devtools_destroy(g_app.dt);
-    g_app.dt = nullptr;
-    goose_exit();
+    shutdown_goose_runtime();
     return static_cast<int>(msg.wParam);
 }
