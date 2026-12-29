@@ -1,0 +1,98 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 278,
+  "title": "[0.10.0][F2] Generate package and runtime versions from VERSION",
+  "change_kind": "nonvisual",
+  "base_sha": "341b6bb0c3b2d8dc0e7344ae3bb3f6705978d7a0",
+  "head_sha": "4207393545509705106a24d827e94c77c8a70b34",
+  "author": "antigravity",
+  "platform": {
+    "os": "Windows 11 build 10.0.26300",
+    "arch": "x86_64",
+    "runtime": "native",
+    "device": "AMD Ryzen 5 5600X 6-Core Processor"
+  },
+  "commands": [
+    "uv run --no-project python tools/gen_version.py --self-test",
+    "pwsh -NoProfile -ExecutionPolicy Bypass -File src/operating_systems/win32/build-windows-app.ps1",
+    "./build/Hokka.exe --version",
+    "uv run --no-project python tools/foundation_baseline.py capture --out build/f2-candidate/baseline-windows-x86_64.json --runs 20 --shots 5",
+    "uv run --no-project python tools/foundation_baseline.py compare docs/evidence/issue-277/baseline-windows-x86_64.json build/f2-candidate/baseline-windows-x86_64.json",
+    "uv run --no-project python tests/judges/evidence_contract.py docs/evidence/issue-278/manifest.json"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "tools/gen_version.py",
+        "sha256": "3057971ebc3a9fbe75ecaa4a7ac4cf542877f4b92449d658fac0583025ef1745"
+      },
+      {
+        "path": "tools/foundation_baseline.py",
+        "sha256": "7a1305658627d400c62945a6496799d2c84a723f4dbd4fca8e3fcb7181afc518"
+      },
+      {
+        "path": "tests/judges/evidence_contract.py",
+        "sha256": "6009e1725159d8490fc12c8d7a038c65d51bf49fb34ddc01cd37fd8ea16f7bb5"
+      },
+      {
+        "path": "src/operating_systems/win32/build-windows-app.ps1",
+        "sha256": "633fa3cd82e08e79310c1549a9b8a6073c1927d6c886b2169a345c6e3097b1a8"
+      },
+      {
+        "path": "Makefile",
+        "sha256": "1a9e96ff3f0b5e5433b306a66edbfd08fd7639d5c02ff23f86df1c653e4eaeb9"
+      }
+    ],
+    "hash": "a55c8522b9ab671c1dc203ac0f56b73a381a499a492ef57be2dc534bc8bbdd7d"
+  },
+  "artifacts": [
+    {
+      "path": "RESULTS.md",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "11c9f5ff21228a4c68aaa120ca7c232f6003fc575b1089aa6cf833824b77d669",
+      "bytes": 3942
+    },
+    {
+      "path": "raw/gen-version-selftest.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "336ac258e6153d71d196e2b0d5c8dc33b42602b7d23bdc73d422c506bf58422a",
+      "bytes": 1119
+    },
+    {
+      "path": "raw/version-surface.txt",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "5b854e3cb29f27b88d490e8dd5fdfc2d75907faf02ea819eadb4f4aeba6bc95c",
+      "bytes": 926
+    },
+    {
+      "path": "raw/f1-compare.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "92aafd408b76fcd1a2103a036373df9b248d1997853c98357f6e95b8c6d2ddee",
+      "bytes": 61
+    }
+  ],
+  "tests": {
+    "changed": false
+  },
+  "review": {
+    "verdict": "PASS",
+    "reviewer": "muse-ember-independent-reviewer",
+    "reviewer_session": "f2-278-muse-ember-4207393",
+    "independent_of_author": true,
+    "permissions": "read-only",
+    "base_sha": "341b6bb0c3b2d8dc0e7344ae3bb3f6705978d7a0",
+    "head_sha": "4207393545509705106a24d827e94c77c8a70b34",
+    "gate_hash": "a55c8522b9ab671c1dc203ac0f56b73a381a499a492ef57be2dc534bc8bbdd7d",
+    "evidence_sha256": "a0f550a00bd13363bce5a551bd0c052a9ec9086576159e893c0d6fbe2d0d03c0",
+    "vision_read": [],
+    "reviewed_at": "2026-12-29T12:13:01Z"
+  }
+}

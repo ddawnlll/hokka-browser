@@ -79,6 +79,7 @@
 #include <vector>
 
 #include "hokka_core.h"
+#include "hokka_version.h"  // generated from VERSION by tools/gen_version.py (#278)
 #include "hokka_theme.h"
 #include "hokka_ui.h"
 #include "javascript/js_abi.h"
@@ -4655,9 +4656,12 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
     std::wstring capture_devtools_path;
     std::wstring probe_backend_path;
     std::wstring tier_bench_prefix;
+    bool print_version_requested = false;
     for (size_t i = 1; i < utf8_args.size(); i++) {
         const std::string &a = utf8_args[i];
-        if (a == "--smoke-check" && i + 1 < utf8_args.size()) {
+        if (a == "--version") {
+            print_version_requested = true;
+        } else if (a == "--smoke-check" && i + 1 < utf8_args.size()) {
             smoke_path = utf8_to_wide(utf8_args[++i]);
         } else if (a == "--screenshot" && i + 1 < utf8_args.size()) {
             screenshot_path = utf8_to_wide(utf8_args[++i]);
@@ -4745,6 +4749,17 @@ int WINAPI wWinMain(HINSTANCE hinst, HINSTANCE, PWSTR, int nCmdShow) {
     } else {
         hokka_js_init();
         hokka_js_set_fetch_callback(win_v8_fetch, win_v8_fetch_free);
+    }
+
+    // Version output comes from the generated header, never a literal (#278).
+    if (print_version_requested) {
+        std::fprintf(stdout, "Hokka %s\n", HOKKA_VERSION_STRING);
+        std::fflush(stdout);
+        hokka_net_set_observer(nullptr, nullptr);
+        hokka_devtools_destroy(g_app.dt);
+        g_app.dt = nullptr;
+        goose_exit();
+        return 0;
     }
 
     if (!smoke_path.empty()) {

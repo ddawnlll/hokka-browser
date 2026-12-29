@@ -26,11 +26,14 @@
 //   - TLS verification is never disabled (curl VERIFYPEER/VERIFYHOST on Unix;
 //     WinHTTP's default Schannel certificate validation on Windows).
 //   - Observer callbacks are strictly leaf C and never call Goose [M:Y8].
+//   - The User-Agent product token comes from hokka_version.h, generated
+//     from the VERSION file by tools/gen_version.py (#278).
 //
 // MONOGRAPH   [M:M2] [M:Y8] [M:0.5.2§4.1] [M:0.5.2§12.1]
 // ============================================================================
 
 #include "networking/broker.h"
+#include "hokka_version.h"  // generated from VERSION by tools/gen_version.py (#278)
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -409,7 +412,7 @@ static HokkaFetchResult net_fetch_ex_unix(const HokkaFetchRequest *req,
     struct curl_slist *hdr_list = NULL;
 
     curl_easy_setopt(curl, CURLOPT_URL, url);
-    curl_easy_setopt(curl, CURLOPT_USERAGENT, "Hokka/0.6.0 (Goose; +https://github.com/ddawnlll/hokka-browser)");
+    curl_easy_setopt(curl, CURLOPT_USERAGENT, HOKKA_USER_AGENT_TOKEN);
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, req->redirect == HOKKA_REDIR_FOLLOW ? 1L : 0L);
     curl_easy_setopt(curl, CURLOPT_MAXREDIRS, 10L);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 15L);
@@ -863,7 +866,7 @@ static HokkaFetchResult net_fetch_ex_win(const HokkaFetchRequest *req,
 
     double t0 = qpc_now_us();
     HINTERNET session = WinHttpOpen(
-        L"Hokka/0.6.0 (Goose; +https://github.com/ddawnlll/hokka-browser)",
+        HOKKA_USER_AGENT_TOKEN_WIDE,
         WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!session) {
         snprintf(r.error, sizeof(r.error), "WinHttpOpen failed (%lu)", GetLastError());

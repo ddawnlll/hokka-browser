@@ -62,6 +62,7 @@
 #endif
 
 #include "hokka_core.h"
+#include "hokka_version.h"  // generated from VERSION by tools/gen_version.py (#278)
 #include "networking/broker.h"
 #include "rasterization/cpu/scene_painter.h"
 #include "developer_tools/core.h"
@@ -776,6 +777,7 @@ static void print_usage(void) {
     fprintf(stderr,
         "Hokka headless CLI (Goose core + libcurl network broker)\n"
         "Usage:\n"
+        "  hokka --version\n"
         "  hokka --dom <file-or-url> [--public-net]\n"
         "  hokka --scene <file-or-url> [--width N] [--public-net]\n"
         "  hokka --semantic <file-or-url> [--public-net]\n"
@@ -1152,6 +1154,12 @@ int main(int argc, char **argv) {
                blocked_read_passwd ? "true" : "false",
                blocked_write_tmp ? "true" : "false");
         return sandbox_applied && blocked_read_passwd && blocked_write_tmp ? 0 : 1;
+    }
+
+    // Version output comes from the generated header, never a literal (#278).
+    if (argc >= 2 && strcmp(argv[1], "--version") == 0) {
+        printf("Hokka %s\n", HOKKA_VERSION_STRING);
+        return 0;
     }
 
     if (argc < 3) {

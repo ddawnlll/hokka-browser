@@ -117,6 +117,17 @@ $(BUILD_DIR)/hokka_core.stamp: $(CORE_SRCS) toolchain/goose-version.txt
 $(BUILD_DIR)/hokka_core.c $(BUILD_DIR)/hokka_core.h: $(BUILD_DIR)/hokka_core.stamp
 	@:
 
+# Version header from VERSION (#278): re-run every build; the generator
+# rewrites build/hokka_version.h only when its content changes, so a
+# VERSION-only edit (or a new commit changing the build number) refreshes
+# consumers without spurious rebuilds.
+.PHONY: force-version-generation
+force-version-generation:
+
+$(BUILD_DIR)/hokka_version.h: force-version-generation VERSION tools/gen_version.py
+	@mkdir -p $(BUILD_DIR)
+	python3 tools/gen_version.py --out $@
+
 $(BUILD_DIR)/hokka_core.o: $(BUILD_DIR)/hokka_core.c
 	$(CC) -O2 $(IPA_SRA_FLAG) -c $< -o $@
 
@@ -171,10 +182,10 @@ cli: $(BUILD_DIR)/hokka
 CLI_OBJS := $(addprefix $(BUILD_DIR)/cli/,cli.o net_broker.o scene_painter.o devtools_core.o devtools_ui.o)
 
 # Every CLI object waits for the generated header, which some of them include.
-$(BUILD_DIR)/cli/cli.o: src/cli.c $(BUILD_DIR)/hokka_core.h
+$(BUILD_DIR)/cli/cli.o: src/cli.c $(BUILD_DIR)/hokka_core.h $(BUILD_DIR)/hokka_version.h
 	@mkdir -p $(BUILD_DIR)/cli
 	$(CC) $(CFLAGS) -MMD -MP $(SHAPER_CFLAGS) -DHOKKA_WITH_V8 -c $< -o $@
-$(BUILD_DIR)/cli/net_broker.o: src/networking/broker.c $(BUILD_DIR)/hokka_core.h
+$(BUILD_DIR)/cli/net_broker.o: src/networking/broker.c $(BUILD_DIR)/hokka_core.h $(BUILD_DIR)/hokka_version.h
 	@mkdir -p $(BUILD_DIR)/cli
 	$(CC) $(CFLAGS) -MMD -MP $(SHAPER_CFLAGS) -DHOKKA_WITH_V8 -c $< -o $@
 $(BUILD_DIR)/cli/scene_painter.o: src/rasterization/cpu/scene_painter.c $(BUILD_DIR)/hokka_core.h

@@ -31,7 +31,8 @@
 #   7. Copies wgpu_native.dll and tests/fixtures/welcome.html into build/, runs
 #      `build/Hokka.exe --smoke-check tests/fixtures/welcome.html` and the same
 #      with `--no-js` (no JS engine created [M:JS_ABI]) (unless
-#      -SkipSmokeTest is set), and packages build/Hokka-v0.7.3-windows-x64.zip
+#      -SkipSmokeTest is set), and packages build/Hokka-v<VERSION>-windows-x64.zip
+#      (VERSION generated from the VERSION file by tools/gen_version.py, #278)
 #      alongside its .sha256 file.
 #
 # WHERE
@@ -39,7 +40,7 @@
 #                                   ├──calls──▶ tools/install-goose.ps1
 #                                   ├──calls──▶ tools/install-v8.ps1
 #                                   ├──calls──▶ cargo build --release --lib
-#                                   └──emits──▶ build/Hokka-v0.7.3-windows-x64.zip
+#                                   └──emits──▶ build/Hokka-v<VERSION>-windows-x64.zip
 #
 # INVARIANTS
 #   - Every downloaded toolchain archive is SHA-256 verified before extraction;
@@ -209,6 +210,42 @@ if (-not $UsePrebuiltV8 -and -not (Get-Command cargo -ErrorAction SilentlyContin
     }
 }
 
+# 3b. Generate the version header and package variables from VERSION (#278).
+#     Fails closed on malformed VERSION or a mismatched release tag. The
+#     python3 Store shim on some hosts is inert, so probe candidates.
+$PythonCandidates = @(
+    @{ Exe = 'py'; Prefix = @('-3') },
+    @{ Exe = 'python3'; Prefix = @() },
+    @{ Exe = 'python'; Prefix = @() },
+    @{ Exe = 'uv'; Prefix = @('run', '--no-project', 'python') }
+)
+$PythonCommand = $null
+foreach ($candidate in $PythonCandidates) {
+    $resolved = Get-Command $candidate.Exe -ErrorAction SilentlyContinue
+    if (-not $resolved) { continue }
+    $probeArgs = $candidate.Prefix + @('--version')
+    $probeOutput = (& $candidate.Exe @probeArgs 2>&1 | Out-String)
+    if ($LASTEXITCODE -eq 0 -and $probeOutput -match 'Python 3\.') {
+        $PythonCommand = $candidate
+        break
+    }
+}
+if (-not $PythonCommand) {
+    throw 'No working Python 3 found (tried py, python3, python, uv) to generate the version header from VERSION.'
+}
+$VersionGen = Join-Path $RootDir 'tools\gen_version.py'
+$VersionGenArgs = $PythonCommand.Prefix + @($VersionGen, '--print-vars')
+$VersionOutput = (& $PythonCommand.Exe @VersionGenArgs | Out-String)
+if ($LASTEXITCODE -ne 0) {
+    throw "tools/gen_version.py failed (exit $LASTEXITCODE)"
+}
+$VersionVars = @{}
+foreach ($line in ($VersionOutput -split "`r?`n")) {
+    if ($line -match '^([^=]+)=(.*)$') { $VersionVars[$matches[1]] = $matches[2].Trim() }
+}
+$VersionFull = $VersionVars['HOKKA_VERSION_FULL']
+Write-Host "Version: $VersionFull (build $($VersionVars['HOKKA_VERSION_BUILD']))"
+
 # 4. Generate C core from Goose and build build/hokka_core.lib.
 New-Item -ItemType Directory -Force -Path $BuildDir | Out-Null
 $CoreH = Join-Path $BuildDir 'hokka_core.h'
@@ -352,6 +389,10 @@ Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'hokka_ui.cpp'), "/Fo$UiObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', $MainCpp, "/Fo$MainObj"))
 
+# Version resource from the generated header (#278), linked into Hokka.exe.
+$VersionRes = Join-Path $BuildDir 'hokka_version.res'
+Invoke-Native 'rc.exe' @('/nologo', "/I$BuildDir", "/fo$VersionRes", (Join-Path $WinDir 'hokka_version.rc'))
+
 $ExePath = Join-Path $BuildDir 'Hokka.exe'
 $MainSrc = Get-Content -LiteralPath $MainCpp -Raw
 $EntryFlag = '/ENTRY:wWinMainCRTStartup'
@@ -402,6 +443,7 @@ $LinkArgs = @(
     $RendererObj, $GpuHostObj, $GpuRingObj, $BackendObj, $PresentObj, $InputWinObj, $ShellInObj, $ChromeDocObj, $ChromeShellObj, $DtHtmlObj, $ChromeUiaObj, $L10nSettingsObj, $L10nDetectWinObj,
     $UiObj,
     $MainObj,
+    $VersionRes,
     $V8Lib,
     $CoreLib,
     $WgpuLib,
@@ -469,7 +511,7 @@ if (-not $SkipSmokeTest) {
     Invoke-Native $ExePath @('--smoke-check', (Join-Path $RootDir 'tests\fixtures\welcome.html'), '--no-js')
 }
 
-$ZipName = 'Hokka-v0.7.3-windows-x64.zip'
+$ZipName = "Hokka-v$VersionFull-windows-x64.zip"
 $ZipPath = Join-Path $BuildDir $ZipName
 $ShaPath = "$ZipPath.sha256"
 

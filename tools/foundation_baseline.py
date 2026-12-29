@@ -820,6 +820,18 @@ def compare_gates(baseline: dict, candidate: dict, breaches: list) -> None:
 def compare_baselines(baseline: dict, candidate: dict, baseline_path: Path, candidate_path: Path) -> list[str]:
     """Returns every breach of the frozen baseline found in the candidate."""
     breaches: list[str] = []
+    # The baseline's own tolerances must equal the frozen constants; a
+    # loosened tolerance block in the JSON is itself a breach (#277 W1).
+    expected_tolerances = {
+        "metric_relative_band": METRIC_RELATIVE_BAND,
+        "screenshot_max_differing_pixel_fraction": SCREENSHOT_MAX_DIFFERING_PIXEL_FRACTION,
+        "screenshot_max_mean_absolute_channel_delta": SCREENSHOT_MAX_MEAN_ABSOLUTE_CHANNEL_DELTA,
+    }
+    if baseline.get("tolerances") != expected_tolerances:
+        breaches.append(
+            f"tolerances: baseline block {baseline.get('tolerances')} "
+            f"differs from frozen constants {expected_tolerances}"
+        )
     compare_fixture_hashes(baseline, candidate, breaches)
     compare_abi_surface(baseline, candidate, breaches)
     compare_smoke_section(baseline, candidate, breaches)

@@ -1,0 +1,26 @@
+$ ./build/Hokka.exe --version
+Hokka 0.10.0-dev
+
+$ (Get-Item build/Hokka.exe).VersionInfo
+FileVersion=0.10.0-dev
+ProductVersion=0.10.0-dev
+FileVersionRaw=0.10.0.532
+ProductName=Hokka
+FileDescription=Hokka browser
+OriginalFilename=Hokka.exe
+
+$ ls build/Hokka-v*.zip
+build/Hokka-v0.10.0-dev-windows-x64.zip
+build/Hokka-v0.7.3-windows-x64.zip
+
+loopback User-Agent (local http server 127.0.0.1:8791, Hokka.exe --screenshot --url http://127.0.0.1:8791/):
+GET / UA=Hokka/0.10.0-dev (Goose; +https://github.com/ddawnlll/hokka-browser)
+
+$ uv run python tools/gen_version.py --version-file <disposable VERSION=0.10.0-rc.1> --print-vars
+HOKKA_VERSION_FULL=0.10.0-rc.1
+HOKKA_VERSION_CORE=0.10.0
+HOKKA_VERSION_BUILD=533
+
+$ uv run python tools/gen_version.py --version-file <disposable VERSION=not-a-version>
+error: build\f1probe\ver-refresh\VERSION: malformed version 'not-a-version'; expected MAJOR.MINOR.PATCH[-suffix]
+exit=1
