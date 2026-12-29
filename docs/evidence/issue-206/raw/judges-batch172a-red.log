@@ -1,0 +1,11 @@
+FAIL page idx2 bg failed img0 nat9x1 dec2x3: op 294 page 1 (failed record still counts here), op 251 pinned 3, partition 1+2==3
+FAIL page idx1 restamped img0: op 294 page 1 still (img_id stamps move nothing here), partition 1+2==3
+FAIL page idx2 bg adopted img77 not-failed: op 294 page 1 still (adopted bg record still counts here), partition 1+2==3
+FAIL page idx2 bg failed img0 nat0x1 dec2x3: op 294 page 1 restored (NO nat term gates this count; op 289 falls to 0 beside it), partition 1+2==3
+FAIL page idx2 bg restored nat9x1 dec2x3: op 294 page 1 still, op 289 pinned 36
+FAIL chrome idx0 failed img11 nat4x4 dec2x6 + idx1 bg not-failed img0 nat6x3 dec2x1: op 294 chrome 1 / page 1 still, partition 1+1==2 chrome / 1+2==3 page
+FAIL chrome stamps: op 251 pinned 2, op 118 NONE_U32 on chrome idx1 still
+FAIL out-of-range stamp moves nothing; op 294 ignores arg1/arg2/arg_bytes (1/1); unknown doc answers 0
+FAIL page reset: op 294 page 0 (records cleared outright), chrome 1 still; closed-document op 118 answers 0 not NONE_U32
+FAIL page reload: op 294 page 0 restored (bg record re-registered unstamped at load), partition 0+0==0
+RESULT FAIL
