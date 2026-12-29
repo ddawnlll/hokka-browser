@@ -1,5 +1,5 @@
 // ============================================================================
-// src/input/shell_input.c — Shared text/IME helpers and the canonical input trace
+// src/browser/input/shell_input.c — Shared text/IME helpers and the canonical input trace
 // ============================================================================
 //
 // WHY
@@ -21,7 +21,7 @@
 // MONOGRAPH   [M:SHELL_CONTRACT] [M:PORTABILITY] [M:Y8]
 // ============================================================================
 #define _CRT_SECURE_NO_WARNINGS   // MSVC: plain fopen is the portable choice here
-#include "input/shell_input.h"
+#include "browser/input/shell_input.h"
 
 #include <stdio.h>
 #include <string.h>

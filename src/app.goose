@@ -39,7 +39,7 @@ import engine.semantics.tree;
 import base.url;
 import engine.document.lifecycle;
 import base.localization.bridge;
-import input.pointer;
+import browser.input.pointer;
 import base.limits;
 import engine.html.tokenizer;
 import base.character_encoding.decoding;

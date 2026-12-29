@@ -49,7 +49,7 @@
 #include "hokka_core.h"
 #include "networking/broker.h"
 #include "javascript/js_abi.h"
-#include "input/page_pointer.h"
+#include "browser/input/page_pointer.h"
 #include "developer_tools/host.h"
 #include "engine/text/shaper.h"
 #include "engine/images/decoder.h"

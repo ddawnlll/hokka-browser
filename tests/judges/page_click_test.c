@@ -28,7 +28,7 @@
 #include <string.h>
 #include "hokka_core.h"
 #include "javascript/js_abi.h"
-#include "input/page_pointer.h"
+#include "browser/input/page_pointer.h"
 #include "browser/ui/ui_shell.h"
 #include "browser/ui/ui_document.h"
 

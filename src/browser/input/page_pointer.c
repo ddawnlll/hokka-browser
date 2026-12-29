@@ -1,5 +1,5 @@
 // ============================================================================
-// src/input/page_pointer.c — Portable pointer/selection state machine for shells
+// src/browser/input/page_pointer.c — Portable pointer/selection state machine for shells
 // ============================================================================
 //
 // WHY
@@ -26,7 +26,7 @@
 
 #include "hokka_core.h"
 #include "javascript/js_abi.h"
-#include "input/page_pointer.h"
+#include "browser/input/page_pointer.h"
 
 void hokka_page_pointer_reset(HokkaPagePointer *pt) {
     if (!pt) return;

@@ -65,7 +65,7 @@ CC="${CC:-cc}"
     "$ROOT_DIR/src/browser/ui/ui_shell.c" \
     "$ROOT_DIR/src/developer_tools/host.c" \
     "$ROOT_DIR/src/browser/ui/page_menu.c" \
-    "$ROOT_DIR/src/input/page_pointer.c" \
+    "$ROOT_DIR/src/browser/input/page_pointer.c" \
     "$ROOT_DIR/src/base/localization/settings.c" \
     "$ROOT_DIR/src/operating_systems/posix/locale_detect.c" \
     "$BUILD_DIR/libhokka_v8.a" \

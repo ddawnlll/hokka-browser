@@ -22,7 +22,7 @@
 #      when set (skipping Cargo), producing build/hokka_v8.lib. Cargo's
 #      src/javascript/v8_host/build.rs compiles the shared JS primitives
 #      src/javascript/primitives.c into that library [M:JS_ABI].
-#   6. Compiles src/networking/broker.c, src/render/rasterization/cpu/scene_painter.c, src/input/page_pointer.c, src/developer_tools/{core,host}.c,
+#   6. Compiles src/networking/broker.c, src/render/rasterization/cpu/scene_painter.c, src/browser/input/page_pointer.c, src/developer_tools/{core,host}.c,
 #      src/developer_tools/ui.c, src/render/gpu/{backend,wgpu_present}.c and
 #      src/operating_systems/win32/{devtools_win,wgpu_renderer,gpu_host,gpu_canvas_ring,hokka_ui,main}.cpp
 #      (gpu_host: on-demand GPU owner and --gpu-process helper), then links
@@ -367,7 +367,7 @@ $L10nDetectWinObj = Join-Path $BuildDir 'l10n_detect_win.obj'
 
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'networking\broker.c'), "/Fo$NetObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'render\rasterization\cpu\scene_painter.c'), "/Fo$PainterObj"))
-Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'input\page_pointer.c'), "/Fo$PointerObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'browser\input\page_pointer.c'), "/Fo$PointerObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'developer_tools\core.c'), "/Fo$DtCoreObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'developer_tools\ui.c'), "/Fo$DtUiObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'developer_tools\host.c'), "/Fo$DtHostObj"))
@@ -381,7 +381,7 @@ Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $Incl
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'developer_tools\html_view.c'), "/Fo$DtHtmlObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'browser_uia.cpp'), "/Fo$BrowserUiUiaObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'input_win.c'), "/Fo$InputWinObj"))
-Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'input\shell_input.c'), "/Fo$ShellInObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'browser\input\shell_input.c'), "/Fo$ShellInObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'devtools_win.cpp'), "/Fo$DtWinObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'wgpu_renderer.cpp'), "/Fo$RendererObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'gpu_host.cpp'), "/Fo$GpuHostObj"))

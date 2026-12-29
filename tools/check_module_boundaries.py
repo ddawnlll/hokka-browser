@@ -59,7 +59,6 @@ DIRECTORY_CLASSES = {
     "engine": "engine",
     "render": "render",
     "browser": "browser",
-    "input": "browser",
     "operating_systems": "platform",
     "networking": "services",
     "javascript": "services",
@@ -548,7 +547,7 @@ def run_self_test() -> int:
         {
             "src/app.goose": "// entry fixture\n",
             "src/operating_systems/win32/adapter.cpp": "#include <windows.h>\nint adapter_anchor;\n",
-            "src/input/shell_input.h": '#include "operating_systems/platform_abi.h"\n',
+            "src/browser/input/shell_input.h": '#include "operating_systems/platform_abi.h"\n',
         },
         [],
         rejected=False,

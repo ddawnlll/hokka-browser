@@ -49,7 +49,7 @@
 
 import engine.document.types;
 import engine.dom.tree;
-import input.pointer;
+import browser.input.pointer;
 import base.url;
 import engine.layout.engine;
 import engine.css.cascade;

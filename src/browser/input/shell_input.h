@@ -1,5 +1,5 @@
 // ============================================================================
-// src/input/shell_input.h — Shared helpers for the shell input contract (#196)
+// src/browser/input/shell_input.h — Shared helpers for the shell input contract (#196)
 // ============================================================================
 //
 // WHY

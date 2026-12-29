@@ -1,5 +1,5 @@
 // ============================================================================
-// src/input/pointer.goose — Pointer hover, cursor kind and text selection
+// src/browser/input/pointer.goose — Pointer hover, cursor kind and text selection
 // ============================================================================
 //
 // WHY

@@ -12,7 +12,7 @@
 #include <string.h>
 
 #include "input_win.h"
-#include "input/shell_input.h"
+#include "browser/input/shell_input.h"
 
 // HID usages of the modifier keys (USB HID Usage Tables, keyboard page).
 #define HID_LCTRL  0xE0u

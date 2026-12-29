@@ -1,5 +1,5 @@
 // ============================================================================
-// src/input/page_pointer.h — Portable pointer/selection state machine for shells
+// src/browser/input/page_pointer.h — Portable pointer/selection state machine for shells
 // ============================================================================
 //
 // WHY

@@ -67,7 +67,7 @@
 
 #include "developer_tools/core.h"
 #include "developer_tools/host.h"
-#include "input/page_pointer.h"
+#include "browser/input/page_pointer.h"
 #include "developer_tools/ui.h"
 #include "developer_tools/html_view.h"
 #include "browser/ui/ui_shell.h"

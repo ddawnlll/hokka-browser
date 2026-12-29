@@ -250,9 +250,9 @@ $(BUILD_DIR)/memory_history_test: tests/judges/memory_history_test.c src/operati
 pointer-selection-test: $(BUILD_DIR)/pointer_selection_test
 	./$(BUILD_DIR)/pointer_selection_test
 
-$(BUILD_DIR)/pointer_selection_test: tests/judges/pointer_selection_judge.c src/input/page_pointer.c src/input/page_pointer.h $(BUILD_DIR)/libhokka_core.a
+$(BUILD_DIR)/pointer_selection_test: tests/judges/pointer_selection_judge.c src/browser/input/page_pointer.c src/browser/input/page_pointer.h $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
-	$(CC) $(CFLAGS) tests/judges/pointer_selection_judge.c src/input/page_pointer.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/pointer_selection_test
+	$(CC) $(CFLAGS) tests/judges/pointer_selection_judge.c src/browser/input/page_pointer.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/pointer_selection_test
 
 entities-test: core
 	@python3 -c 'import shutil, pathlib; src_root = pathlib.Path("src"); d = pathlib.Path("$(BUILD_DIR)/entities_test_src"); shutil.rmtree(d, ignore_errors=True); [d.joinpath(p.relative_to(src_root)).parent.mkdir(parents=True, exist_ok=True) for p in src_root.rglob("*.goose")]; [shutil.copy(p, d.joinpath(p.relative_to(src_root))) for p in src_root.rglob("*.goose")]; shutil.copy("tests/unit/html/entities_test.goose", d/"entities_test.goose")'  # stage every module at any depth so moves cannot strand staging (#279)
@@ -284,9 +284,9 @@ $(BUILD_DIR)/form_input_test: tests/judges/form_input_judge.c $(BUILD_DIR)/libho
 page-click-test: $(BUILD_DIR)/page_click_test
 	./$(BUILD_DIR)/page_click_test
 
-$(BUILD_DIR)/page_click_test: tests/judges/page_click_test.c src/input/page_pointer.c src/input/page_pointer.h src/browser/ui/ui_shell.c src/browser/ui/ui_document.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a
+$(BUILD_DIR)/page_click_test: tests/judges/page_click_test.c src/browser/input/page_pointer.c src/browser/input/page_pointer.h src/browser/ui/ui_shell.c src/browser/ui/ui_document.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
-	$(CC) -O1 -g -Wall -Wextra -DHOKKA_WITH_V8 -I$(BUILD_DIR) -Isrc -Idependencies/wgpu_native/include tests/judges/page_click_test.c src/input/page_pointer.c src/browser/ui/ui_shell.c src/browser/ui/ui_document.c src/base/localization/settings.c src/operating_systems/posix/locale_detect.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $(BUILD_DIR)/page_click_test
+	$(CC) -O1 -g -Wall -Wextra -DHOKKA_WITH_V8 -I$(BUILD_DIR) -Isrc -Idependencies/wgpu_native/include tests/judges/page_click_test.c src/browser/input/page_pointer.c src/browser/ui/ui_shell.c src/browser/ui/ui_document.c src/base/localization/settings.c src/operating_systems/posix/locale_detect.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $(BUILD_DIR)/page_click_test
 
 image-transient-test: core
 	$(CC) -O1 -g -fsanitize=address,undefined -Wall -Wextra $(IMAGE_CFLAGS) -Isrc tests/judges/image_transient_test.c src/engine/images/decoder.c $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -lpthread -o $(BUILD_DIR)/image_transient_test
