@@ -7,14 +7,14 @@
   WHAT   The toolbar strip: back, forward, reload, home, the address and the
          memory button; below it the memory panel (#198), whose rows the host
          fills into #mem from the same tab/ledger data the native panel uses.
-         Commands are declarative (data-hokka-cmd); the host maps them through
-         an allowlist in host/chrome_doc.c. No script: works on --no-js.
+         Commands are declarative (data-hokka-command); the host maps them through
+         an allowlist in src/browser/ui/ui_document.c. No script: works on --no-js.
   A11Y   Controls carry role/aria-label; panel text sits in p/li so Semantic
          IR names it, and platform bridges read it from there (#198).
   WHERE  Bundled into the binary at build time; loaded only into the chrome
          engine (hokka_doc_select(1)), never fetched (hokka: is not a network
          scheme), never reachable from a page. {{semantic.id}} tokens are
-         substituted from the catalog at load time (host/chrome_doc.c), so
+         substituted from the catalog at load time (src/browser/ui/ui_document.c), so
          this strip follows the active locale like every other surface.
 -->
 <html lang="{{app.locale_tag}}">
@@ -46,12 +46,12 @@
 </head>
 <body>
 <nav>
-  <span class="cmd" role="button" aria-label="{{chrome.back}}" data-hokka-cmd="back">&#8592;</span>
-  <span class="cmd" role="button" aria-label="{{chrome.forward}}" data-hokka-cmd="forward">&#8594;</span>
-  <span class="cmd" role="button" aria-label="{{chrome.reload}}" data-hokka-cmd="reload">&#8635;</span>
-  <span class="cmd" role="button" aria-label="{{chrome.home}}" data-hokka-cmd="home">&#8962;</span>
+  <span class="cmd" role="button" aria-label="{{chrome.back}}" data-hokka-command="back">&#8592;</span>
+  <span class="cmd" role="button" aria-label="{{chrome.forward}}" data-hokka-command="forward">&#8594;</span>
+  <span class="cmd" role="button" aria-label="{{chrome.reload}}" data-hokka-command="reload">&#8635;</span>
+  <span class="cmd" role="button" aria-label="{{chrome.home}}" data-hokka-command="home">&#8962;</span>
   <p id="addr">about:blank</p>
-  <span class="cmd" id="memchip" role="button" data-hokka-cmd="memory">{{chrome.memory}}</span>
+  <span class="cmd" id="memchip" role="button" data-hokka-command="memory">{{chrome.memory}}</span>
 </nav>
 <section id="mem"></section>
 </body>

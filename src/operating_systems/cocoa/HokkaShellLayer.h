@@ -11,15 +11,15 @@
 //
 // WHAT
 //   - HokkaShellLayerView: flipped NSView that paints chrome Scene IR items
-//     below or above host/chrome_shell.c's over_first split with the page's
+//     below or above host/ui_shell.c's over_first split with the page's
 //     CoreGraphics scene painter, and turns clicks into allowlisted chrome
-//     commands (data-hokka-cmd, host/chrome_doc.c).
+//     commands (data-hokka-command, src/browser/ui/ui_document.c).
 //   - The front layer takes a point only when it holds a command or a flyout
 //     is open; everything else falls through to the canvas and DevTools input.
 //   - The back layer drags the window from the empty titlebar.
 //
 // WHERE
-//   macos/main.m ──owns──▶ HokkaShellLayerView ──calls──▶ hokka_chrome_shell_*
+//   macos/main.m ──owns──▶ HokkaShellLayerView ──calls──▶ hokka_ui_shell_*
 //                                              ──calls──▶ hokka_renderer_paint_chrome_range_cg
 //
 // INVARIANTS
@@ -33,13 +33,13 @@
 #pragma once
 
 #import <Cocoa/Cocoa.h>
-#include "browser_interface/chrome_document.h"
+#include "browser/ui/ui_document.h"
 
 @interface HokkaShellLayerView : NSView
 // YES: the floating layer above the page; NO: the frame below it.
 @property (nonatomic, assign) BOOL front;
 // Runs a chrome command the user clicked.
-@property (nonatomic, copy) void (^onCommand)(HokkaChromeCmd command, int32_t arg);
+@property (nonatomic, copy) void (^onCommand)(HokkaBrowserUiCmd command, int32_t arg);
 // True while a flyout is open, so the front layer takes every press.
 @property (nonatomic, copy) BOOL (^flyoutOpen)(void);
 // A press outside every command while a flyout is open: close it.

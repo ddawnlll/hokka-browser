@@ -1,12 +1,12 @@
 // ============================================================================
-// src/browser_interface/chrome_document.c — the privileged chrome document beside the page (#197)
+// src/browser/ui/ui_document.c — the privileged chrome document beside the page (#197)
 // ============================================================================
 //
-// WHY / WHAT / WHERE / INVARIANTS: see host/chrome_doc.h.
+// WHY / WHAT / WHERE / INVARIANTS: see src/browser/ui/ui_document.h.
 //
 // MONOGRAPH   [M:HOKKA_UI] [M:I9] [M:Y8]
 // ============================================================================
-#include "browser_interface/chrome_document.h"
+#include "browser/ui/ui_document.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,28 +21,28 @@
 static uint64_t g_mem_hash = 0;   // memory panel's view fingerprint now (0 = closed)
 
 // Allowlist of chrome commands. A name not listed here does nothing.
-static const struct { const char *name; HokkaChromeCmd cmd; } kCommands[] = {
-    { "back",    HOKKA_CHROME_CMD_BACK },
-    { "forward", HOKKA_CHROME_CMD_FORWARD },
-    { "reload",  HOKKA_CHROME_CMD_RELOAD },
-    { "home",    HOKKA_CHROME_CMD_HOME },
-    { "memory",  HOKKA_CHROME_CMD_MEMORY },
-    { "sleep-background", HOKKA_CHROME_CMD_SLEEP_BACKGROUND },
-    { "tab",       HOKKA_CHROME_CMD_TAB },
-    { "new-tab",   HOKKA_CHROME_CMD_NEW_TAB },
-    { "settings",  HOKKA_CHROME_CMD_SETTINGS },
-    { "command",   HOKKA_CHROME_CMD_COMMAND },
-    { "cmd-row",   HOKKA_CHROME_CMD_COMMAND_ROW },
-    { "menu",      HOKKA_CHROME_CMD_MENU },
-    { "theme",     HOKKA_CHROME_CMD_THEME },
-    { "show-ir",   HOKKA_CHROME_CMD_SHOW_IR },
-    { "js-toggle", HOKKA_CHROME_CMD_JS_TOGGLE },
-    { "devtools",  HOKKA_CHROME_CMD_DEVTOOLS },
-    { "info-close", HOKKA_CHROME_CMD_INFO_CLOSE },
-    { "language", HOKKA_CHROME_CMD_LANGUAGE },
-    { "minimize",  HOKKA_CHROME_CMD_MINIMIZE },
-    { "maximize",  HOKKA_CHROME_CMD_MAXIMIZE },
-    { "close",     HOKKA_CHROME_CMD_CLOSE },
+static const struct { const char *name; HokkaBrowserUiCmd cmd; } kCommands[] = {
+    { "back",    HOKKA_BROWSER_UI_CMD_BACK },
+    { "forward", HOKKA_BROWSER_UI_CMD_FORWARD },
+    { "reload",  HOKKA_BROWSER_UI_CMD_RELOAD },
+    { "home",    HOKKA_BROWSER_UI_CMD_HOME },
+    { "memory",  HOKKA_BROWSER_UI_CMD_MEMORY },
+    { "sleep-background", HOKKA_BROWSER_UI_CMD_SLEEP_BACKGROUND },
+    { "tab",       HOKKA_BROWSER_UI_CMD_TAB },
+    { "new-tab",   HOKKA_BROWSER_UI_CMD_NEW_TAB },
+    { "settings",  HOKKA_BROWSER_UI_CMD_SETTINGS },
+    { "command",   HOKKA_BROWSER_UI_CMD_COMMAND },
+    { "cmd-row",   HOKKA_BROWSER_UI_CMD_COMMAND_ROW },
+    { "menu",      HOKKA_BROWSER_UI_CMD_MENU },
+    { "theme",     HOKKA_BROWSER_UI_CMD_THEME },
+    { "show-ir",   HOKKA_BROWSER_UI_CMD_SHOW_IR },
+    { "js-toggle", HOKKA_BROWSER_UI_CMD_JS_TOGGLE },
+    { "devtools",  HOKKA_BROWSER_UI_CMD_DEVTOOLS },
+    { "info-close", HOKKA_BROWSER_UI_CMD_INFO_CLOSE },
+    { "language", HOKKA_BROWSER_UI_CMD_LANGUAGE },
+    { "minimize",  HOKKA_BROWSER_UI_CMD_MINIMIZE },
+    { "maximize",  HOKKA_BROWSER_UI_CMD_MAXIMIZE },
+    { "close",     HOKKA_BROWSER_UI_CMD_CLOSE },
 };
 
 // Length of the command name in a "name" or "name:arg" value.
@@ -51,21 +51,21 @@ static int64_t cmd_name_len(const uint8_t *value, int64_t len) {
     return len;
 }
 
-// Maps a data-hokka-cmd value ("name" or "name:arg") to a command; unknown
+// Maps a data-hokka-command value ("name" or "name:arg") to a command; unknown
 // names are NONE.
-HokkaChromeCmd hokka_chrome_cmd_from_name(const uint8_t *name, int64_t len) {
-    if (!name || len <= 0) return HOKKA_CHROME_CMD_NONE;
+HokkaBrowserUiCmd hokka_browser_ui_cmd_from_name(const uint8_t *name, int64_t len) {
+    if (!name || len <= 0) return HOKKA_BROWSER_UI_CMD_NONE;
     len = cmd_name_len(name, len);
     for (size_t i = 0; i < sizeof(kCommands) / sizeof(kCommands[0]); i++) {
         size_t n = strlen(kCommands[i].name);
         if ((int64_t)n == len && memcmp(kCommands[i].name, name, n) == 0) return kCommands[i].cmd;
     }
-    return HOKKA_CHROME_CMD_NONE;
+    return HOKKA_BROWSER_UI_CMD_NONE;
 }
 
 // The integer after ':' in a "name:arg" value: optional '-' and up to 9
 // digits. Returns -1 when there is none or it is malformed.
-int32_t hokka_chrome_cmd_arg(const uint8_t *value, int64_t len) {
+int32_t hokka_browser_ui_cmd_arg(const uint8_t *value, int64_t len) {
     if (!value || len <= 0) return -1;
     int64_t i = cmd_name_len(value, len);
     if (i >= len) return -1;
@@ -86,11 +86,11 @@ static float strip_height(void) {
     return hokka_scene_count() > 0 ? hokka_content_height() : 0.0f;
 }
 
-// Loads `html` into the chrome engine at width `vw` (see chrome_doc.h).
+// Loads `html` into the chrome engine at width `vw` (see ui_document.h).
 // {{semantic.id}} tokens are substituted from the catalog first (#238),
 // so the bundled strip follows the active locale; unknown tokens and
 // the synthetic {{app.locale_tag}} viewport tag resolve gracefully.
-float hokka_chrome_doc_load(const uint8_t *html, size_t len, float vw) {
+float hokka_browser_ui_doc_load(const uint8_t *html, size_t len, float vw) {
     if (!html || len == 0) return 0.0f;
     uint32_t prev = hokka_doc_select(DOC_CHROME);
     hokka_doc_reset();
@@ -149,8 +149,8 @@ float hokka_chrome_doc_load(const uint8_t *html, size_t len, float vw) {
     return h;
 }
 
-// Re-lays out the chrome document at width `vw` (see chrome_doc.h).
-float hokka_chrome_doc_relayout(float vw) {
+// Re-lays out the chrome document at width `vw` (see ui_document.h).
+float hokka_browser_ui_doc_relayout(float vw) {
     uint32_t prev = hokka_doc_select(DOC_CHROME);
     hokka_layout(vw);
     float h = strip_height();
@@ -158,8 +158,8 @@ float hokka_chrome_doc_relayout(float vw) {
     return h;
 }
 
-// Shows `url` in the chrome's #addr element and re-lays out (see chrome_doc.h).
-void hokka_chrome_doc_set_address(const char *url, float vw) {
+// Shows `url` in the chrome's #addr element and re-lays out (see ui_document.h).
+void hokka_browser_ui_doc_set_address(const char *url, float vw) {
     if (!url) return;
     uint32_t prev = hokka_doc_select(DOC_CHROME);
     uint64_t addr = hokka_dom_get_by_id((sl_u8){ (uint8_t *)"addr", 4 });
@@ -170,18 +170,18 @@ void hokka_chrome_doc_set_address(const char *url, float vw) {
     hokka_doc_select(prev);
 }
 
-// Maps a hit at chrome coordinates to an allowlisted command (see chrome_doc.h).
-HokkaChromeCmd hokka_chrome_doc_command_at(float x, float y) {
+// Maps a hit at chrome coordinates to an allowlisted command (see ui_document.h).
+HokkaBrowserUiCmd hokka_browser_ui_doc_command_at(float x, float y) {
     uint32_t prev = hokka_doc_select(DOC_CHROME);
     int64_t len = 0;
-    const uint8_t *name = hokka_hit_test_attr(x, y, (sl_u8){ (uint8_t *)"data-hokka-cmd", 14 }, &len);
-    HokkaChromeCmd cmd = hokka_chrome_cmd_from_name(name, len);
+    const uint8_t *name = hokka_hit_test_attr(x, y, (sl_u8){ (uint8_t *)"data-hokka-command", 18 }, &len);  // length of "data-hokka-command"
+    HokkaBrowserUiCmd cmd = hokka_browser_ui_cmd_from_name(name, len);
     hokka_doc_select(prev);
     return cmd;
 }
 
 // Formats bytes like windows/hokka_theme.h hokka_win_format_mb (panel parity).
-void hokka_chrome_format_mb(uint64_t bytes, char *buf, size_t cap) {
+void hokka_browser_ui_format_mb(uint64_t bytes, char *buf, size_t cap) {
     if (!buf || cap == 0) return;
     double mb = (double)bytes / (1024.0 * 1024.0);
     if (mb >= 10.0)         snprintf(buf, cap, "%.0f MB", mb);
@@ -206,14 +206,14 @@ static uint64_t add_el(uint64_t parent, const char *tag, const char *cls, const 
 }
 
 // The why-line under a tab row; the same texts as the native panel.
-static const char *tab_why(const HokkaChromeMemTab *t) {
+static const char *tab_why(const HokkaBrowserUiMemTab *t) {
     if (t->active)                         return hokka_l10n_text(HOKKA_L10N_ID_CHROME_IN_FRONT_AWAKE);
-    if (t->state == HOKKA_CHROME_TAB_AWAKE) {
+    if (t->state == HOKKA_BROWSER_UI_TAB_AWAKE) {
         return t->live ? hokka_l10n_text(HOKKA_L10N_ID_CHROME_LIVE_KEPT_AWAKE)
                        : hokka_l10n_text(HOKKA_L10N_ID_CHROME_AWAKE);
     }
     if (t->reason && t->reason[0])         return t->reason;
-    if (t->state == HOKKA_CHROME_TAB_ASLEEP) return hokka_l10n_text(HOKKA_L10N_ID_CHROME_ASLEEP_SWITCHED);
+    if (t->state == HOKKA_BROWSER_UI_TAB_ASLEEP) return hokka_l10n_text(HOKKA_L10N_ID_CHROME_ASLEEP_SWITCHED);
     return hokka_l10n_text(HOKKA_L10N_ID_CHROME_ON_DISK_LONG_UNSEEN);
 }
 
@@ -230,18 +230,18 @@ static void trim_partial_utf8(char *s) {
 }
 
 // Builds one tab row <li> (name, MB, bar, why-line) under `panel`; `max_mb` scales the bar.
-static void add_tab_row(uint64_t panel, const HokkaChromeMemTab *t, uint32_t max_mb) {
+static void add_tab_row(uint64_t panel, const HokkaBrowserUiMemTab *t, uint32_t max_mb) {
     uint64_t row = add_el(panel, "li", "row", NULL);
     uint64_t head = add_el(row, "div", "head", NULL);
     char mb[32];
-    if (t->state == HOKKA_CHROME_TAB_ONDISK) snprintf(mb, sizeof mb, "%s", hokka_l10n_text(HOKKA_L10N_ID_CHROME_DISK_LABEL));
+    if (t->state == HOKKA_BROWSER_UI_TAB_ONDISK) snprintf(mb, sizeof mb, "%s", hokka_l10n_text(HOKKA_L10N_ID_CHROME_DISK_LABEL));
     else snprintf(mb, sizeof mb, "%u MB", (unsigned)t->mb);
     add_el(head, "span", "name", (t->title && t->title[0]) ? t->title : hokka_l10n_text(HOKKA_L10N_ID_WINDOW_UNTITLED_NEW_TAB));
     add_el(head, "span", "mb", mb);
 
     // Bar: share of the largest tab, at least 160 MB wide, as the native panel.
     uint64_t track = add_el(row, "div", "track", NULL);
-    if (t->state != HOKKA_CHROME_TAB_ONDISK && t->mb > 0) {
+    if (t->state != HOKKA_BROWSER_UI_TAB_ONDISK && t->mb > 0) {
         uint64_t fill = add_el(track, "div", t->active ? "fill on" : "fill", NULL);
         char style[48];
         double pct = 100.0 * (double)t->mb / (double)max_mb;
@@ -252,7 +252,7 @@ static void add_tab_row(uint64_t panel, const HokkaChromeMemTab *t, uint32_t max
 
     // Screen readers get "name, MB, why" with separators (content folding
     // would run the parts together).
-    char label[HOKKA_CHROME_A11Y_NAME];
+    char label[HOKKA_BROWSER_UI_A11Y_NAME];
     int n = snprintf(label, sizeof label, "%s, %s, %s",
                      (t->title && t->title[0]) ? t->title : hokka_l10n_text(HOKKA_L10N_ID_WINDOW_UNTITLED_NEW_TAB), mb, tab_why(t));
     if (n >= (int)sizeof label) trim_partial_utf8(label);
@@ -267,13 +267,13 @@ static uint64_t fnv(uint64_t h, const void *p, size_t n) {
 }
 
 // Fingerprint of everything the panel shows; 0 means closed.
-static uint64_t view_hash(const HokkaChromeMemView *v) {
+static uint64_t view_hash(const HokkaBrowserUiMemView *v) {
     if (!v) return 0;
     uint64_t h = fnv(1469598103934665603ULL, &v->used_bytes, sizeof v->used_bytes);
     h = fnv(h, &v->budget_bytes, sizeof v->budget_bytes);
     h = fnv(h, &v->tab_count, sizeof v->tab_count);
     for (int i = 0; i < v->tab_count; i++) {
-        const HokkaChromeMemTab *t = &v->tabs[i];
+        const HokkaBrowserUiMemTab *t = &v->tabs[i];
         h = fnv(h, &t->mb, sizeof t->mb);
         uint8_t flags[3] = { t->state, t->live, t->active };
         h = fnv(h, flags, sizeof flags);
@@ -286,13 +286,13 @@ static uint64_t view_hash(const HokkaChromeMemView *v) {
     return h | 1;   // never 0
 }
 
-// Fills or empties the memory panel and re-lays out (see chrome_doc.h).
+// Fills or empties the memory panel and re-lays out (see ui_document.h).
 // An unchanged view is a no-op beyond returning the strip height.
 // SKIP: rebuilt panel text and attributes append to the chrome engine's text
 // buffer, which nothing compacts yet (~1.4 KiB per rebuild, judges/memory_panel).
 // Unchanged views are not rebuilt; add text-buffer compaction to the core when
 // long sessions show it.
-float hokka_chrome_doc_show_memory(const HokkaChromeMemView *v, float vw) {
+float hokka_browser_ui_doc_show_memory(const HokkaBrowserUiMemView *v, float vw) {
     uint32_t prev = hokka_doc_select(DOC_CHROME);
     uint64_t want = view_hash(v);
     uint64_t mem = (want == g_mem_hash) ? 0 : hokka_dom_get_by_id(str_slice("mem"));
@@ -309,8 +309,8 @@ float hokka_chrome_doc_show_memory(const HokkaChromeMemView *v, float vw) {
             hokka_dom_set_attr(panel, str_slice("aria-label"), str_slice(hokka_l10n_text(HOKKA_L10N_ID_CHROME_MEMORY_PANEL_ACCESSIBLE)));
             add_el(panel, "h2", NULL, hokka_l10n_text(HOKKA_L10N_ID_CHROME_MEMORY_PANEL_TITLE));
             char used[32], bud[32], sub[96];
-            hokka_chrome_format_mb(v->used_bytes, used, sizeof used);
-            hokka_chrome_format_mb(v->budget_bytes ? v->budget_bytes : 1024ULL * 1024ULL * 1024ULL,
+            hokka_browser_ui_format_mb(v->used_bytes, used, sizeof used);
+            hokka_browser_ui_format_mb(v->budget_bytes ? v->budget_bytes : 1024ULL * 1024ULL * 1024ULL,
                                    bud, sizeof bud);
             {
                 HokkaL10nArg used_args[2];
@@ -333,7 +333,7 @@ float hokka_chrome_doc_show_memory(const HokkaChromeMemView *v, float vw) {
             for (int i = 0; i < v->tab_count; i++) add_tab_row(list, &v->tabs[i], max_mb);
             uint64_t btn = add_el(panel, "span", "sleep", hokka_l10n_text(HOKKA_L10N_ID_CHROME_SLEEP_BACKGROUND_NOW));
             hokka_dom_set_attr(btn, str_slice("role"), str_slice("button"));
-            hokka_dom_set_attr(btn, str_slice("data-hokka-cmd"), str_slice("sleep-background"));
+            hokka_dom_set_attr(btn, str_slice("data-hokka-command"), str_slice("sleep-background"));
         }
         hokka_recompute_and_layout(vw);
     }
@@ -354,13 +354,13 @@ static void copy_field(char *dst, size_t cap, const char *p, const char *end) {
     dst[n] = 0;
 }
 
-// Snapshots the chrome Semantic IR (see chrome_doc.h). Parses the core's
+// Snapshots the chrome Semantic IR (see ui_document.h). Parses the core's
 // tab-separated table: role, parent, x, y, w, h, focusable, cmd, name.
-int hokka_chrome_doc_a11y(HokkaChromeA11yNode *out, int cap) {
+int hokka_browser_ui_doc_a11y(HokkaBrowserUiA11yNode *out, int cap) {
     if (!out || cap <= 0) return 0;
     uint32_t prev = hokka_doc_select(DOC_CHROME);
     int64_t len = 0;
-    const char *t = (const char *)hokka_semantic_table(str_slice("data-hokka-cmd"), &len);
+    const char *t = (const char *)hokka_semantic_table(str_slice("data-hokka-command"), &len);
     const char *end = t + (len > 0 ? len : 0);
     int n = 0;
     while (t && t < end && n < cap) {
@@ -375,7 +375,7 @@ int hokka_chrome_doc_a11y(HokkaChromeA11yNode *out, int cap) {
             q++;
         }
         if (k == 9) {
-            HokkaChromeA11yNode *o = &out[n];
+            HokkaBrowserUiA11yNode *o = &out[n];
             memset(o, 0, sizeof *o);
             copy_field(o->role, sizeof o->role, f[0], f[1] - 1);
             o->parent = (int32_t)strtol(f[1], NULL, 10);
@@ -384,8 +384,8 @@ int hokka_chrome_doc_a11y(HokkaChromeA11yNode *out, int cap) {
             o->w = strtof(f[4], NULL);
             o->h = strtof(f[5], NULL);
             o->focusable = (uint8_t)(f[6][0] == '1');
-            o->cmd = hokka_chrome_cmd_from_name((const uint8_t *)f[7], (int64_t)(f[8] - 1 - f[7]));
-            o->arg = hokka_chrome_cmd_arg((const uint8_t *)f[7], (int64_t)(f[8] - 1 - f[7]));
+            o->cmd = hokka_browser_ui_cmd_from_name((const uint8_t *)f[7], (int64_t)(f[8] - 1 - f[7]));
+            o->arg = hokka_browser_ui_cmd_arg((const uint8_t *)f[7], (int64_t)(f[8] - 1 - f[7]));
             copy_field(o->name, sizeof o->name, f[8], eol);
             n++;
         }

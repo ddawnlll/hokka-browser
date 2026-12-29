@@ -29,8 +29,8 @@
 #include "hokka_core.h"
 #include "javascript/js_abi.h"
 #include "input/page_pointer.h"
-#include "browser_interface/chrome_shell.h"
-#include "browser_interface/chrome_document.h"
+#include "browser/ui/ui_shell.h"
+#include "browser/ui/ui_document.h"
 
 float hokka_measure_text_px(const uint8_t *utf8, int64_t len, float font_size,
                             uint32_t font_weight, uint8_t is_mono, uint8_t is_italic,
@@ -70,11 +70,11 @@ int main(void) {
     // internally, restores PAGE), then fire the trusted click.
     HokkaShellView view; memset(&view, 0, sizeof(view));
     view.width = 1024.0f; view.height = 640.0f; view.sidebar_visible = 1;
-    hokka_chrome_shell_place(&view, 0, 0.0f);
+    hokka_ui_shell_place(&view, 0, 0.0f);
     printf("page rect x=%.0f y=%.0f w=%.0f h=%.0f doc_cur(before show)=%u\n",
            (double)view.page_x, (double)view.page_y, (double)view.page_w, (double)view.page_h,
            hokka_doc_current());
-    hokka_chrome_shell_show(&view);
+    hokka_ui_shell_show(&view);
     printf("doc_cur(after show)=%u\n", hokka_doc_current());
     uint8_t fired = hokka_page_click_js(100.0f, 30.0f, 800.0f);
     printf("fired=%u\n", fired);

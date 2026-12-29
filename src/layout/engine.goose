@@ -3879,7 +3879,7 @@ fn layout_document(eng: Engine&, viewport_w: f32) -> u32 {
 
 // Hit-tests `(x, y)` against Scene IR in reverse paint order and returns the value
 // of attribute `name` on the hit element or its nearest ancestor that has it, or "".
-// Used by hosts to read declarative chrome commands (data-hokka-cmd) [M:HOKKA_UI].
+// Used by hosts to read declarative chrome commands (data-hokka-command) [M:HOKKA_UI].
 fn hit_test_attr(eng: Engine&, x: f32, y: f32, name: const u8[:]) -> const u8[:] {
     var i = eng.scene.len - 1;
     while i >= 0 {

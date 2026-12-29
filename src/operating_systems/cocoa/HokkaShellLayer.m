@@ -9,11 +9,11 @@
 
 #import "HokkaShellLayer.h"
 
-#include "browser_interface/chrome_shell.h"
+#include "browser/ui/ui_shell.h"
 #include "hokka_core.h"
 #include "wgpu_renderer.h"
 
-// Height of the titlebar the back layer drags the window by (chrome_shell.c).
+// Height of the titlebar the back layer drags the window by (ui_shell.c).
 static const CGFloat kShellTitlebarHeight = 48.0;
 
 @implementation HokkaShellLayerView
@@ -48,7 +48,7 @@ static const CGFloat kShellTitlebarHeight = 48.0;
     CGContextRef cg = [NSGraphicsContext currentContext].CGContext;
     if (!cg) return;
     float width = (float)self.bounds.size.width, height = (float)self.bounds.size.height;
-    uint32_t over_first = hokka_chrome_shell_over_first();
+    uint32_t over_first = hokka_ui_shell_over_first();
     if (self.front) {
         hokka_renderer_paint_chrome_range_cg(cg, width, height, over_first, UINT32_MAX, 0u);
         return;
@@ -60,9 +60,9 @@ static const CGFloat kShellTitlebarHeight = 48.0;
 }
 
 // The command under view point `point`, NONE when there is none.
-- (HokkaChromeCmd)commandAt:(NSPoint)point arg:(int32_t *)arg {
+- (HokkaBrowserUiCmd)commandAt:(NSPoint)point arg:(int32_t *)arg {
     *arg = -1;
-    return hokka_chrome_shell_command_at((float)point.x, (float)point.y, arg);
+    return hokka_ui_shell_command_at((float)point.x, (float)point.y, arg);
 }
 
 // Front: a point with a command, or any point while a flyout is open; the
@@ -73,7 +73,7 @@ static const CGFloat kShellTitlebarHeight = 48.0;
     if (self.flyoutOpen && self.flyoutOpen()) return self;
     int32_t arg = -1;
     NSPoint local = [self convertPoint:pointInSuperview fromView:self.superview];
-    return [self commandAt:local arg:&arg] != HOKKA_CHROME_CMD_NONE ? self : nil;
+    return [self commandAt:local arg:&arg] != HOKKA_BROWSER_UI_CMD_NONE ? self : nil;
 }
 
 // Runs the command under the press; else closes a flyout, or drags the
@@ -81,13 +81,13 @@ static const CGFloat kShellTitlebarHeight = 48.0;
 - (void)mouseDown:(NSEvent *)event {
     NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
     int32_t arg = -1;
-    HokkaChromeCmd command = [self commandAt:point arg:&arg];
-    if (command != HOKKA_CHROME_CMD_NONE) {
+    HokkaBrowserUiCmd command = [self commandAt:point arg:&arg];
+    if (command != HOKKA_BROWSER_UI_CMD_NONE) {
         if (self.onCommand) self.onCommand(command, arg);
         return;
     }
     if (self.flyoutOpen && self.flyoutOpen()) {
-        if (!hokka_chrome_shell_over_hit((float)point.x, (float)point.y) && self.onDismiss) self.onDismiss();
+        if (!hokka_ui_shell_over_hit((float)point.x, (float)point.y) && self.onDismiss) self.onDismiss();
         return;
     }
     if (!self.front && point.y < kShellTitlebarHeight) [self.window performWindowDragWithEvent:event];
@@ -96,7 +96,7 @@ static const CGFloat kShellTitlebarHeight = 48.0;
 // Moves the frame's :hover with the pointer.
 - (void)mouseMoved:(NSEvent *)event {
     NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
-    if (hokka_chrome_shell_hover((float)point.x, (float)point.y) && self.onHoverChange) self.onHoverChange();
+    if (hokka_ui_shell_hover((float)point.x, (float)point.y) && self.onHoverChange) self.onHoverChange();
 }
 
 // Rebuilds the frame when light / dark mode changes (only the back layer asks).
@@ -108,7 +108,7 @@ static const CGFloat kShellTitlebarHeight = 48.0;
 // Clears the frame's :hover when the pointer leaves the window.
 - (void)mouseExited:(NSEvent *)event {
     (void)event;
-    if (hokka_chrome_shell_hover(-1.0f, -1.0f) && self.onHoverChange) self.onHoverChange();
+    if (hokka_ui_shell_hover(-1.0f, -1.0f) && self.onHoverChange) self.onHoverChange();
 }
 
 @end

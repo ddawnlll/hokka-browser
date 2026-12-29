@@ -284,9 +284,9 @@ $(BUILD_DIR)/form_input_test: tests/judges/form_input_judge.c $(BUILD_DIR)/libho
 page-click-test: $(BUILD_DIR)/page_click_test
 	./$(BUILD_DIR)/page_click_test
 
-$(BUILD_DIR)/page_click_test: tests/judges/page_click_test.c src/input/page_pointer.c src/input/page_pointer.h src/browser_interface/chrome_shell.c src/browser_interface/chrome_document.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a
+$(BUILD_DIR)/page_click_test: tests/judges/page_click_test.c src/input/page_pointer.c src/input/page_pointer.h src/browser/ui/ui_shell.c src/browser/ui/ui_document.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
-	$(CC) -O1 -g -Wall -Wextra -DHOKKA_WITH_V8 -I$(BUILD_DIR) -Isrc -Idependencies/wgpu_native/include tests/judges/page_click_test.c src/input/page_pointer.c src/browser_interface/chrome_shell.c src/browser_interface/chrome_document.c src/localization/settings.c src/operating_systems/posix/locale_detect.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $(BUILD_DIR)/page_click_test
+	$(CC) -O1 -g -Wall -Wextra -DHOKKA_WITH_V8 -I$(BUILD_DIR) -Isrc -Idependencies/wgpu_native/include tests/judges/page_click_test.c src/input/page_pointer.c src/browser/ui/ui_shell.c src/browser/ui/ui_document.c src/localization/settings.c src/operating_systems/posix/locale_detect.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $(BUILD_DIR)/page_click_test
 
 image-transient-test: core
 	$(CC) -O1 -g -fsanitize=address,undefined -Wall -Wextra $(IMAGE_CFLAGS) -Isrc tests/judges/image_transient_test.c src/images/decoder.c $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -lpthread -o $(BUILD_DIR)/image_transient_test

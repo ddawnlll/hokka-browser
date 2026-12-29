@@ -311,7 +311,7 @@ fn hokka_hit_test_href__doc(eng: Engine&, x: f32, y: f32) -> const u8[:] {
 }
 
 // Returns attribute `name` of the element under `(x, y)` (or its nearest ancestor
-// carrying it) in the selected document, or "" — e.g. chrome's data-hokka-cmd.
+// carrying it) in the selected document, or "" — e.g. chrome's data-hokka-command.
 //
 // Called by   host input routing for the chrome document (#197).
 // Returns     a slice valid until the next Goose call; "" when nothing matches.

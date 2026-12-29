@@ -80,10 +80,10 @@ xcrun clang -isysroot "$SDK_PATH" -fobjc-arc -O2 -Wall -Wextra \
     "$ROOT_DIR/src/developer_tools/core.c" \
     "$ROOT_DIR/src/developer_tools/ui.c" \
     "$ROOT_DIR/src/developer_tools/html_view.c" \
-    "$ROOT_DIR/src/browser_interface/chrome_document.c" \
-    "$ROOT_DIR/src/browser_interface/chrome_shell.c" \
+    "$ROOT_DIR/src/browser/ui/ui_document.c" \
+    "$ROOT_DIR/src/browser/ui/ui_shell.c" \
     "$ROOT_DIR/src/developer_tools/host.c" \
-    "$ROOT_DIR/src/browser_interface/page_menu.c" \
+    "$ROOT_DIR/src/browser/ui/page_menu.c" \
     "$ROOT_DIR/src/compositing/ar_scc.c" \
     "$ROOT_DIR/src/compositing/damage.c" \
     "$ROOT_DIR/src/input/page_pointer.c" \

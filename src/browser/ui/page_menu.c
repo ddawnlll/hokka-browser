@@ -1,5 +1,5 @@
 // ============================================================================
-// src/browser_interface/page_menu.c — Page right-click menu and "save as", shared by every shell
+// src/browser/ui/page_menu.c — Page right-click menu and "save as", shared by every shell
 // ============================================================================
 //
 // WHY
@@ -18,7 +18,7 @@
 // MONOGRAPH   [M:Y8] [M:M2]
 // ============================================================================
 
-#include "browser_interface/page_menu.h"
+#include "browser/ui/page_menu.h"
 #include "networking/broker.h"
 #include "localization/localization.h"
 #include "localization/tables.h"

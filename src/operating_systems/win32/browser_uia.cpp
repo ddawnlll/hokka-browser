@@ -1,8 +1,8 @@
 // ============================================================================
-// src/operating_systems/win32/chrome_uia.cpp — UI Automation tree for the Hokka UI chrome (#198)
+// src/operating_systems/win32/browser_uia.cpp — UI Automation tree for the Hokka UI chrome (#198)
 // ============================================================================
 //
-// WHY / WHAT / WHERE / INVARIANTS: see windows/chrome_uia.h.
+// WHY / WHAT / WHERE / INVARIANTS: see windows/browser_uia.h.
 //
 // Shape: one shared State (snapshot + lock + generation), one Root provider
 // (the canvas HWND fragment root), and one Element provider per node index.
@@ -10,7 +10,7 @@
 //
 // MONOGRAPH   [M:HOKKA_UI] [M:SHELL_CONTRACT] [M:Y8]
 // ============================================================================
-#include "chrome_uia.h"
+#include "browser_uia.h"
 
 #include <ole2.h>
 #include <uiautomation.h>
@@ -26,7 +26,7 @@ struct UiaState {
     std::mutex lock;
     HWND canvas = nullptr;              // nullptr once destroyed
     UINT invoke_msg = 0;
-    std::vector<HokkaChromeA11yNode> nodes;
+    std::vector<HokkaBrowserUiA11yNode> nodes;
     float scale = 1.0f;
     unsigned generation = 1;            // bumped on every snapshot
     IRawElementProviderSimple *root = nullptr;
@@ -62,7 +62,7 @@ static BSTR bstr_from_utf8(const char *s) {
 // Screen rectangle of node `i` (lock held); zero rect when it paints nothing.
 static UiaRect screen_rect(UiaState &st, int i) {
     UiaRect r = {};
-    const HokkaChromeA11yNode &n = st.nodes[static_cast<size_t>(i)];
+    const HokkaBrowserUiA11yNode &n = st.nodes[static_cast<size_t>(i)];
     if (!st.canvas || n.w <= 0.0f || n.h <= 0.0f) return r;
     POINT o = { 0, 0 };
     ClientToScreen(st.canvas, &o);
@@ -211,7 +211,7 @@ public:
         *o = nullptr;
         std::lock_guard<std::mutex> g(st_->lock);
         if (!live()) return UIA_E_ELEMENTNOTAVAILABLE;
-        if (id == UIA_InvokePatternId && node().cmd != HOKKA_CHROME_CMD_NONE) {
+        if (id == UIA_InvokePatternId && node().cmd != HOKKA_BROWSER_UI_CMD_NONE) {
             *o = static_cast<IInvokeProvider *>(this);
             AddRef();
         }
@@ -221,7 +221,7 @@ public:
         v->vt = VT_EMPTY;
         std::lock_guard<std::mutex> g(st_->lock);
         if (!live()) return UIA_E_ELEMENTNOTAVAILABLE;
-        const HokkaChromeA11yNode &n = node();
+        const HokkaBrowserUiA11yNode &n = node();
         switch (id) {
             case UIA_NamePropertyId:
                 v->vt = VT_BSTR; v->bstrVal = bstr_from_utf8(n.name); break;
@@ -303,8 +303,8 @@ public:
     HRESULT STDMETHODCALLTYPE Invoke() override {
         std::lock_guard<std::mutex> g(st_->lock);
         if (!live()) return UIA_E_ELEMENTNOTAVAILABLE;
-        HokkaChromeCmd cmd = node().cmd;
-        if (cmd == HOKKA_CHROME_CMD_NONE) return UIA_E_INVALIDOPERATION;
+        HokkaBrowserUiCmd cmd = node().cmd;
+        if (cmd == HOKKA_BROWSER_UI_CMD_NONE) return UIA_E_INVALIDOPERATION;
         PostMessageW(st_->canvas, st_->invoke_msg, static_cast<WPARAM>(cmd),
                      static_cast<LPARAM>(node().arg));
         return S_OK;
@@ -315,8 +315,8 @@ private:
     bool live() const {
         return st_->canvas && gen_ == st_->generation && idx_ < static_cast<int>(st_->nodes.size());
     }
-    const HokkaChromeA11yNode &node() const { return st_->nodes[static_cast<size_t>(idx_)]; }
-    const HokkaChromeA11yNode &at(int i) const { return st_->nodes[static_cast<size_t>(i)]; }
+    const HokkaBrowserUiA11yNode &node() const { return st_->nodes[static_cast<size_t>(idx_)]; }
+    const HokkaBrowserUiA11yNode &at(int i) const { return st_->nodes[static_cast<size_t>(i)]; }
 
     StatePtr st_;
     int idx_;
@@ -329,13 +329,13 @@ static IRawElementProviderFragment *make_element(const StatePtr &st, int i, unsi
 }
 
 // The shell's handle: it keeps the state and one root reference alive.
-struct HokkaChromeUia {
+struct HokkaBrowserUiUia {
     StatePtr st;
     Root *root = nullptr;
 };
 
-HokkaChromeUia *hokka_chrome_uia_create(HWND canvas, UINT invoke_msg) {
-    auto *h = new (std::nothrow) HokkaChromeUia();
+HokkaBrowserUiUia *hokka_browser_uia_create(HWND canvas, UINT invoke_msg) {
+    auto *h = new (std::nothrow) HokkaBrowserUiUia();
     if (!h) return nullptr;
     h->st = std::make_shared<UiaState>();
     h->st->canvas = canvas;
@@ -345,8 +345,8 @@ HokkaChromeUia *hokka_chrome_uia_create(HWND canvas, UINT invoke_msg) {
     return h;
 }
 
-void hokka_chrome_uia_update(HokkaChromeUia *u, const HokkaChromeA11yNode *nodes, int n, float scale) {
-    HokkaChromeUia *h = u;
+void hokka_browser_uia_update(HokkaBrowserUiUia *u, const HokkaBrowserUiA11yNode *nodes, int n, float scale) {
+    HokkaBrowserUiUia *h = u;
     if (!h || !h->root) return;
     {
         std::lock_guard<std::mutex> g(h->st->lock);
@@ -361,15 +361,15 @@ void hokka_chrome_uia_update(HokkaChromeUia *u, const HokkaChromeA11yNode *nodes
     }
 }
 
-bool hokka_chrome_uia_get_object(HokkaChromeUia *u, WPARAM wp, LPARAM lp, LRESULT *out) {
-    HokkaChromeUia *h = u;
+bool hokka_browser_uia_get_object(HokkaBrowserUiUia *u, WPARAM wp, LPARAM lp, LRESULT *out) {
+    HokkaBrowserUiUia *h = u;
     if (!h || !h->root || static_cast<long>(lp) != static_cast<long>(UiaRootObjectId)) return false;
     *out = UiaReturnRawElementProvider(h->st->canvas, wp, lp, static_cast<IRawElementProviderSimple *>(h->root));
     return true;
 }
 
-void hokka_chrome_uia_destroy(HokkaChromeUia *u) {
-    HokkaChromeUia *h = u;
+void hokka_browser_uia_destroy(HokkaBrowserUiUia *u) {
+    HokkaBrowserUiUia *h = u;
     if (!h) return;
     HWND hwnd = nullptr;
     {

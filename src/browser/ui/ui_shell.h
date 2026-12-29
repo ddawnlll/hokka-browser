@@ -1,5 +1,5 @@
 // ============================================================================
-// src/browser_interface/chrome_shell.h — the whole browser window as one Hokka UI document
+// src/browser/ui/ui_shell.h — the whole browser window as one Hokka UI document
 // ============================================================================
 //
 // WHY
@@ -12,19 +12,19 @@
 // WHAT
 //   - HokkaShellView: the state the chrome shows, in UTF-8 and DIPs, with the
 //     host's resolved theme colors. Plain data, no OS types.
-//   - hokka_chrome_shell_show(): builds the document's HTML from a view and
+//   - hokka_ui_shell_show(): builds the document's HTML from a view and
 //     loads it into the chrome engine when it changed.
 //   - Layers: chrome items before `over_first` paint below the page, the rest
 //     (docked DevTools, command bar, flyouts, menus) paint above it.
-//   - hokka_chrome_shell_theme() / _place(): the Windows palette and frame
+//   - hokka_ui_shell_theme() / _place(): the Windows palette and frame
 //     geometry, for shells without their own (Linux, macOS).
-//   - Commands: the data-hokka-cmd value ("name" or "name:arg") at a point,
-//     mapped through the allowlist of host/chrome_doc.c.
+//   - Commands: the data-hokka-command value ("name" or "name:arg") at a point,
+//     mapped through the allowlist of src/browser/ui/ui_document.c.
 //
 // WHERE
 //   shell (windows/main.cpp, linux/hokka_linux.c, macos/main.m)
-//         ──fills HokkaShellView──▶ chrome_shell.c (this)
-//                                 │ loads HTML through host/chrome_doc.c
+//         ──fills HokkaShellView──▶ ui_shell.c (this)
+//                                 │ loads HTML through src/browser/ui/ui_document.c
 //                                 ▼
 //                             chrome engine (eng_chrome)
 //   renderer ──paints──▶ chrome [0, over_first) · page in page rect · chrome [over_first, end)
@@ -43,7 +43,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "browser_interface/chrome_document.h"
+#include "browser/ui/ui_document.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -155,7 +155,7 @@ enum { HOKKA_SHELL_DEVTOOLS_CLOSED = 0, HOKKA_SHELL_DEVTOOLS_SIDE = 1, HOKKA_SHE
 
 // Writes the Windows 11 light or dark chrome palette (windows/hokka_theme.h)
 // into `colors`, for shells without their own system theme lookup.
-void hokka_chrome_shell_theme(int dark, HokkaShellTheme *colors);
+void hokka_ui_shell_theme(int dark, HokkaShellTheme *colors);
 
 // Places the page card and the docked DevTools pane in `view` from its
 // width, height, sidebar_visible and overlay, with the geometry of
@@ -163,40 +163,40 @@ void hokka_chrome_shell_theme(int dark, HokkaShellTheme *colors);
 // the memory-pressure InfoBar above the card. `devtools` is a
 // HOKKA_SHELL_DEVTOOLS_* value; a side pane is `side_width` wide. Sets
 // page_*, devtools_x/y/w/h and devtools_divider_x; leaves the markup alone.
-void hokka_chrome_shell_place(HokkaShellView *view, int devtools, float side_width);
+void hokka_ui_shell_place(HokkaShellView *view, int devtools, float side_width);
 
 // Builds the chrome document for `view` and loads it into the chrome engine
 // when the HTML differs from the loaded one. Returns 1 if it reloaded.
 // Cost        O(view); a reload parses and lays out ~100 nodes.
-int hokka_chrome_shell_show(const HokkaShellView *view);
+int hokka_ui_shell_show(const HokkaShellView *view);
 
 // Forgets the loaded document, so the next show() reloads it.
-void hokka_chrome_shell_reset(void);
+void hokka_ui_shell_reset(void);
 
 // Loads a chrome document holding only DevTools `markup` (hokka_devtools_html)
 // on a `w` x `h` DIP page of `bg_argb`, replacing the window frame; the
 // devtools_html judge measures the pane alone with it. Paint it by selecting
 // the chrome document (hokka_doc_select(1)) and painting its scene. Returns 1
 // when it reloaded.
-int hokka_chrome_shell_show_pane(const char *markup, size_t len, float w, float h, uint32_t bg_argb);
+int hokka_ui_shell_show_pane(const char *markup, size_t len, float w, float h, uint32_t bg_argb);
 
 // First chrome Scene IR item of the floating layer (paints above the page).
-uint32_t hokka_chrome_shell_over_first(void);
+uint32_t hokka_ui_shell_over_first(void);
 
 // Moves the chrome's hover to (x, y) in window DIPs, or clears it when x < 0.
 // Re-styles for :hover and recomputes the layer split when needed. Returns 1
 // when the chrome must be repainted.
-int hokka_chrome_shell_hover(float x, float y);
+int hokka_ui_shell_hover(float x, float y);
 
 // True if (x, y) in window DIPs is on a painted floating-layer item.
-int hokka_chrome_shell_over_hit(float x, float y);
+int hokka_ui_shell_over_hit(float x, float y);
 
 // The allowlisted command under (x, y) in window DIPs, NONE if there is none;
 // `arg` gets its "name:arg" argument (-1 when it has none).
-HokkaChromeCmd hokka_chrome_shell_command_at(float x, float y, int32_t *arg);
+HokkaBrowserUiCmd hokka_ui_shell_command_at(float x, float y, int32_t *arg);
 
 // Generated HTML of the last show(), for tests. Valid until the next show().
-const char *hokka_chrome_shell_html(size_t *len);
+const char *hokka_ui_shell_html(size_t *len);
 
 #ifdef __cplusplus
 }

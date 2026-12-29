@@ -18,13 +18,13 @@
 // WHERE
 //   shell ──calls──▶ hokka_devtools_html (this) ──calls──▶ hokka_devtools_ui_render
 //     │                                          └─measures─▶ hokka_measure_text_px
-//     └─ puts the markup in HokkaShellView ──▶ host/chrome_shell.c
+//     └─ puts the markup in HokkaShellView ──▶ host/ui_shell.c
 //
 // INVARIANTS
 //   - Pure C, no OS headers; leaf over core exports, never called back by
 //     Goose [M:Y8].
 //   - Page-controlled text (DOM, console, network) is HTML-escaped: it can
-//     never add elements or data-hokka-cmd attributes to the chrome document.
+//     never add elements or data-hokka-command attributes to the chrome document.
 //   - Icons and diagonal lines are inline <svg> (except on Apple, where the
 //     core keeps no SVG rasters: geometric icons, square-dot diagonals), so
 //     each distinct one is an image in the core's global table until
