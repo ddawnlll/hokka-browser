@@ -892,7 +892,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_BOTH_COUNT, DOC_CHROME, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_COUNT, DOC_CHROME, 0, 0, 0) <=
                   hokka_doc_state_op(DOC_IMAGE_BG_COUNT, DOC_CHROME, 0, 0, 0) &&
-              hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_IMG_ID, DOC_CHROME, 1, 0, 0) == 5 &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_BOTH_COUNT, DOC_CHROME, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_BG_BOTH_COUNT, DOC_CHROME, 0, 0, 0) == 1 &&
@@ -931,7 +931,7 @@ int main(int argc, char **argv) {
                   unfailed_own_id_nogate_scan(DOC_PAGE) + failed_own_id_nogate_scan(DOC_PAGE) &&
                 hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   failed_own_id_nogate_scan(DOC_PAGE),
-              "chrome idx0 failed img11 nat4x4 dec2x6 + idx1 bg failed img5 nat6x3 dec2x1: op 351 chrome 1 (failed background record with img_id counts here with no dims term; op 345 chrome counts 1, op 336 counts 1, op 331 chrome 72 beside it, op 229 chrome 56), op 351 page 0 still, partition 1==0+1 chrome");
+              "chrome idx0 failed img11 nat4x4 dec2x6 + idx1 bg failed img5 nat6x3 dec2x1: op 351 chrome 1 (failed background record with img_id counts here with no dims term; op 345 chrome counts 1, op 336 counts 1, op 331 chrome 72 beside it, op 229 chrome 56), op 351 page 1 still, partition 1==0+1 chrome");
         check(hokka_doc_state_op(DOC_IMAGE_TOTAL_BOTH_COUNT, DOC_CHROME, 0, 0, 0) == 2 &&
               hokka_doc_state_op(DOC_IMAGE_DOM_DENSE, DOC_CHROME, 1, 0, 0) == NONE_U32_WORD &&
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_CHROME, 0, 0, 0) ==

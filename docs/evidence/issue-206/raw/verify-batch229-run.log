@@ -1,0 +1,8 @@
+judges-batch229-multidoc.log: exit=0 tail=      |                 ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges-batch229-citations.log: exit=0 tail=citation check passed: 2699 citations verified against docs/monograph.md
+judges-batch229-rg-help.log: exit=0 tail=  --out OUT             Output gate report JSON
+judges-batch229-rg-selftest.log: exit=0 tail=[PASS] GATE-SELFTEST: injected WPT, denominator, FRT p95, Peak RSS, and SHA regressions all rejected
+judges-batch229-page-click-test.log: exit=0 tail=      |                      ^
+judges-batch229-form-input-test.log: exit=0 tail=ALL PASS
+judges-batch229-pointer-selection-test.log: exit=0 tail=RESULT: all checks passed
+ALL: [0, 0, 0, 0, 0, 0, 0]

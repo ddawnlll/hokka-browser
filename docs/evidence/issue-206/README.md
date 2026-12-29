@@ -15628,3 +15628,32 @@ Evidence: raw/judges-batch228{,a-red}.log, -fbgiddecb.log PASS,
 -page-click/form-input/pointer PASS, -citations.log (2692),
 -rg-help/-rg-selftest.log PASS, -wpt.log (url 912/915, identical to batch
 227 except duration), -v8-judge.log PASS (all V0).
+
+## Batch 229 — failed owned img_id-gated count (op 351, #206)
+
+Op 351 counts failed owned (dom_dense!=NONE_U32) records with img_id!=0,
+NO dims term — the failed twin of owned_id_image_count op 342 (batch 220)
+on the failed term, exactly as failed_background_id_image_count op 348
+(batch 226) twins background_id_image_count op 345 (batch 223) on the
+failed term; opens the failed owned img_id-gated family (count op 351;
+natural/decoded charges follow; the owned mirror of the failed
+background family 348/349/350). Partitions op 342 (op342 == unfailed
+scan + op351; 0==0+0 fresh, 1==1+0 at the owned adopted stamp,
+2==1+1 with the owned record itself stamp-failed at img 9, 2==1+1 with
+the background record failed at img 0 — the owner gate drops it here
+while op 312 counts it — 2==1+1 with the background record adopted /
+failed at img 77 / img 0, 2==0+2 with the owned idx0 record itself
+stamp-failed at dec_w 0 / nat_w 0 beside the surviving failed owned
+record, 1==0+1 with it re-stamped failed at img_id 0 while op 309 still
+counts 2, 1==0+1 in chrome) and sits inside op 342 (1<=2, 2<=2, 0<=0,
+1<=1) and op 291 (1<=2, 2<=2, 0<=2, 1<=1). Probe-derived from
+probe-batch211 per-record words (derive-batch229-failedowncount.py;
+70 rows 0 bad; op291/op333 columns cross-checked). fixgen-batch229.py
+reproduces the core diff. #206 stays OPEN.
+Evidence: raw/judges-batch229{,a-red}.log, -fownidcnt.log PASS,
+-multidoc.log (212 RESULT PASS, exit 0), -family.log (42 PASS),
+-page-click/form-input/pointer PASS, -citations.log (2699),
+-rg-help/-rg-selftest.log PASS, -wpt.log (url 912/915, identical to batch
+228 except duration), -v8-judge.log PASS (all V0). Judge-leg correction
+in the fix commit (1 sec7 pin: page target 1 at the chrome stamps, the
+surviving failed owned idx1 record; core behavior unchanged).
