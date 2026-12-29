@@ -1,0 +1,18 @@
+FAIL page idx0 owned adopted img7 nat20x10 dec5x8: op 297 page 1, op 251 pinned 1, partition 1+0==1
+FAIL page idx1 owned failed img9 nat5x5 dec3x7: op 297 page 2 (failed record still counts here), op 251 pinned 2, op 211 pinned 1
+FAIL page idx2 bg failed img0 nat9x1 dec2x3: op 297 page 2 still (ownerless record never counts here), op 251 pinned 3, partition 2+1==3
+FAIL page idx1 restamped img0: op 297 page 2 still (img_id stamps move nothing here), partition 2+1==3
+FAIL page idx2 bg adopted img77 not-failed: op 297 page 2 still (adopted bg record still never counts here), partition 2+1==3
+FAIL page idx2 bg failed img0 nat9x1 dec0x3: op 297 page 2 still (bg dec gate drops only op 294), op 288 pinned 1, partition 2+0==2
+FAIL page idx2 bg failed img0 nat9x1 dec2x0: op 297 page 2 still (bg dec_h gate moves only op 294), partition 2+0==2
+FAIL page idx2 bg failed img0 nat0x1 dec2x3: op 297 page 2 still (bg nat stamps move nothing here), partition 2+1==3
+FAIL page idx2 bg restored nat9x1 dec2x3: op 297 page 2 still, op 289 pinned 36
+FAIL page idx0 owned img7 nat0x10 dec5x8: op 297 page 2 still (NO nat term gates this count; op 292 falls to 100 beside it)
+FAIL page idx0 owned img7 nat20x10 dec0x8: op 297 page 1 (dec gate drops the owned record), partition 1+1==2
+FAIL page idx0 owned restored nat20x10 dec5x8: op 297 page 2 restored, op 292/293 pinned 900/244
+FAIL chrome idx0 failed img11 nat4x4 dec2x6 + idx1 bg not-failed img0 nat6x3 dec2x1: op 297 chrome 1 / page 2 still, partition 1+1==2 chrome / 2+1==3 page
+FAIL chrome stamps: op 251 pinned 2, op 118 NONE_U32 on chrome idx1 still
+FAIL out-of-range stamp moves nothing; op 297 ignores arg1/arg2/arg_bytes (2/1); unknown doc answers 0
+FAIL page reset: op 297 page 0 (records cleared outright), chrome 1 still; closed-document op 118 answers 0 not NONE_U32
+FAIL page reload: op 297 page 0 restored (records re-registered unstamped at load), partition 0+0==0
+RESULT FAIL
