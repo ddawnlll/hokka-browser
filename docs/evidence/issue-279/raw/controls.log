@@ -1,0 +1,7 @@
+# F3 make-graph controls (mingw32-make -n core, HB_LIBS override for Windows host parse)
+baseline (stamp fresh) goose-lines: 0
+old fixed-depth glob sees probe: 0
+new CORE_SRCS contains probe: 1
+after deep-module touch goose-lines: 1
+after unrelated touch goose-lines: 0
+after real-module touch goose-lines: 1
