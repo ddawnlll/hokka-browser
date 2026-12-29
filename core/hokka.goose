@@ -10921,6 +10921,67 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     // pinned, with the legacy ledger).
     // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
     if op == 302 { return background_natural_decoded_image_bytes(eng); }
+// Owned image-record NATURAL-GATED COUNT (batch 181, #206):
+    // the per-document owned count at natural dims, keyed by
+    // nothing (arg1/arg2/arg_bytes unused — the op-92/op-190
+    // precedent). Op 303 counts records with
+    // `dom_dense != NONE_U32` AND `nat_w != 0` AND `nat_h != 0`
+    // — the `<img>`-owned records, behind the natural gate —
+    // NO failed term, NO img_id term, NO dec terms: the
+    // owned-gate complement of `background_natural_image_count`
+    // op 300 (batch 178) inside the natural-gated family,
+    // exactly as `owned_decoded_image_count` op 297 (batch 175)
+    // complements `background_decoded_image_count` op 294
+    // inside the decoded-gated family. This count and op 300
+    // partition op 252 on every stamp (pinned 1+0==1 on the
+    // adopted-owned stamp, 2+1==3 with the background record
+    // itself stamp-failed at img_id 0 nat 9x1 dec 2x3,
+    // 1+1==2 in chrome with the background record at nat 6x3
+    // dec 2x1).
+    // Until op 303 a host auditing owned resources could count
+    // the owned records ungated (op 291 — the same stamps
+    // count 2 there while counting 1 here at nat_w 0), count
+    // the ownerless records at natural dims (op 300 — the
+    // background record counts 1 there while never counting
+    // here), count every record at natural dims (op 252 — the
+    // same stamps count 3 there while counting 2 here), count
+    // the owned records at decoded dims (op 297 — the same
+    // stamps count 2 there while counting 1 here at nat_w 0
+    // and counting 2 here while counting 1 there at dec_w 0),
+    // weigh the owned records by natural pixels ungated
+    // (op 292 — an owned record at nat_w 0 charges a zero term
+    // there at 100 while dropping from this count), count the
+    // failed records (op 211 — a failed owned record raises
+    // it while this count stands at 2 with no failed term),
+    // and read one record's raw `dom_dense` word (op 118 —
+    // the per-record parent) yet never how many OWNED records
+    // stand AT NATURAL DIMS in the document without an
+    // op-118 scan.
+    // The read is PURE (never a decode, restamp, format, or
+    // dirty stamp — op 303 counts the records whose
+    // `dom_dense` word op 118 reports as not NONE_U32 and
+    // whose nat words ops 113/114 report as nonzero; values
+    // probe-verified, probe-batch181.c/.log): a fresh owned
+    // record counts 0 here (page 0 / chrome 0 at load, behind
+    // zero natural dims), a failed owned record still counts
+    // here at natural dims while op 256 drops it (the failed
+    // separation pinned below), and an adopted owned record
+    // at natural dims still counts here (the img_id
+    // separation pinned below).
+    // Lifecycle (probe-verified): a routed
+    // `hokka_image_set_meta_decoded` stamp (image op 4) moves
+    // op 303 in the stamped document only by the restamped
+    // record's natural dims when that record stands owned at
+    // natural dims — the owned gate reads the parse-time
+    // `dom_dense` stamp only; `dom_reset` clears `images`
+    // outright, so a closed document answers gated 0 (with
+    // op 118 answering 0 at the at-length index, never
+    // NONE_U32) and only an explicit reload re-registers the
+    // owned records in that document.
+    // Ops 0-302 keep exact semantics (op 302 keeps its gate —
+    // pinned, with the legacy ledger).
+    // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
+    if op == 303 { return owned_natural_image_count(eng); }
     0
 }
 

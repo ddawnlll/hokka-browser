@@ -12013,3 +12013,118 @@ raw/judges-batch180-wpt.html, raw/run-batch180.log,
 raw/probe-batch180.c/log, raw/run-batch180.py,
 raw/gen-batch180.py, raw/buildprobe-batch180.py.
 raw/judges-batch180-<family>.log (15 prior-family re-runs).
+
+
+## Batch 181 (#206): op 303 — owned natural-gated count
+
+Numeric op 303 on `hokka_doc_state_op` counts records with
+`dom_dense != NONE_U32` (4294967295 is never counted here) AND
+`nat_w != 0` AND `nat_h != 0` — the `<img>`-owned records
+behind the natural gate — NO failed term, NO img_id term, NO
+dec terms (the owned-gate complement of
+`background_natural_image_count` op 300 inside the
+natural-gated family, exactly as `owned_decoded_image_count`
+op 297 complements `background_decoded_image_count` op 294
+inside the decoded-gated family, partitioning op 252 with
+op 300).
+Until op 303 a host auditing owned resources could count the
+owned records ungated (op 291 — the same stamps count 2 there
+while counting 1 here at nat_w 0), count the ownerless
+records at natural dims (op 300 — the background record
+counts 1 there while never counting here), count every
+record at natural dims (op 252 — the same stamps count 3
+there while counting 2 here), count the owned records at
+decoded dims (op 297 — the same stamps count 2 there while
+counting 1 here at nat_w 0 and counting 2 here while
+counting 1 there at dec_w 0), weigh the owned records by
+natural pixels ungated (op 292 — an owned record at nat_w 0
+charges a zero term there at 100 while dropping from this
+count), count the failed records (op 211 — a failed owned
+record raises it while this count stands at 2 with no failed
+term), and read one record's raw `dom_dense` word (op 118 —
+the per-record parent) yet never how many OWNED records
+stand AT NATURAL DIMS in the document without an op-118
+scan. This count resolves op 303 + op 300 == op 252 on EVERY
+stamp (pinned 1+0==1 with one owned record adopted img 7
+nat 20x10 dec 5x8; 2+1==3 with the background record itself
+stamp-failed at img_id 0 nat 9x1 dec 2x3 (ops 289/290/294/
+295/296/300/301/302 climb beside it), restamped img 0,
+adopted img 77 not-failed, at dec_w 0 / dec_h 0 (op 303
+holds at 2 beside op 294/295 falling), at nat_w 0 / nat_h 0
+(op 303 holds at 2 beside op 300 falling to 0); 2+1==3 with
+an owned record restamped at dec_w 0 / dec_h 0 (op 297 falls
+to 1 beside it: op 303 holds at 2) / nat_w 0 / nat_h 0
+(op 303 falls to 1 beside op 252 falling to 2); and 1+1==2
+in chrome with the owned record failed img 11 nat 4x4
+dec 2x6 and the background record at nat 6x3 dec 2x1; the
+failed separation — a failed owned record still counts here
+at 2 while op 211 climbs to 2; the img_id separation —
+restamping img 0 / adopting img 77 moves nothing here; the
+dec separation — an owned record at dec 0x8 / 5x0 still
+counts here at 2 while op 297 falls to 1 beside it).
+Probe-verified (probe-batch181.c/.log): fresh page 3
+records (idx0/idx1 owned dom_dense 11/12, idx2 ownerless
+NONE_U32), chrome 2 records (idx0 owned 11, idx1
+ownerless); op 303 answers 0 (fallback) pre-fix and would
+answer 0/0 fresh, 1/2 page and 1 chrome on the pinned
+stamps; companion ops pinned per record (112-118) and in
+aggregate (288=1/1, 289=0/36/36/0/72, 290=0/24/24/0/8,
+291=2/2/2/1, 292=0/800/900/100/64, 293=0/160/244/84/48,
+294=0/0/1/0/1, 295=0/0/36/0/72, 296=0/0/24/0/8,
+297=0/1/2/1/1, 298=0/800/900/100/64, 299=0/160/244/84/48,
+300=0/0/1/1/0/1, 301=0/0/36/36/72, 302=0/0/24/0/8,
+251=0/1/2/3/2/2, 252=0/1/2/3/2/2, 211=0/1/2/1, 256=3/2/1/2);
+reset answers 0 with op 118 at-length 0 (never NONE_U32);
+reload re-registers the owned records unstamped at load.
+Fresh cores with the own303 titles: page 1590 /
+chrome 1495 (probe-batch181).
+Note: the fix is built on RED `fc32e28`. Op 303 is the
+owned-gate complement closing the natural-gated count pair
+after batch 178's background natural-gated count (op 300) —
+this count partitioning op 252 with op 300, the natural-byte
+and decoded-byte owned twins as the next cells; it is not a
+duplicate dec-gated cell. The judge is the new `ownnatc`
+binary and Makefile rule (batch 175 fixture pattern) —
+`make multidoc-test` wiring included in the RED commit.
+Ops 0-302 untouched. No `__hk_*` prim (#19, grep-verified:
+0 matches for hokka_doc_state_op in host/js_prims.c).
+Wired into multidoc-test via the new rule (RED judge
+fc32e28).
+
+Verified (Linux, base fc32e28 RED): RED pre-fix
+RESULT FAIL exit 1 (21 legs, judges-batch181a-red.log);
+ownnatc RESULT PASS (targeted);
+multidoc-test PASS (164 RESULT PASS legs incl.
+ownnatc + core_snapshot, 0 FAIL;
+dom `afd8f0618564a522`, scene `4ca1509b333d7406`, sem
+`efd68a939062bed7` unchanged);
+prior family re-runs PASS (bgnatb/bgnatc/bgdecb/
+owndecdec/owndecnat/owndecc/bgdecdec/bgdecnat/bgdecc/
+owndecb/ownnatb/ownimgcnt/bgimgcnt/totaldecc/totaldecb/
+totaldecnatb);
+v8-judge ALL V0 REAL-V8 JUDGES PASSED (worktree-local
+CARGO_TARGET_DIR=build/cargo-local rebuild);
+page-click exit 0 (CLICKED OK); form-input ALL PASS;
+pointer-selection RESULT: all checks passed;
+citations PASS (2363 verified);
+regression_gate --help exit 0 + --self-test PASS;
+WPT url (--hokka-only) 912/915, 3 failed, 0 crashed/timed_out
+(identical to batch180 modulo duration/time).
+Full regression_gate not re-run (pre-existing m2_net denial
+failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch181*.log. #206 stays OPEN.
+Not pushed to main.
+
+Raw logs: raw/judges-batch181a-red.log,
+raw/judges-batch181-ownnatc.log,
+raw/judges-batch181-multidoc.log,
+raw/judges-batch181-v8.log,
+raw/judges-batch181-pageclick.log, raw/judges-batch181-forminput.log,
+raw/judges-batch181-pointersel.log, raw/judges-batch181-citations.log,
+raw/judges-batch181-rg-help.log, raw/judges-batch181-rg-selftest.log,
+raw/judges-batch181-wpt.log, raw/judges-batch181-wpt.json,
+raw/judges-batch181-wpt.html, raw/run-batch181.log,
+raw/probe-batch181.c/log, raw/run-batch181.py,
+raw/gen-batch181.py, raw/gen-batch181-main.py,
+raw/buildprobe-batch181.py, raw/gh-comment181.py.
+raw/judges-batch181-<family>.log (16 prior-family re-runs).

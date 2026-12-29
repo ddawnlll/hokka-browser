@@ -4074,6 +4074,53 @@ fn background_natural_decoded_image_bytes(eng: Engine&) -> u64 {
     }
     b
 }
+// Owned image-record NATURAL-GATED COUNT: every record whose
+// `dom_dense` is NOT NONE_U32 (4294967295) — the parse-time
+// owner word for `<img>`-owned records (`css_compute_styles`
+// in core/css.goose stamps NONE_U32 only on CSS
+// background-image resources, which no `<img>` node owns) —
+// AND whose natural dims are BOTH nonzero (`nat_w != 0` AND
+// `nat_h != 0`, the words ops 113/114 report) — NO failed
+// term, NO img_id term, NO dec terms, charging 1 per record.
+// The owned-gate complement of
+// `background_natural_image_count` op 300 (batch 178, #206)
+// inside the natural-gated family, exactly as
+// `owned_image_count` op 291 (batch 169) complements op 288
+// inside the ungated family, `owned_decoded_image_count`
+// op 297 (batch 175) complements op 294 inside the
+// decoded-gated family, and this count twins op 291 on the
+// nat gate — the owned twin of `total_natural_image_count`
+// op 252. This count and op 300 partition op 252 itself —
+// pinned equality of the partition on every stamp (1+0==1
+// with one owned record adopted, 2+1==3 with the background
+// record itself stamp-failed at img_id 0 nat 9x1 dec 2x3,
+// 1+1==2 in chrome with the background record at nat 6x3
+// dec 2x1). The owned separation from op 300 (an adopted
+// background record counts there at 1 while this count
+// stands at 2 — the img_id stamps move nothing here); NO
+// failed term separates it from op 211 (a failed owned
+// record still counts here at 2 while op 211 climbs to 2 —
+// the failed separation, inverted); NO dec terms separate
+// it from op 300 (a background record restamped at dec_w 0
+// or dec_h 0 still counts there at 1 while op 294 falls to
+// 0 — the dec separation, and an owned record restamped at
+// dec_w 0 still counts here at 2 while op 297 falls to 1);
+// the nat terms separate it from op 291 (an owned record
+// restamped at nat_w 0 or nat_h 0 drops here to 1 while
+// op 291 holds at 2 — the nat separation rides the gate);
+// the background stamps separate it from op 291's ungated
+// complement (a background record at any dims leaves this
+// count at 2 while op 300 moves — the owner separation).
+fn owned_natural_image_count(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        let im .= eng.images[i];
+        if im.dom_dense != NONE_U32 && im.nat_w != 0 && im.nat_h != 0 {
+            b += 1;
+        }
+    }
+    b
+}
 // Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
 // into the fused total for the selected engine (batch 91, #206).
 fn tab_gpu_bytes_total(eng: Engine&) -> u64 {
