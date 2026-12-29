@@ -1,0 +1,36 @@
+$ check_module_boundaries.py --target-json semantic-ok.json (valid links)
+EXCEPTION [G2] src/character_encoding/decoding.goose imports document.types (engine) — decoding resolves the document charset type; removal: move the charset type into base during the F6 engine move; chain: .../app.goose -> .../character_encoding/decoding.goose -> .../document/types.goose
+EXCEPTION [G2] src/localization/bridge.goose imports document.types (engine) — the localization bridge identifies documents by engine doc types; removal: pass only opaque doc_id values once F6 lands; chain: .../app.goose -> .../localization/bridge.goose -> .../document/types.goose
+EXCEPTION [G2] src/url.goose imports document.types (engine) — URL resolution still depends on document types; removal: split pure URL parsing (base) from document glue (engine) in F6; chain: .../app.goose -> .../url.goose -> .../document/types.goose
+EXCEPTION [G2] src/url.goose imports dom.tree (engine) — URL resolution still walks document tree types; removal: split pure URL parsing (base) from tree glue (engine) in F6; chain: .../app.goose -> .../url.goose -> .../dom/tree.goose
+EXCEPTION [C1] src/images/decoder.c (engine) includes CoreGraphics/CoreGraphics.h (guarded) — macOS ImageIO/CoreGraphics decode backend under __APPLE__; Windows uses image_win.cpp (WIC); removal: move the OS image backend behind the platform adapter in F6
+EXCEPTION [C1] src/images/decoder.c (engine) includes ImageIO/ImageIO.h (guarded) — macOS ImageIO/CoreGraphics decode backend under __APPLE__; Windows uses image_win.cpp (WIC); removal: move the OS image backend behind the platform adapter in F6
+EXCEPTION [C1] src/images/decoder.c (engine) includes Foundation/Foundation.h (guarded) — macOS ImageIO/CoreGraphics decode backend under __APPLE__; Windows uses image_win.cpp (WIC); removal: move the OS image backend behind the platform adapter in F6
+EXCEPTION [C1] src/images/decoder.c (engine) includes AppKit/AppKit.h (guarded) — macOS ImageIO/CoreGraphics decode backend under __APPLE__; Windows uses image_win.cpp (WIC); removal: move the OS image backend behind the platform adapter in F6
+EXCEPTION [C1] src/localization/settings.c (base) includes windows.h (guarded) — settings persistence uses the Win32 registry under _WIN32 with a portable fallback; removal: move settings persistence behind the platform adapter in F6
+EXCEPTION [C1] src/text/shaper.c (engine) includes CoreFoundation/CoreFoundation.h (guarded) — macOS CoreFoundation is part of the __APPLE__ CoreText backend (excluded on _WIN32); removal: move the macOS text backend behind the platform adapter in F6
+EXCEPTION [C1] src/text/shaper.c (engine) includes CoreGraphics/CoreGraphics.h (guarded) — macOS CoreText shaping backend compiled only under __APPLE__ (excluded on _WIN32); Linux uses HarfBuzz/FreeType and Windows uses shaper_win.cpp; removal: move the macOS text backend behind the platform adapter in F6
+EXCEPTION [C1] src/text/shaper.c (engine) includes CoreText/CoreText.h (guarded) — macOS CoreText shaping backend compiled only under __APPLE__ (excluded on _WIN32); Linux uses HarfBuzz/FreeType and Windows uses shaper_win.cpp; removal: move the macOS text backend behind the platform adapter in F6
+EXCEPTION [C1] src/text/shaper.h (engine) includes CoreText/CoreText.h (guarded) — shared macOS CoreText resolver declaration for the __APPLE__ backend; removal: move the macOS text backend behind the platform adapter in F6
+BOUNDARIES: 13 documented exception(s), 0 violation(s)
+[PASS] MODULE BOUNDARIES: no unexcepted forbidden edges
+exit=0
+
+$ check_module_boundaries.py --target-json semantic-evil.json (indirect wgpu link)
+EXCEPTION [G2] src/character_encoding/decoding.goose imports document.types (engine) — decoding resolves the document charset type; removal: move the charset type into base during the F6 engine move; chain: .../app.goose -> .../character_encoding/decoding.goose -> .../document/types.goose
+EXCEPTION [G2] src/localization/bridge.goose imports document.types (engine) — the localization bridge identifies documents by engine doc types; removal: pass only opaque doc_id values once F6 lands; chain: .../app.goose -> .../localization/bridge.goose -> .../document/types.goose
+EXCEPTION [G2] src/url.goose imports document.types (engine) — URL resolution still depends on document types; removal: split pure URL parsing (base) from document glue (engine) in F6; chain: .../app.goose -> .../url.goose -> .../document/types.goose
+EXCEPTION [G2] src/url.goose imports dom.tree (engine) — URL resolution still walks document tree types; removal: split pure URL parsing (base) from tree glue (engine) in F6; chain: .../app.goose -> .../url.goose -> .../dom/tree.goose
+EXCEPTION [C1] src/images/decoder.c (engine) includes CoreGraphics/CoreGraphics.h (guarded) — macOS ImageIO/CoreGraphics decode backend under __APPLE__; Windows uses image_win.cpp (WIC); removal: move the OS image backend behind the platform adapter in F6
+EXCEPTION [C1] src/images/decoder.c (engine) includes ImageIO/ImageIO.h (guarded) — macOS ImageIO/CoreGraphics decode backend under __APPLE__; Windows uses image_win.cpp (WIC); removal: move the OS image backend behind the platform adapter in F6
+EXCEPTION [C1] src/images/decoder.c (engine) includes Foundation/Foundation.h (guarded) — macOS ImageIO/CoreGraphics decode backend under __APPLE__; Windows uses image_win.cpp (WIC); removal: move the OS image backend behind the platform adapter in F6
+EXCEPTION [C1] src/images/decoder.c (engine) includes AppKit/AppKit.h (guarded) — macOS ImageIO/CoreGraphics decode backend under __APPLE__; Windows uses image_win.cpp (WIC); removal: move the OS image backend behind the platform adapter in F6
+EXCEPTION [C1] src/localization/settings.c (base) includes windows.h (guarded) — settings persistence uses the Win32 registry under _WIN32 with a portable fallback; removal: move settings persistence behind the platform adapter in F6
+EXCEPTION [C1] src/text/shaper.c (engine) includes CoreFoundation/CoreFoundation.h (guarded) — macOS CoreFoundation is part of the __APPLE__ CoreText backend (excluded on _WIN32); removal: move the macOS text backend behind the platform adapter in F6
+EXCEPTION [C1] src/text/shaper.c (engine) includes CoreGraphics/CoreGraphics.h (guarded) — macOS CoreText shaping backend compiled only under __APPLE__ (excluded on _WIN32); Linux uses HarfBuzz/FreeType and Windows uses shaper_win.cpp; removal: move the macOS text backend behind the platform adapter in F6
+EXCEPTION [C1] src/text/shaper.c (engine) includes CoreText/CoreText.h (guarded) — macOS CoreText shaping backend compiled only under __APPLE__ (excluded on _WIN32); Linux uses HarfBuzz/FreeType and Windows uses shaper_win.cpp; removal: move the macOS text backend behind the platform adapter in F6
+EXCEPTION [C1] src/text/shaper.h (engine) includes CoreText/CoreText.h (guarded) — shared macOS CoreText resolver declaration for the __APPLE__ backend; removal: move the macOS text backend behind the platform adapter in F6
+VIOLATION [L1] semantic target links GPU library wgpu_native; chain: semantic-cli-evil -> hokka_v8 -> wgpu_native
+BOUNDARIES: 13 documented exception(s), 1 violation(s)
+[FAIL] MODULE BOUNDARIES: forbidden edges found
+exit=1

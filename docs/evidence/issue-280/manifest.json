@@ -1,0 +1,110 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 280,
+  "title": "[0.10.0][F4] Enforce portable module boundaries with negative fixtures",
+  "change_kind": "nonvisual",
+  "base_sha": "e3cb0e6ad031cd279be449806d29473bbebcbe82",
+  "head_sha": "7c073ab9e0fd041d653da44c34d2f7d1b14cc015",
+  "author": "antigravity",
+  "platform": {
+    "os": "Windows 11 build 10.0.26300",
+    "arch": "x86_64",
+    "runtime": "native",
+    "device": "AMD Ryzen 5 5600X 6-Core Processor"
+  },
+  "commands": [
+    "uv run --no-project python tools/check_module_boundaries.py --self-test",
+    "uv run --no-project python tools/check_module_boundaries.py",
+    "uv run --no-project python tools/check_module_boundaries.py --target-json build/f4probe/semantic-evil.json",
+    "mingw32-make -n boundaries HB_LIBS='-lharfbuzz -lfreetype'",
+    "uv run --no-project python tools/foundation_baseline.py compare docs/evidence/issue-277/baseline-windows-x86_64.json build/f4-candidate/baseline-windows-x86_64.json",
+    "uv run --no-project python tests/judges/evidence_contract.py docs/evidence/issue-280/manifest.json"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "tools/check_module_boundaries.py",
+        "sha256": "147a3634ffdf2c4f29e7b9fef9fff81f555d16fb82e3417c334314787bc338d6"
+      },
+      {
+        "path": "Makefile",
+        "sha256": "ac2e71a21ce6def3492a4232e06e7cbb3c6c1cf10a16ebd95e1750dab64978ca"
+      },
+      {
+        "path": "tools/foundation_baseline.py",
+        "sha256": "7a1305658627d400c62945a6496799d2c84a723f4dbd4fca8e3fcb7181afc518"
+      },
+      {
+        "path": "tests/judges/evidence_contract.py",
+        "sha256": "6009e1725159d8490fc12c8d7a038c65d51bf49fb34ddc01cd37fd8ea16f7bb5"
+      }
+    ],
+    "hash": "03ab9bb1bcbc017d87d93eb0bb2c6bb2ae0ef30ff110b1f6c111ec83c7c2a36a"
+  },
+  "artifacts": [
+    {
+      "path": "RESULTS.md",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "dd97bd5a3617520efbce87d492f1bd3fe6db7b945aa11265b4e48da578bc63a2",
+      "bytes": 5047
+    },
+    {
+      "path": "raw/self-test.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "8c93fa4c00488f848ecbee2aef558a48f536d1edc0eefa53c1107876d4242b74",
+      "bytes": 824
+    },
+    {
+      "path": "raw/real-tree.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "21440bf0a1896a6e7b179da1d73e86c1bb968f64d3d3049b10302d3c48d897a0",
+      "bytes": 3523
+    },
+    {
+      "path": "raw/target-json.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "cccb1292c1c3cae4f76c8bd529ecd88a5cf39bd77bd922f2bab21cc214aeaabb",
+      "bytes": 7325
+    },
+    {
+      "path": "raw/make-graph.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "494cafa7b59fca3462891e472e4b4bf45b9ab1eb19df7c6480aee1563290b949",
+      "bytes": 131
+    },
+    {
+      "path": "raw/f1-compare.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "92aafd408b76fcd1a2103a036373df9b248d1997853c98357f6e95b8c6d2ddee",
+      "bytes": 61
+    }
+  ],
+  "tests": {
+    "changed": false
+  },
+  "review": {
+    "verdict": "PASS",
+    "reviewer": "muse-ember-1.1",
+    "reviewer_session": "f4-280-delta-muse-ember-1.1-readonly-7c073ab",
+    "independent_of_author": true,
+    "permissions": "read-only",
+    "base_sha": "e3cb0e6ad031cd279be449806d29473bbebcbe82",
+    "head_sha": "7c073ab9e0fd041d653da44c34d2f7d1b14cc015",
+    "gate_hash": "03ab9bb1bcbc017d87d93eb0bb2c6bb2ae0ef30ff110b1f6c111ec83c7c2a36a",
+    "evidence_sha256": "a1d46317a7c3d8184af22a37c6a2d92e0675187d14acc116d919953dbfef1d61",
+    "vision_read": [],
+    "reviewed_at": "2026-12-29T12:25:37Z"
+  }
+}
