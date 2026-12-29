@@ -1,0 +1,10 @@
+FAIL page idx2 bg adopted img77 not-failed: op 337 page 36 (background record with img_id weighs here by natural bytes with no failed term; op 325 weighs 36, op 318 falls to 0, op 326 weighs 24, op 331 holds at 0), partition 36==36+0
+FAIL page idx2 bg adopted img77 again: op 337 page 36 (background record with img_id weighs here; op 326 weighs 24, op 314 falls to 0, op 331 holds at 0), partition 36==36+0
+FAIL page idx2 bg failed img77: op 337 page 36 still (no failed term - the failed bg record with img_id weighs here by natural bytes; op 331 climbs to 36, op 325 falls to 0, op 314 weighs 24, op 229 weighs 108), partition 36==0+36
+FAIL chrome idx0 failed img11 nat4x4 dec2x6 + idx1 bg failed img5 nat6x3 dec2x1: op 337 chrome 72 (failed bg record with img_id weighs here by natural bytes with no failed term; op 331 weighs 72, op 335 chrome 48 beside it, op 229 chrome 56), op 337 page 0 still, partition 72==0+72 chrome
+FAIL chrome stamps: op 253 pinned 2, op 118 NONE_U32 on chrome idx1 still
+FAIL chrome idx1 bg adopted img5 nat6x3 dec2x1: op 337 chrome 72 still (no failed term - the adopted bg record with img_id weighs here by natural bytes; op 325 weighs 72, op 326 weighs 8, op 314 falls to 0), partition 72==72+0 chrome
+FAIL out-of-range stamp moves nothing; op 337 ignores arg1/arg2/arg_bytes (0/72); unknown doc answers 0
+FAIL page reset: op 337 page 0 (records cleared outright), chrome 72 still; closed-document op 118 answers 0 not NONE_U32
+FAIL page reload: op 337 page 0 restored (records re-registered unstamped at load), partition 0==0+0
+RESULT FAIL
