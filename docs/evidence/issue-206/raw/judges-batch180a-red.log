@@ -1,0 +1,16 @@
+FAIL page idx2 bg failed img0 nat9x1 dec2x3: op 302 page 24 (failed record still weighs here; no failed term), op 283 pinned 268, partition 24+244==268
+FAIL page idx1 restamped img0: op 302 page 24 still (img_id stamps move nothing here), partition 24+244==268
+FAIL page idx2 bg adopted img77 not-failed: op 302 page 24 still (adopted bg record still weighs here), partition 24+244==268
+FAIL page idx2 bg restored nat9x1 dec2x3: op 302 page 24 restored, op 301 pinned 36
+FAIL page idx0 owned img7 nat20x10 dec0x8: op 302 page 24 still (bg nat gate unaffected by owned stamps; op 283 falls to 108 beside it)
+FAIL page idx0 owned img7 nat20x10 dec5x0: op 302 page 24 still (owned dec_h stamps move nothing here)
+FAIL page idx0 owned restored nat20x10 dec5x8: op 302 page 24 still, op 283 pinned 268
+FAIL page idx0 owned img7 nat0x10 dec5x8: op 302 page 24 still (bg gate unaffected by owned stamps; op 283 falls to 108 beside it)
+FAIL page idx0 owned img7 nat20x0 dec5x8: op 302 page 24 still (owned nat_h stamps move nothing here)
+FAIL page idx0 owned restored2 nat20x10 dec5x8: op 302 page 24 still, op 283 pinned 268
+FAIL chrome idx0 failed img11 nat4x4 dec2x6 + idx1 bg not-failed img0 nat6x3 dec2x1: op 302 chrome 8 / page 24 still, partition 8+48==56 chrome / 24+244==268 page
+FAIL chrome stamps: op 283 pinned 56, op 118 NONE_U32 on chrome idx1 still
+FAIL out-of-range stamp moves nothing; op 302 ignores arg1/arg2/arg_bytes (24/8); unknown doc answers 0
+FAIL page reset: op 302 page 0 (records cleared outright), chrome 8 still; closed-document op 118 answers 0 not NONE_U32
+FAIL page reload: op 302 page 0 restored (records re-registered unstamped at load), partition 0+0==0
+RESULT FAIL
