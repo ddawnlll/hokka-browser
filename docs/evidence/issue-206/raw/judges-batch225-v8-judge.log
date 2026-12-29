@@ -1,0 +1,16 @@
+cd host/v8-host && cargo run --release
+   Compiling hokka-v8-host v0.2.0 (/home/quant/src/hokka-336h/host/v8-host)
+    Finished `release` profile [optimized] target(s) in 11.35s
+     Running `/home/quant/.cache/tetik-target/release/hokka-v8-host`
+[PASS] V0-1: intent-driven step, real V8 eval, and one-way JS->Goose export
+[PASS] V0-2: nested dispatch, live remove/add, real JS throw, capture/target/bubble
+[PASS] V0-3: real TerminateExecution in nested dispatch (60.6 ms, depth=0, isolate recovered)
+[PASS] V0-4: generational handles unlink/destroy + compaction
+[PASS] V0-5: memory reclamation with V8 alive (RSS KiB: start=25148, peak=90688, after_trim=25148)
+[PASS] V0-6: wrapper identity, UTF-8/astral strings, and GC finalization (finalized=51)
+[PASS] V0-7: Promise & microtask checkpoint ordering (sync,p1:1,p2:2)
+[PASS] V0-8: real V8 ES Modules with cyclic dependency (result=42)
+[PASS] V0-9: real V8 WebAssembly sync + async compile smoke (42:42)
+[PASS] V0-10: multi-isolate lifecycle & arbitrary-order disposal (4 isolates, order 2->0->3->1)
+ALL V0 REAL-V8 JUDGES PASSED
+EXIT=0

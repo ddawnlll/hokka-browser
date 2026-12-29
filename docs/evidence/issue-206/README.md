@@ -15538,3 +15538,28 @@ Evidence: raw/judges-batch224{,a-red}.log, -bgidnatb.log PASS,
 -page-click/form-input/pointer PASS, -citations.log (2664),
 -rg-help/-rg-selftest.log PASS, -wpt.log (url 912/915, identical to batch
 223 except duration), -v8-judge.log PASS (all V0).
+
+## Batch 225 — background img_id-gated decoded bytes (op 347, #206)
+
+Op 347 charges dec_w*dec_h*4 over background (dom_dense==NONE_U32) records
+with img_id!=0, NO dims term, NO failed term — the decoded-bytes twin of
+background_id_natural_image_bytes op 346 (batch 224) on the charge, exactly
+as id_decoded_image_bytes op 245 (batch 123) twins id_natural_image_bytes
+op 244 on the charge and this sum twins op 245 on the owner term. Completes
+the plain background img_id-gated family (345 count / 346 natural / 347
+decoded). Partitions op 245's background slice with its owned complement
+(0 fresh, 0 at the owned stamps, 0 with the background record failed at
+img 0 while op 290 still weighs 24, 24==24+0 at bg adopted img77,
+24==0+24 at bg failed img77, 0 at bg-img0 dec/nat zero-dims stamps,
+8==0+8 in chrome failed img5, 8==8+0 in chrome adopted img5) and sits
+inside op 245 (24<=268, 0<=244) and op 290 (24<=24, 0<=24, 8<=8). Failed
+split is scan-level (unfailed/failed background-id decoded scans; no plain
+failed/unfailed background-id nogate ops exist). Probe-derived from
+probe-batch211 per-record words (derive-batch225-decoded.py; 70 rows 0 bad;
+op245 computed from same words, op290 column cross-checked). fixgen-batch225.py
+reproduces the core diff. #206 stays OPEN.
+Evidence: raw/judges-batch225{,a-red}.log, -bgiddecb.log PASS,
+-multidoc.log (208 RESULT PASS, exit 0), -family.log (39 PASS),
+-page-click/form-input/pointer PASS, -citations.log (2671),
+-rg-help/-rg-selftest.log PASS, -wpt.log (url 912/915, identical to batch
+224 except duration), -v8-judge.log PASS (all V0).

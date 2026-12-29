@@ -6930,6 +6930,86 @@ fn background_id_natural_image_bytes(eng: Engine&) -> u64 {
     }
     b
 }
+// Background-image IMG_ID-GATED DECODED BYTES: every record
+// whose `dom_dense` is NONE_U32 (4294967295) — the parse-time
+// background word for CSS background-image resources
+// (`css_compute_styles` in core/css.goose stamps NONE_U32
+// only on CSS background-image resources, which no `<img>`
+// node owns) — AND which carries a nonzero `img_id` (the
+// identity word op 112 reports) — each charging
+// dec_w*dec_h*4 (RGBA8 per decoded pixel), with NO failed
+// term and NO nat/dec terms. The decoded-bytes twin of
+// `background_id_natural_image_bytes` op 346 (batch 224,
+// #206) on the charge, exactly as `id_decoded_image_bytes`
+// op 245 (batch 123) twins `id_natural_image_bytes` op 244
+// (batch 122) on the charge and this sum twins op 245 on
+// the owner term. This sum completes the plain background
+// img_id-gated family (op 345 count / op 346 natural / op
+// 347 decoded) and partitions op 245's background slice
+// with its owned complement — pinned equality on every
+// stamp (0 fresh, 0 at the owned adopted stamp, 0 with the
+// owned record itself stamp-failed at img 9, 0 with the
+// background record failed at img 0 — the img_id gate
+// drops it here while op 290 still weighs it at 24 —
+// 24==24+0 with the background record adopted not-failed
+// at img 77 — the failed word drops it from the failed
+// scan while op 326 weighs it at 24 — 0 with the
+// background record adopted at img 0 — the img_id gate
+// drops it here while op 290 still weighs it at 24 —
+// 24==0+24 with the background record failed at img 77 —
+// 0 at every bg zero-dims stamp — the bg stamps there all
+// stand at img_id 0 — 0 at the owned zero-dims stamps — 0
+// with the second owned record stamp-failed at img 7 — 0
+// with that record re-stamped failed at img_id 0 —
+// 8==0+8 in chrome with the failed owned record beside
+// the background record failed at img 5 — 8==8+0 in
+// chrome with the background record adopted at img 5).
+// The img_id separation from op 290 (a background record
+// restamped adopted at img_id 0 drops here to 0 while
+// op 290 holds at 24 — the img_id separation rides the
+// background gate); the owner separation from op 245's
+// with-img_id charge (an owned record adopted weighs
+// there at 160 while this sum stands at 0 from the
+// background records pinned beside it at the
+// owned-adopted stamp — the owner word drops the owned
+// record here); the failed separation (a background
+// record restamped failed moves between the
+// unfailed/failed background-id decoded scans while this
+// sum holds at 24 — pinned 24==24+0 at the adopted stamp
+// and 24==0+24 at the failed stamp — the failed word
+// drops nothing here); the dec separation from op 346
+// (a background record restamped img77 at any zero dec
+// dim charges 0 here while op 346 holds at 36 — the dec
+// separation rides the product, not the gate); the nat
+// separation from op 346 (a background record restamped
+// img77 at any zero nat dim holds here at 24 while
+// op 346 falls to 0 — no nat term here); the dims
+// separation from op 338 (a background record restamped
+// img77 at any zero nat dim holds here at 24 while
+// op 338 falls to 0 — the dims separation rides the
+// gate there, not the product here); the owner
+// separation from op 344's owned img_id-gated decoded
+// bytes (the pinned stamps weigh 244 there while
+// weighing 0 here); the owner separation from op 306's
+// background both-gated count (a background record at
+// img 0 counts there while this sum stands at 0); this
+// sum sits inside op 245 (every weighed record carries
+// an img_id — pinned 24<=268 at the bg-img77 stamps,
+// 0<=244 at the bg-img0 stamps, 0<=0 fresh, 8<=56 in
+// chrome) and inside op 290 (every weighed record is a
+// background record — pinned 24<=24 at the bg-img77
+// stamps, 0<=24 at the bg-img0 stamps, 0<=0 fresh, 8<=8
+// in chrome).
+fn background_id_decoded_image_bytes(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        let im .= eng.images[i];
+        if im.dom_dense == NONE_U32 && im.img_id != 0 {
+            b += ((im.dec_w as u64) * (im.dec_h as u64)) * 4;
+        }
+    }
+    b
+}
 // Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
 // into the fused total for the selected engine (batch 91, #206).
 fn tab_gpu_bytes_total(eng: Engine&) -> u64 {
