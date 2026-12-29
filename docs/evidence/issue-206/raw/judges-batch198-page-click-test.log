@@ -1,0 +1,34 @@
+Running as unit: run-p67641-i121681697.scope; invocation ID: f29aa1700a4d424693cc9e0aac232bb3
+gcc -O1 -g -Wall -Wextra -DHOKKA_WITH_V8 -Ibuild -Ihost -Icore judges/page_click_test.c host/page_pointer.c host/chrome_shell.c host/browser_ui.c host/l10n_settings.c host/l10n_detect_posix.c build/libhokka_v8.a build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lcurl -lstdc++ -lpthread -ldl -lm -o build/page_click_test
+judges/page_click_test.c: In function ‘main’:
+judges/page_click_test.c:53:21: warning: initialization discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
+   53 |     sl_u8 bytes = { (const uint8_t *)html, (int64_t)strlen(html) };
+      |                     ^
+judges/page_click_test.c:95:22: warning: initialization discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
+   95 |     sl_u8 fbytes = { (const uint8_t *)fbuf, (int64_t)flen };
+      |                      ^
+judges/page_click_test.c:111:22: warning: initialization discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
+  111 |     sl_u8 ibytes = { (const uint8_t *)iform, (int64_t)strlen(iform) };
+      |                      ^
+judges/page_click_test.c:122:22: warning: initialization discards ‘const’ qualifier from pointer target type [-Wdiscarded-qualifiers]
+  122 |     sl_u8 pbytes = { (const uint8_t *)fbuf, (int64_t)flen };
+      |                      ^
+./build/page_click_test
+scripts rc=0 
+scene[0] kind=1 x=8 y=8 w=222 h=70 slot=5
+scene[1] kind=2 x=19 y=13 w=40 h=19 slot=6
+scene[2] kind=2 x=8 y=94 w=88 h=19 slot=8
+owner handle=4294967301 slot=5
+page rect x=273 y=49 w=751 h=591 doc_cur(before show)=0
+doc_cur(after show)=0
+fired=1
+out text="CLICKED OK" err=0
+demos scripts rc=0 
+demos owner slot=65
+demos fired=1
+flex-output="Bravo now flex-grows 4x: the row reflows live." err=0
+input click fired=1 focused=1
+typed consumed=1 value=Hokka! (len=6)
+ping scripts rc=0 
+ping fired=1 js-output="Ping pong completed 5 hops over MessageChannel." err=0
+clone fired=1 js-output="Cloned: {}; sender buffer detached to 0 bytes." err=0
