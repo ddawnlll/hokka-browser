@@ -1,0 +1,19 @@
+FAIL page idx0 owned adopted img7 nat20x10 dec5x8: op 298 page 800, op 280 pinned 800, partition 800+0==800
+FAIL page idx1 owned failed img9 nat5x5 dec3x7: op 298 page 900 (failed record still weighs here), op 280 pinned 900, op 211 pinned 1
+FAIL page idx2 bg failed img0 nat9x1 dec2x3: op 298 page 900 still (ownerless record never weighs here), op 280 pinned 936, partition 900+36==936
+FAIL page idx1 restamped img0: op 298 page 900 still (img_id stamps move nothing here), partition 900+36==936
+FAIL page idx2 bg adopted img77 not-failed: op 298 page 900 still (adopted bg record still never weighs here), partition 900+36==936
+FAIL page idx2 bg failed img0 nat9x1 dec0x3: op 298 page 900 still (bg dec gate drops only op 295), op 288 pinned 1, partition 900+0==900
+FAIL page idx2 bg failed img0 nat9x1 dec2x0: op 298 page 900 still (bg dec_h gate moves only op 295), partition 900+0==900
+FAIL page idx2 bg failed img0 nat0x1 dec2x3: op 298 page 900 still (bg nat stamps move nothing here), partition 900+0==900
+FAIL page idx2 bg restored nat9x1 dec2x3: op 298 page 900 still, op 289 pinned 36
+FAIL page idx0 owned img7 nat0x10 dec5x8: op 298 page 100 (owned record charges its zero term here; op 297 holds at 2 beside it)
+FAIL page idx0 owned img7 nat20x10 dec0x8: op 298 page 100 (dec gate drops the owned record's 800 here), partition 100+36==136
+FAIL page idx0 owned img7 nat20x10 dec5x0: op 298 page 100 still (dec_h gate drops beside op 280)
+FAIL page idx0 owned restored nat20x10 dec5x8: op 298 page 900 restored, op 292/293 pinned 900/244
+FAIL chrome idx0 failed img11 nat4x4 dec2x6 + idx1 bg not-failed img0 nat6x3 dec2x1: op 298 chrome 64 / page 900 still, partition 64+72==136 chrome / 900+36==936 page
+FAIL chrome stamps: op 280 pinned 136, op 118 NONE_U32 on chrome idx1 still
+FAIL out-of-range stamp moves nothing; op 298 ignores arg1/arg2/arg_bytes (900/64); unknown doc answers 0
+FAIL page reset: op 298 page 0 (records cleared outright), chrome 64 still; closed-document op 118 answers 0 not NONE_U32
+FAIL page reload: op 298 page 0 restored (records re-registered unstamped at load), partition 0+0==0
+RESULT FAIL
