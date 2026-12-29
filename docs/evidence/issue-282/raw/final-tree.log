@@ -1,0 +1,36 @@
+=== src/ final layout (maxdepth 2) ===
+src
+src/apps
+src/base
+src/base/character_encoding
+src/base/localization
+src/browser
+src/browser/input
+src/browser/ui
+src/devtools
+src/engine
+src/engine/accessibility
+src/engine/css
+src/engine/document
+src/engine/dom
+src/engine/events
+src/engine/html
+src/engine/images
+src/engine/layout
+src/engine/semantics
+src/engine/text
+src/platform
+src/platform/cocoa
+src/platform/linux
+src/platform/posix
+src/platform/win32
+src/render
+src/render/compositing
+src/render/gpu
+src/render/rasterization
+src/services
+src/services/javascript
+src/services/networking
+
+=== root files ===
+src/app.goose
