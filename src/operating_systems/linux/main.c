@@ -74,7 +74,7 @@
 #include "browser/ui/page_menu.h"
 #include "hokka_core.h"
 #include "javascript/js_abi.h"
-#include "images/decoder.h"
+#include "engine/images/decoder.h"
 #include "networking/broker.h"
 #include "rasterization/cpu/scene_painter.h"
 #include "base/localization/localization.h"

@@ -59,7 +59,7 @@
 
 #include "compositing/damage.h"
 #include "hokka_core.h"
-#include "images/decoder.h"
+#include "engine/images/decoder.h"
 #include "rasterization/cpu/scene_painter.h"
 
 _Static_assert(sizeof(HokkaDamageTracker) <= 65536,

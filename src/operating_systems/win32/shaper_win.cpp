@@ -33,7 +33,7 @@
 // MONOGRAPH   [M:Y8] [M:Y4] [M:0.5.2§10b] [M:M1c]
 // ============================================================================
 
-#include "text/shaper.h"
+#include "engine/text/shaper.h"
 
 #ifdef _WIN32
 

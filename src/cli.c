@@ -66,8 +66,8 @@
 #include "networking/broker.h"
 #include "rasterization/cpu/scene_painter.h"
 #include "developer_tools/core.h"
-#include "images/decoder.h"
-#include "text/shaper.h"
+#include "engine/images/decoder.h"
+#include "engine/text/shaper.h"
 #ifdef HOKKA_WITH_V8
 #include "javascript/js_abi.h"
 #include "javascript/v8_runtime.h"  // hokka_whatwg_url_resolve only

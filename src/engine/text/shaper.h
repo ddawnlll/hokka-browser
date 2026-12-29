@@ -1,5 +1,5 @@
 // ============================================================================
-// src/text/shaper.h — Shared text shaping, font resolution & @font-face registry
+// src/engine/text/shaper.h — Shared text shaping, font resolution & @font-face registry
 // ============================================================================
 //
 // WHY

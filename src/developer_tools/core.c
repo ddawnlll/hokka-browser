@@ -43,7 +43,7 @@
 #include <string.h>
 
 #include "hokka_core.h"
-#include "images/decoder.h"
+#include "engine/images/decoder.h"
 
 // Scene IR group markers (core/types.goose); they paint nothing themselves.
 #define SCENE_GROUP_BEGIN 4

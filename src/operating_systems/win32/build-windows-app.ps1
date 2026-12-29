@@ -284,9 +284,9 @@ $LexborObjs += $EncodingLexborObj
 Invoke-Native 'cl.exe' @('/nologo', '/O2', '/MT', '/std:c11', '/DLEXBOR_STATIC', "/I$LexborSrc", '/c', (Join-Path $SrcDir 'base\character_encoding\lexbor_bridge.c'), "/Fo$EncodingLexborObj")
 
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT') + $IncludeFlags + @('/c', $CoreC, "/Fo$CoreObj"))
-Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'text\shaper.c'), "/Fo$ShaperObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'engine\text\shaper.c'), "/Fo$ShaperObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17') + $IncludeFlags + @('/c', (Join-Path $WinDir 'shaper_win.cpp'), "/Fo$ShaperWinObj"))
-Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'images\decoder.c'), "/Fo$ImageObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'engine\images\decoder.c'), "/Fo$ImageObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'base\localization\localization.c'), "/Fo$L10nObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17') + $IncludeFlags + @('/c', (Join-Path $WinDir 'image_win.cpp'), "/Fo$ImageWinObj"))
 

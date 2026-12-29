@@ -28,7 +28,7 @@
 #include <stdint.h>
 
 #include "hokka_core.h"
-#include "images/decoder.h"
+#include "engine/images/decoder.h"
 #include "rasterization/cpu/scene_painter.h"
 
 #define SCENE_RECT        1

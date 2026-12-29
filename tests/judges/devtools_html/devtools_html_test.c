@@ -33,10 +33,10 @@
 #include <string.h>
 
 #include "hokka_core.h"
-#include "images/decoder.h"
+#include "engine/images/decoder.h"
 #include "browser/ui/ui_shell.h"
 #include "developer_tools/html_view.h"
-#include "text/shaper.h"
+#include "engine/text/shaper.h"
 
 static int g_failed;
 

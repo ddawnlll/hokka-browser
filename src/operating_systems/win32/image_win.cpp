@@ -28,7 +28,7 @@
 // MONOGRAPH   [M:I1] [M:I6] [M:Y8] [M:M1c]
 // ============================================================================
 
-#include "images/decoder.h"
+#include "engine/images/decoder.h"
 
 #include <atomic>
 #include <cstdlib>
@@ -431,13 +431,13 @@ uint8_t *hokka_image_decode_rgba(const uint8_t *data, size_t len,
 }
 
 // Moves `delta` bytes into (+) or out of (-) the transient set; used by the
-// shared SVG rasterizer in src/images/decoder.c (#107).
+// shared SVG rasterizer in src/engine/images/decoder.c (#107).
 void hokka_image_win_track_pending(int64_t delta) {
     if (delta >= 0) stats_pending_add(size_t(delta));
     else stats_pending_sub(size_t(-delta));
 }
 
-// Records one raster produced outside WIC (SVG, src/images/decoder.c).
+// Records one raster produced outside WIC (SVG, src/engine/images/decoder.c).
 void hokka_image_win_track_decoded(size_t bytes) { stats_decoded(bytes); }
 
 // Takes ownership of `rgba` on the engine thread, enforcing count and byte budgets. Frees it on refusal.

@@ -8,7 +8,7 @@
 //   and 1/2/4 worker admission transient peak comparison under ASan/UBSan.
 //
 // WHAT
-//   Exercises src/images/decoder.c directly in-process:
+//   Exercises src/engine/images/decoder.c directly in-process:
 //     1. Decode failure leaves zero leaked reservations/inflight/scratch.
 //     2. Queue cancellation & discard leave zero leaked reservations.
 //     3. Evict + replace_rgba preserve reservation and freed_bytes invariants.
@@ -33,7 +33,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "images/decoder.h"
+#include "engine/images/decoder.h"
 
 // Reads an entire fixture file into memory; returns NULL on error.
 static uint8_t *read_fixture(const char *path, size_t *out_len) {

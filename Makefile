@@ -135,11 +135,11 @@ $(BUILD_DIR)/hokka_version.h: force-version-generation VERSION tools/gen_version
 $(BUILD_DIR)/hokka_core.o: $(BUILD_DIR)/hokka_core.c
 	$(CC) -O2 $(IPA_SRA_FLAG) -c $< -o $@
 
-$(BUILD_DIR)/shaper.o: src/text/shaper.c
+$(BUILD_DIR)/shaper.o: src/engine/text/shaper.c
 	@mkdir -p $(BUILD_DIR)
 	$(CC) -O2 -Wall -Wextra -MMD -MP $(SHAPER_CFLAGS) -c $< -o $@
 
-$(BUILD_DIR)/image.o: src/images/decoder.c
+$(BUILD_DIR)/image.o: src/engine/images/decoder.c
 	@mkdir -p $(BUILD_DIR)
 	$(CC) -O2 -Wall -Wextra -MMD -MP $(IMAGE_CFLAGS) -c $< -o $@
 
@@ -289,7 +289,7 @@ $(BUILD_DIR)/page_click_test: tests/judges/page_click_test.c src/input/page_poin
 	$(CC) -O1 -g -Wall -Wextra -DHOKKA_WITH_V8 -I$(BUILD_DIR) -Isrc -Idependencies/wgpu_native/include tests/judges/page_click_test.c src/input/page_pointer.c src/browser/ui/ui_shell.c src/browser/ui/ui_document.c src/base/localization/settings.c src/operating_systems/posix/locale_detect.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $(BUILD_DIR)/page_click_test
 
 image-transient-test: core
-	$(CC) -O1 -g -fsanitize=address,undefined -Wall -Wextra $(IMAGE_CFLAGS) -Isrc tests/judges/image_transient_test.c src/images/decoder.c $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -lpthread -o $(BUILD_DIR)/image_transient_test
+	$(CC) -O1 -g -fsanitize=address,undefined -Wall -Wextra $(IMAGE_CFLAGS) -Isrc tests/judges/image_transient_test.c src/engine/images/decoder.c $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -lpthread -o $(BUILD_DIR)/image_transient_test
 	./$(BUILD_DIR)/image_transient_test
 
 test: all citations boundaries l10n-check l10n-test hardcoded-strings-check entities-test encoding-lexbor-test encoding-transport-test memory-history-test pointer-selection-test form-input-test image-transient-test page-click-test

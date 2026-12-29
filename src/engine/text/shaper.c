@@ -1,5 +1,5 @@
 // ============================================================================
-// src/text/shaper.c — Leaf text shaping, font-family resolution & @font-face
+// src/engine/text/shaper.c — Leaf text shaping, font-family resolution & @font-face
 // ============================================================================
 //
 // WHY

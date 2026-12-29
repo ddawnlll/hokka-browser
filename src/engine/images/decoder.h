@@ -1,5 +1,5 @@
 // ============================================================================
-// src/images/decoder.h — Image decoder table for M1c <img> rendering
+// src/engine/images/decoder.h — Image decoder table for M1c <img> rendering
 // ============================================================================
 //
 // WHY

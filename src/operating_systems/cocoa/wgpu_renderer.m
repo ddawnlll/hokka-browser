@@ -36,7 +36,7 @@
 #include <string.h>
 #include <time.h>
 
-#include "text/shaper.h"
+#include "engine/text/shaper.h"
 #include "rasterization/cpu/scene_painter.h"
 #include "hokka_core.h"
 #include "compositing/ar_scc.h"
@@ -44,7 +44,7 @@
 #include "gpu/backend.h"
 #include "gpu/wgpu_present.h"
 #include "wgpu_renderer.h"
-#include "images/decoder.h"
+#include "engine/images/decoder.h"
 
 #define IMG_CACHE_CAP 128
 

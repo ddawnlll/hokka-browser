@@ -32,7 +32,7 @@
 //                            ├──calls──▶ hokka_scene_* / hokka_canvas_bg_color
 //                            │            (Goose core, build/hokka_core.h)
 //                            ├──calls──▶ hokka_win_draw_text (core/shaper.c)
-//                            ├──calls──▶ hokka_image_pixels  (src/images/decoder.c)
+//                            ├──calls──▶ hokka_image_pixels  (src/engine/images/decoder.c)
 //                            └──calls──▶ hokka_backend_*     (host/hokka_backend.c)
 //
 // INVARIANTS
@@ -58,8 +58,8 @@
 #include <wincodec.h>
 
 #include "hokka_core.h"
-#include "text/shaper.h"
-#include "images/decoder.h"
+#include "engine/text/shaper.h"
+#include "engine/images/decoder.h"
 #include "rasterization/cpu/scene_painter.h"
 #include "gpu/backend.h"
 #include "wgpu_renderer.h"

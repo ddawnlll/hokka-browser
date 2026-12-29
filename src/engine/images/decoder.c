@@ -1,5 +1,5 @@
 // ============================================================================
-// src/images/decoder.c — Platform image decoder (libpng+libjpeg on Linux, ImageIO on
+// src/engine/images/decoder.c — Platform image decoder (libpng+libjpeg on Linux, ImageIO on
 //                macOS; Windows lives in windows/image_win.cpp)
 // ============================================================================
 //
