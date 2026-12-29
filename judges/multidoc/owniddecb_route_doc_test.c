@@ -996,13 +996,13 @@ int main(int argc, char **argv) {
                   unfailed_own_id_dec_scan(DOC_PAGE) + failed_own_id_dec_scan(DOC_PAGE),
               "page idx0 owned adopted img7 dec0x8: op 344 page 84 (dec charge rides the product here; op 343 still weighs 900), partition 84==0+84");
         stamp_image(DOC_PAGE, 0, 0, 7, 0, 10, 5, 8);
-        check(hokka_doc_state_op(DOC_IMAGE_OWNED_ID_DEC_BYTES, DOC_PAGE, 0, 0, 0) == 84 &&
+        check(hokka_doc_state_op(DOC_IMAGE_OWNED_ID_DEC_BYTES, DOC_PAGE, 0, 0, 0) == 244 &&
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 100 &&
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_DEC_BYTES, DOC_PAGE, 0, 0, 0) ==
                   own_id_dec_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_DEC_BYTES, DOC_PAGE, 0, 0, 0) ==
                   unfailed_own_id_dec_scan(DOC_PAGE) + failed_own_id_dec_scan(DOC_PAGE),
-              "page idx0 owned adopted img7 nat0x10 dec0x8: op 344 page 84 still (no nat dims term here while op 343 falls to 100), partition 84==0+84");
+              "page idx0 owned adopted img7 nat0x10 dec5x8: op 344 page 244 (no nat dims term here while op 343 falls to 100), partition 244==160+84");
         stamp_image(DOC_PAGE, 2, 0, 77, 0, 1, 2, 3);
         check(hokka_doc_state_op(DOC_IMAGE_OWNED_ID_DEC_BYTES, DOC_PAGE, 0, 0, 0) == 244 &&
               hokka_doc_state_op(DOC_IMAGE_ID_DEC_BYTES, DOC_PAGE, 0, 0, 0) == 268 &&
@@ -1018,7 +1018,7 @@ int main(int argc, char **argv) {
     }
 
     // 10. Lifecycle: routed reset clears page only; reload restamps
-    //    fresh (op 343 page 0 -> 0 -> 0; chrome 48).
+    //    fresh (op 344 page 0 -> 0 -> 0; chrome 48).
     {
         check(hokka_doc_lifecycle_op(LIFE_RESET, DOC_PAGE, 0, 0, 0) == 1,
               "routed reset of page document returns 1 (setup)");

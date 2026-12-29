@@ -15466,3 +15466,29 @@ Evidence: raw/judges-batch221{,a-red}.log, -ownidnatb.log PASS,
 -page-click/form-input/pointer PASS, -citations.log (2643),
 -rg-help/-rg-selftest.log PASS, -wpt.log (url 912/915, identical to batch
 220), -v8-judge.log PASS (all V0).
+
+## Batch 222 — owned img_id-gated decoded bytes (op 344, #206)
+
+Op 344 charges dec_w*dec_h*4 over owned (dom_dense!=NONE_U32) records with
+img_id!=0, NO dims term, NO failed term — the decoded-bytes twin of
+owned_id_natural_image_bytes op 343 (batch 221) on the charge, exactly as
+id_decoded_image_bytes op 245 twins id_natural_image_bytes op 244 on the
+charge and this sum twins op 245 on the owner term. Partitions op 245's
+owned slice with its background complement (0 fresh, 160 adopted,
+244==160+84 failed, 244+24==268 at the bg-img77 stamps, 84 at every dec-zero
+stamp while op 343 holds 900, 244 at every nat-zero stamp while op 343
+falls to 100, 84 at the img_id-0 stamp while op 293 still weighs 244,
+48 in chrome) and sits inside op 245 (160<=160, 244<=268, 84<=84) and
+op 293 (160<=160, 244<=244, 84<=244, 48<=48). Failed split is scan-level
+(unfailed/failed owned-id decoded scans; no plain failed/unfailed
+owned-id nogate ops exist). Probe-derived from probe-batch211 per-record
+words (derive-batch222-decoded.py; 70 rows 0 bad; op290 column
+cross-checked). #206 stays OPEN.
+Evidence: raw/judges-batch222{,a-red}.log, -owniddecb.log PASS,
+-multidoc.log (205 RESULT PASS, exit 0), -family.log (20 PASS),
+-page-click/form-input/pointer PASS, -citations.log (2650),
+-rg-help/-rg-selftest.log PASS, -wpt.log (url 912/915, identical to batch
+221), -v8-judge.log PASS (all V0). Judge-leg corrections in the fix commit
+(1 sec9 pin: idx0 nat_w-0 stamp restamped dec5x8 so op344 holds 244 while
+op343 falls to 100 — prior leg pinned dec0x8 at 84 under a nat label;
+core behavior unchanged).

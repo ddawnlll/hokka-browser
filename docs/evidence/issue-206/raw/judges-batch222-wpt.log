@@ -1,0 +1,8 @@
+Running as unit: run-p555372-i122169399.scope; invocation ID: 07b8e96e7ec943c2998f301e4ee75a16
+Running WPT url/resources/urltestdata.json (915 vectors)...
+
+=== GENUINE UPSTREAM WPT RESULTS ===
+  WPT url/urltestdata.json (915 vectors) total= 915  Hokka= 912 ( 99.7%)
+  TOTAL                                  total= 915  Hokka= 912 ( 99.7%)
+Execution summary: {'discovered_html': 0, 'selected_subtests_and_tests': 915, 'executed': 915, 'passed': 912, 'failed': 3, 'crashed': 0, 'timed_out': 0, 'unsupported': 0, 'infra_error': 0, 'not_run': 0}
+Saved -> docs/evidence/issue-206/raw/judges-batch222-wpt.json and docs/evidence/issue-206/raw/judges-batch222-wpt.html
