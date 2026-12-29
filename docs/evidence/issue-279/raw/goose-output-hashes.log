@@ -1,0 +1,7 @@
+main tree compile 1 (clean): c=(17074721, '3f2288977c6bdd6f99a3304dae2a452e6dc81af12e3708fb512166ac7f55ae39') h=(61307, '3889afb240124f09152761274382f993ed863d231cf5ad513effb293abc22677')
+main tree compile 2 (after touching src/html/parser.goose): c=(17074721, '3f2288977c6bdd6f99a3304dae2a452e6dc81af12e3708fb512166ac7f55ae39') h=(61307, '3889afb240124f09152761274382f993ed863d231cf5ad513effb293abc22677')
+renamed tree compile A (url.goose -> urlmoved.goose, imports updated): c=(17074726, 'faa6354b4a9b26cbacc406efde2a23bc61601f9fbc70b77edd9aec3c1544340e') h=(61307, '3889afb240124f09152761274382f993ed863d231cf5ad513effb293abc22677')
+renamed tree compile B (clean recompile): c=(17074726, 'faa6354b4a9b26cbacc406efde2a23bc61601f9fbc70b77edd9aec3c1544340e') h=(61307, '3889afb240124f09152761274382f993ed863d231cf5ad513effb293abc22677')
+main compile1 == compile2: True
+renamed A == renamed B: True
+header identical across rename: True

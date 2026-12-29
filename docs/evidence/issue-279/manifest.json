@@ -1,0 +1,103 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 279,
+  "title": "[0.10.0][F3] Track nested Goose inputs and preserve platform build entry points",
+  "change_kind": "nonvisual",
+  "base_sha": "5e610836f832d129377b3ded9d3370d94cba9b9c",
+  "head_sha": "6a18002949d8d5159b7114beb71ec1f71532a0a3",
+  "author": "antigravity",
+  "platform": {
+    "os": "Windows 11 build 10.0.26300",
+    "arch": "x86_64",
+    "runtime": "native",
+    "device": "AMD Ryzen 5 5600X 6-Core Processor"
+  },
+  "commands": [
+    "mingw32-make -n core HB_LIBS='-lharfbuzz -lfreetype' (controls in docs/evidence/issue-279/raw/controls.log)",
+    "uv run --no-project python -c '<entities staging one-liner from the Makefile recipe>'",
+    "./.toolchain/goose-v2026.5/goose-v2026.5-windows-x64/goose.exe build -O1 -o build/entities_test build/entities_test_src/entities_test.goose",
+    "./build/entities_test",
+    "pwsh -NoProfile -ExecutionPolicy Bypass -File src/operating_systems/win32/build-windows-app.ps1",
+    "uv run --no-project python tools/foundation_baseline.py compare docs/evidence/issue-277/baseline-windows-x86_64.json build/f3-candidate/baseline-windows-x86_64.json",
+    "uv run --no-project python tests/judges/evidence_contract.py docs/evidence/issue-279/manifest.json"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "Makefile",
+        "sha256": "7904119fafb8ae8ca32aa9d57dbd17ea0ca9ee81f07f5a293a78ff7c51cbfb55"
+      },
+      {
+        "path": "tools/foundation_baseline.py",
+        "sha256": "7a1305658627d400c62945a6496799d2c84a723f4dbd4fca8e3fcb7181afc518"
+      },
+      {
+        "path": "tools/gen_version.py",
+        "sha256": "3057971ebc3a9fbe75ecaa4a7ac4cf542877f4b92449d658fac0583025ef1745"
+      },
+      {
+        "path": "tests/judges/evidence_contract.py",
+        "sha256": "6009e1725159d8490fc12c8d7a038c65d51bf49fb34ddc01cd37fd8ea16f7bb5"
+      }
+    ],
+    "hash": "044700e96f1faa32f412a2466c4d6fd0c84d68b38c9614b2de272211b97de6a1"
+  },
+  "artifacts": [
+    {
+      "path": "RESULTS.md",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "61df78b78f2327de15a7f5d455f5f3c87d89f025f2feb5f2ecc106eca1f6084b",
+      "bytes": 4076
+    },
+    {
+      "path": "raw/controls.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "f5d2da3f40bacf8f70694d790229ec3e3ca9ce4cbf6ec4d803739a5827f4fbc5",
+      "bytes": 309
+    },
+    {
+      "path": "raw/entities.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "fdb3a8281d317ff10970abc341447d74940745463df83b95f4f4100685b55854",
+      "bytes": 235
+    },
+    {
+      "path": "raw/goose-output-hashes.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "9230f76170d38f6e386b38fb533f37e30bfddf04265994e3e57110d22624ff91",
+      "bytes": 943
+    },
+    {
+      "path": "raw/f1-compare.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "92aafd408b76fcd1a2103a036373df9b248d1997853c98357f6e95b8c6d2ddee",
+      "bytes": 61
+    }
+  ],
+  "tests": {
+    "changed": false
+  },
+  "review": {
+    "verdict": "PASS",
+    "reviewer": "muse-ember-independent-reviewer",
+    "reviewer_session": "f3-279-muse-ember-6a18002",
+    "independent_of_author": true,
+    "permissions": "read-only",
+    "base_sha": "5e610836f832d129377b3ded9d3370d94cba9b9c",
+    "head_sha": "6a18002949d8d5159b7114beb71ec1f71532a0a3",
+    "gate_hash": "044700e96f1faa32f412a2466c4d6fd0c84d68b38c9614b2de272211b97de6a1",
+    "evidence_sha256": "8e133e33cb41400b251737a50221a8c2143ca6af046d379988e52aac18e1a62a",
+    "vision_read": [],
+    "reviewed_at": "2026-12-29T12:18:53Z"
+  }
+}

@@ -1,0 +1,5 @@
+staged .goose files: 42
+build/entities_test_src/dom/tree.goose:461: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+built build/entities_test
+PASS: donor entities, UTF-8 primitives and foreign tables
+entities_exit=0
