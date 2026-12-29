@@ -4470,6 +4470,56 @@ fn owned_both_natural_image_bytes(eng: Engine&) -> u64 {
     }
     b
 }
+// Owned image-record BOTH-GATED DECODED BYTES (RGBA8 per
+// decoded pixel): every record whose `dom_dense` is NOT
+// NONE_U32 (4294967295) — the parse-time owner word for
+// `<img>`-owned records (`css_compute_styles` in
+// core/css.goose stamps NONE_U32 only on CSS
+// background-image resources, which no `<img>` node owns) —
+// AND whose natural AND decoded dims are ALL nonzero
+// (`nat_w != 0` AND `nat_h != 0` AND `dec_w != 0` AND
+// `dec_h != 0`, the words ops 113/114/115/116 report) — NO
+// failed term, NO img_id term, each charging dec_w*dec_h*4.
+// The both-gated decoded-bytes twin of
+// `total_both_decoded_image_bytes` op 255 on the owned gate,
+// exactly as `background_both_decoded_image_bytes` op 308
+// (batch 186, #206) twins op 255 on the ownerless gate and
+// this sum twins `owned_both_natural_image_bytes` op 310
+// (batch 188) on the charge — the owned twin of op 255. This
+// sum and op 308 partition op 255 itself — pinned equality
+// of the partition on every stamp (160+0==160 with one owned
+// record adopted, 244+24==268 with the background record
+// itself stamp-failed at img_id 0 nat 9x1 dec 2x3, 48+8==56
+// in chrome with the background record at nat 6x3 dec 2x1).
+// The owned separation from op 255 (an adopted background
+// record weighs its 24 there while this sum stands at 244 —
+// the img_id stamps move nothing here); NO failed term
+// separates it from op 211 (a failed owned record still
+// weighs here at 244 while op 211 climbs to 2 — the failed
+// separation, inverted); the dec terms separate it from
+// op 305 (an owned record restamped at dec_w 0 or dec_h 0
+// drops here to 84 beside op 305 falling to 84 while op 308
+// holds at 24 — the dec separation rides the both gate);
+// the nat terms separate it from op 299 (an owned record
+// restamped at nat_w 0 or nat_h 0 drops here to 84 while
+// op 299 holds at 244 — the nat separation rides the gate);
+// the charge separates it from op 310's natural charge on
+// the same gate (the pinned stamps weigh 244 here while
+// weighing 900 there — the charge separation); the owned
+// gate separates it from op 255's ungated charge (the pinned
+// stamps weigh 244 here while weighing 268 there — the gate
+// separation).
+fn owned_both_decoded_image_bytes(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        let im .= eng.images[i];
+        if im.dom_dense != NONE_U32 && im.nat_w != 0 && im.nat_h != 0 &&
+           im.dec_w != 0 && im.dec_h != 0 {
+            b += ((im.dec_w as u64) * (im.dec_h as u64)) * 4;
+        }
+    }
+    b
+}
 // Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
 // into the fused total for the selected engine (batch 91, #206).
 fn tab_gpu_bytes_total(eng: Engine&) -> u64 {
