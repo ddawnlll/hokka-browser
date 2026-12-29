@@ -1,0 +1,21 @@
+FAIL page idx1 owned failed img9 nat5x5 dec3x7: op 315 page 1 (failed owned record counts here; op 309 holds at 2), op 253 pinned 2, op 211 pinned 1, partitions 1+1==2 / 1+0==1
+FAIL page idx2 bg failed img0 nat9x1 dec2x3: op 315 page 1 still (ownerless record never counts here), op 253 pinned 3, partitions 1+1==2 / 1+1==2
+FAIL page idx1 restamped img0: op 315 page 1 still (img_id stamps move nothing here), partitions 1+1==2 / 1+1==2
+FAIL page idx2 bg adopted img77 not-failed: op 315 page 1 still (bg stamp moves nothing here; op 309 holds at 2), partitions 1+1==2 / 1+0==1
+FAIL page idx2 bg failed img0 nat9x1 dec0x3: op 315 page 1 still (ownerless record never weighs here; op 300 holds at 1 beside it, op 294 falls), partitions 1+1==2 / 1+0==1
+FAIL page idx2 bg failed img0 nat9x1 dec2x0: op 315 page 1 still (ownerless record never weighs here; op 300 holds at 1)
+FAIL page idx2 bg failed img0 nat0x1 dec2x3: op 315 page 1 still (ownerless record never weighs here; op 288 holds at 1, op 294 holds at 1), partitions 1+1==2 / 1+0==1
+FAIL page idx2 bg failed img0 nat9x0 dec2x3: op 315 page 1 still (ownerless record never weighs here)
+FAIL page idx2 bg restored nat9x1 dec2x3: op 315 page 1 still, op 289 pinned 36
+FAIL page idx0 owned img7 nat20x10 dec0x8: op 315 page 2 (failed re-stamp of the owned record counts here; op 309 holds at 1 beside it), partitions 2+0==2 / 2+0==2
+FAIL page idx0 owned img7 nat20x10 dec5x0: op 315 page 1 (adopted re-stamp drops the owned record here; op 309 holds at 1)
+FAIL page idx0 owned restored nat20x10 dec5x8: op 315 page 1 still (unfailed owned record never counts here)
+FAIL page idx0 owned img7 nat0x10 dec5x8: op 315 page 2 (failed re-stamp counts here; op 309 falls to 1 beside it)
+FAIL page idx0 owned img7 nat20x0 dec5x8: op 315 page 1 (adopted re-stamp drops the owned record here; op 309 holds at 1)
+FAIL page idx0 owned restored2 nat20x10 dec5x8: op 315 page 1 still, op 253 pinned 3
+FAIL chrome idx0 failed img11 nat4x4 dec2x6 + idx1 bg not-failed img0 nat6x3 dec2x1: op 315 chrome 1 (failed owned record counts here; op 312 holds at 0) / page 1 still, partitions 1+0==1 / 1+0==1 chrome
+FAIL chrome stamps: op 253 pinned 2, op 118 NONE_U32 on chrome idx1 still
+FAIL out-of-range stamp moves nothing; op 315 ignores arg1/arg2/arg_bytes (1/1); unknown doc answers 0
+FAIL page reset: op 315 page 0 (records cleared outright), chrome 1 still (failed owned record stands); closed-document op 118 answers 0 not NONE_U32
+FAIL page reload: op 315 page 0 restored (records re-registered unstamped at load), partition 0+0==0
+RESULT FAIL
