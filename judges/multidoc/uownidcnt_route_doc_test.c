@@ -468,11 +468,11 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   unfailed_own_id_count_scan(DOC_PAGE) + failed_own_id_count_scan(DOC_PAGE) &&
                 hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE) &&
+                  unfailed_own_id_count_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   own_id_count_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE),
+                  unfailed_own_id_count_scan(DOC_PAGE),
               "fresh loads: op 354 page 0 / chrome 0 (no unfailed owned record with img_id yet), op 328/op 334 pinned 0/0, partition 0==0+0");
         check(hokka_doc_state_op(DOC_IMAGE_DOM_DENSE, DOC_PAGE, 2, 0, 0) == NONE_U32_WORD &&
               hokka_doc_state_op(DOC_IMAGE_DOM_DENSE, DOC_CHROME, 1, 0, 0) == NONE_U32_WORD &&
@@ -523,16 +523,16 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   unfailed_own_id_count_scan(DOC_PAGE) + failed_own_id_count_scan(DOC_PAGE) &&
                 hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE) &&
+                  unfailed_own_id_count_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   own_id_count_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE),
+                  unfailed_own_id_count_scan(DOC_PAGE),
               "page idx0 owned adopted img7 nat20x10 dec5x8: op 354 page 1 (owned adopted record with img_id counts here; op 339 counts 1, op 340 weighs 800, op 341 weighs 160, op 229 holds at 0), op 253 pinned 1, partition 1==1+0");
     }
 
-    // 4. Owned failed stamp: op 354 holds at 0 (no failed term -
-    //    the failed owned record with img_id never counts here),
+    // 4. Owned failed stamp: op 354 holds at 1 (the failed term
+    //    drops the failed owned record here; idx0 adopted counts),
     //    op 253 climbs to 2, op 229 weighs 84.
     {
         stamp_image(DOC_PAGE, 1, 1, 9, 5, 5, 3, 7);
@@ -555,7 +555,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   own_id_count_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE),
+                  unfailed_own_id_count_scan(DOC_PAGE),
               "page idx1 owned failed img9 nat5x5 dec3x7: op 354 page 1 (failed gate drops the failed owned record here while idx0 adopted counts; op 335 weighs 84, op 334 weighs 100, op 339 counts 2, op 229 weighs 84, op 275 holds at 800), op 253 pinned 2, op 211 pinned 1, partition 2==1+1");
     }
 
@@ -584,7 +584,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   unfailed_own_id_count_scan(DOC_PAGE) + failed_own_id_count_scan(DOC_PAGE) &&
                 hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE) &&
+                  unfailed_own_id_count_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_DOM_DENSE, DOC_PAGE, 2, 0, 0) == NONE_U32_WORD &&
               hokka_doc_state_op(DOC_IMAGE_IMG_ID, DOC_PAGE, 2, 0, 0) == 0,
               "page idx2 bg failed img0 nat9x1 dec2x3: op 354 page 1 still (img_id gate drops the bg record here while op 306 counts it and op 314 weighs 24; op 330 holds at 0), op 253 pinned 3, partition 2==1+1");
@@ -622,11 +622,11 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   unfailed_own_id_count_scan(DOC_PAGE) + failed_own_id_count_scan(DOC_PAGE) &&
                 hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE) &&
+                  unfailed_own_id_count_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   own_id_count_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE),
+                  unfailed_own_id_count_scan(DOC_PAGE),
               "page idx2 bg adopted img77 not-failed: op 354 page 1 (failed gate drops the adopted bg record here while op 345 counts 1, op 324 counts 1, op 314 falls to 0, op 326 weighs 24, op 330 holds at 0), partition 2==1+1");
         stamp_image(DOC_PAGE, 2, 0, 0, 9, 1, 2, 3);
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
@@ -639,11 +639,11 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   unfailed_own_id_count_scan(DOC_PAGE) + failed_own_id_count_scan(DOC_PAGE) &&
                 hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE) &&
+                  unfailed_own_id_count_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   own_id_count_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE),
+                  unfailed_own_id_count_scan(DOC_PAGE),
               "page idx2 bg adopted img0 not-failed: op 354 page 1 (img_id gate drops the bg record here while op 306 still counts it and op 323 weighs 24; op 324 falls to 0), partition 2==1+1");
         stamp_image(DOC_PAGE, 2, 0, 77, 9, 1, 2, 3);
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
@@ -659,7 +659,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   own_id_count_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE),
+                  unfailed_own_id_count_scan(DOC_PAGE),
               "page idx2 bg adopted img77 again: op 354 page 1 still (failed gate drops the adopted bg record here; op 345 counts 1, op 326 weighs 24, op 314 falls to 0, op 330 holds at 0), partition 2==1+1");
         stamp_image(DOC_PAGE, 2, 1, 77, 9, 1, 2, 3);
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
@@ -676,7 +676,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   unfailed_own_id_count_scan(DOC_PAGE) + failed_own_id_count_scan(DOC_PAGE) &&
                 hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE),
+                  unfailed_own_id_count_scan(DOC_PAGE),
               "page idx2 bg failed img77: op 354 page 1 still (owner gate drops the bg record here while op 345 counts 1, op 330 climbs to 1, op 324 falls to 0, op 314 weighs 24, op 229 weighs 108), partition 2==1+1");
         stamp_image(DOC_PAGE, 2, 1, 0, 9, 1, 2, 3);
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
@@ -689,7 +689,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   unfailed_own_id_count_scan(DOC_PAGE) + failed_own_id_count_scan(DOC_PAGE) &&
                 hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE),
+                  unfailed_own_id_count_scan(DOC_PAGE),
               "page idx2 bg failed img0 nat9x1 dec2x3 (bg img_id gate re-pin): op 354 page 1 still (img_id gate drops the failed bg record here while op 306 still counts it and op 314 still weighs 24), partition 2==1+1");
         stamp_image(DOC_PAGE, 2, 1, 0, 9, 1, 0, 3);
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
@@ -699,7 +699,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   own_id_count_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE),
+                  unfailed_own_id_count_scan(DOC_PAGE),
               "page idx2 bg failed img0 nat9x1 dec0x3: op 354 page 1 still (bg img_id-0 dec-zero stamp moves nothing here; op 306 falls to 0)");
         stamp_image(DOC_PAGE, 2, 1, 0, 9, 1, 2, 0);
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
@@ -707,7 +707,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   own_id_count_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE),
+                  unfailed_own_id_count_scan(DOC_PAGE),
               "page idx2 bg failed img0 nat9x1 dec2x0: op 354 page 1 still (bg img_id-0 dec_h zero stamp moves nothing here)");
         stamp_image(DOC_PAGE, 2, 1, 0, 0, 1, 2, 3);
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
@@ -715,7 +715,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   own_id_count_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE),
+                  unfailed_own_id_count_scan(DOC_PAGE),
               "page idx2 bg failed img0 nat0x1 dec2x3: op 354 page 1 still (bg img_id-0 nat zero stamp moves nothing here)");
         stamp_image(DOC_PAGE, 2, 1, 0, 9, 0, 2, 3);
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
@@ -723,7 +723,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   own_id_count_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE),
+                  unfailed_own_id_count_scan(DOC_PAGE),
               "page idx2 bg failed img0 nat9x0 dec2x3: op 354 page 1 still (bg img_id-0 nat_h zero stamp moves nothing here)");
         stamp_image(DOC_PAGE, 2, 1, 0, 9, 1, 2, 3);
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
@@ -734,7 +734,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   unfailed_own_id_count_scan(DOC_PAGE) + failed_own_id_count_scan(DOC_PAGE) &&
                 hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE),
+                  unfailed_own_id_count_scan(DOC_PAGE),
               "page idx2 bg restored-failed nat9x1 dec2x3: op 354 page 1 still (img_id gate holds the bg record out here while op 330 holds at 0; op 314 back to 24, op 289 pinned 36), partition 2==1+1");
         stamp_image(DOC_PAGE, 0, 1, 7, 20, 10, 0, 8);
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
@@ -744,7 +744,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   own_id_count_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE),
+                  unfailed_own_id_count_scan(DOC_PAGE),
               "page idx0 owned failed img7 nat20x10 dec0x8: op 354 page 0 (failed gate drops both failed owned records here; no dims term moves nothing while op 327 falls to 0), partition 2==0+2");
         stamp_image(DOC_PAGE, 0, 0, 7, 20, 10, 5, 0);
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
@@ -752,7 +752,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   own_id_count_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE),
+                  unfailed_own_id_count_scan(DOC_PAGE),
               "page idx0 owned adopted img7 nat20x10 dec5x0: op 354 page 1 (no dims term - dec_h zero stamp on the adopted owned record moves nothing here)");
         stamp_image(DOC_PAGE, 0, 0, 7, 20, 10, 5, 8);
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
@@ -766,7 +766,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   own_id_count_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE),
+                  unfailed_own_id_count_scan(DOC_PAGE),
               "page idx0 owned failed img7 nat0x10 dec5x8: op 354 page 0 (failed gate drops both failed owned records here; no dims term moves nothing while op 327 falls to 0), partition 2==0+2");
         stamp_image(DOC_PAGE, 0, 0, 7, 20, 0, 5, 8);
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
@@ -774,7 +774,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   own_id_count_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE),
+                  unfailed_own_id_count_scan(DOC_PAGE),
               "page idx0 owned adopted img7 nat20x0 dec5x8: op 354 page 1 (no dims term - nat_h zero stamp on the adopted owned record moves nothing here)");
         stamp_image(DOC_PAGE, 0, 0, 7, 20, 10, 5, 8);
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
@@ -788,7 +788,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   own_id_count_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE),
+                  unfailed_own_id_count_scan(DOC_PAGE),
               "page idx1 owned failed img9 nat5x5 dec0x7: op 354 page 1 (no dims term - dec-zero stamp on the failed owned record moves nothing here; idx0 adopted still counts)");
         stamp_image(DOC_PAGE, 1, 1, 9, 5, 5, 3, 7);
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
@@ -799,7 +799,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   unfailed_own_id_count_scan(DOC_PAGE) + failed_own_id_count_scan(DOC_PAGE) &&
                 hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE),
+                  unfailed_own_id_count_scan(DOC_PAGE),
               "page idx1 owned failed restored nat5x5 dec3x7: op 354 page 1 still (idx0 adopted still counts here), partition 2==1+1");
         stamp_image(DOC_PAGE, 1, 1, 9, 0, 5, 3, 7);
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
@@ -808,7 +808,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   own_id_count_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE),
+                  unfailed_own_id_count_scan(DOC_PAGE),
               "page idx1 owned failed img9 nat0x5 dec3x7: op 354 page 1 (no nat term - nat-zero stamp on the failed owned record moves nothing here)");
         stamp_image(DOC_PAGE, 1, 1, 9, 5, 5, 3, 7);
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
@@ -816,7 +816,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   unfailed_own_id_count_scan(DOC_PAGE) + failed_own_id_count_scan(DOC_PAGE) &&
                 hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE),
+                  unfailed_own_id_count_scan(DOC_PAGE),
               "page idx1 owned failed restored2 nat5x5 dec3x7: op 354 page 1 still, partition 2==1+1");
         stamp_image(DOC_PAGE, 1, 1, 9, 5, 0, 3, 7);
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
@@ -828,7 +828,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   own_id_count_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE),
+                  unfailed_own_id_count_scan(DOC_PAGE),
               "page idx1 owned failed img9 nat5x0 dec3x7: op 354 page 1 (nat_h zero moves nothing here - no nat term; op 354 <= op 342 still)");
         stamp_image(DOC_PAGE, 1, 1, 9, 5, 5, 3, 7);
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
@@ -839,7 +839,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   unfailed_own_id_count_scan(DOC_PAGE) + failed_own_id_count_scan(DOC_PAGE) &&
                 hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE),
+                  unfailed_own_id_count_scan(DOC_PAGE),
               "page idx1 owned failed restored3 nat5x5 dec3x7: op 354 page 1 still, op 253 pinned 3, partition 2==1+1");
         stamp_image(DOC_PAGE, 1, 1, 9, 5, 5, 3, 0);
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
@@ -851,7 +851,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   own_id_count_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE),
+                  unfailed_own_id_count_scan(DOC_PAGE),
               "page idx1 owned failed img9 nat5x5 dec3x0: op 354 page 1 (no dims term - dec_h zero stamp on the failed owned record moves nothing here)");
         stamp_image(DOC_PAGE, 1, 1, 9, 5, 5, 3, 7);
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
@@ -862,7 +862,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   unfailed_own_id_count_scan(DOC_PAGE) + failed_own_id_count_scan(DOC_PAGE) &&
                 hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE),
+                  unfailed_own_id_count_scan(DOC_PAGE),
               "page idx1 owned failed restored4 nat5x5 dec3x7: op 354 page 1 still, op 253 pinned 3, partition 2==1+1");
         stamp_image(DOC_PAGE, 0, 1, 7, 20, 10, 5, 8);
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
@@ -881,11 +881,11 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   unfailed_own_id_count_scan(DOC_PAGE) + failed_own_id_count_scan(DOC_PAGE) &&
                 hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE) &&
+                  unfailed_own_id_count_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   own_id_count_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE),
+                  unfailed_own_id_count_scan(DOC_PAGE),
               "page idx0 owned failed img7 nat20x10 dec5x8: op 354 page 0 (failed gate drops both failed owned records here while op 335 weighs 244, op 340 weighs 900, op 339 counts 2, op 317 weighs 244, op 229 weighs 244), partition 2==0+2");
         stamp_image(DOC_PAGE, 0, 1, 0, 20, 10, 5, 8);
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
@@ -900,7 +900,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   unfailed_own_id_count_scan(DOC_PAGE) + failed_own_id_count_scan(DOC_PAGE) &&
                 hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE),
+                  unfailed_own_id_count_scan(DOC_PAGE),
               "page idx0 owned failed img0 nat20x10 dec5x8: op 354 page 0 (img_id+failed gates drop both failed owned records here while op 291 still counts 2 and op 317 still weighs 244; op 229 weighs 84), partition 1==0+1");
         stamp_image(DOC_PAGE, 0, 0, 7, 20, 10, 5, 8);
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
@@ -911,7 +911,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   unfailed_own_id_count_scan(DOC_PAGE) + failed_own_id_count_scan(DOC_PAGE) &&
                 hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE),
+                  unfailed_own_id_count_scan(DOC_PAGE),
               "page idx0 owned restored3 adopted nat20x10 dec5x8: op 354 page 1 still (adopted owned record restored still counts here; op 329 weighs 160, op 317 holds at 84), op 253 pinned 3, partition 2==1+1");
     }
 
@@ -960,18 +960,18 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_CHROME, 0, 0, 0) ==
                   unfailed_own_id_count_scan(DOC_CHROME) + failed_own_id_count_scan(DOC_CHROME) &&
                 hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_CHROME, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_CHROME) &&
+                  unfailed_own_id_count_scan(DOC_CHROME) &&
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   unfailed_own_id_count_scan(DOC_PAGE) + failed_own_id_count_scan(DOC_PAGE) &&
                 hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE),
+                  unfailed_own_id_count_scan(DOC_PAGE),
               "chrome idx0 failed img11 nat4x4 dec2x6 + idx1 bg failed img5 nat6x3 dec2x1: op 354 chrome 0 (failed gate drops the failed owned record here and owner gate drops the bg record; op 345 chrome counts 1, op 336 counts 1, op 331 chrome 72 beside it, op 229 chrome 56), op 354 page 1 still, partition 1==0+1 chrome");
         check(hokka_doc_state_op(DOC_IMAGE_TOTAL_BOTH_COUNT, DOC_CHROME, 0, 0, 0) == 2 &&
               hokka_doc_state_op(DOC_IMAGE_DOM_DENSE, DOC_CHROME, 1, 0, 0) == NONE_U32_WORD &&
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_CHROME, 0, 0, 0) ==
                   own_id_count_scan(DOC_CHROME) &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_CHROME, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_CHROME),
+                  unfailed_own_id_count_scan(DOC_CHROME),
               "chrome stamps: op 253 pinned 2, op 118 NONE_U32 on chrome idx1 still");
         stamp_image(DOC_CHROME, 1, 0, 5, 6, 3, 2, 1);
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_CHROME, 0, 0, 0) == 0 &&
@@ -984,11 +984,11 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_CHROME, 0, 0, 0) ==
                   unfailed_own_id_count_scan(DOC_CHROME) + failed_own_id_count_scan(DOC_CHROME) &&
                 hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_CHROME, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_CHROME) &&
+                  unfailed_own_id_count_scan(DOC_CHROME) &&
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_CHROME, 0, 0, 0) ==
                   own_id_count_scan(DOC_CHROME) &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_CHROME, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_CHROME),
+                  unfailed_own_id_count_scan(DOC_CHROME),
               "chrome idx1 bg adopted img5 nat6x3 dec2x1: op 354 chrome 0 still (failed gate drops the failed owned record here; owner gate drops the adopted bg record here; op 345 chrome counts 1, op 324 counts 1, op 326 weighs 8, op 314 falls to 0), partition 1==0+1 chrome");
     }
 
@@ -998,7 +998,7 @@ int main(int argc, char **argv) {
         stamp_image(DOC_PAGE, 99, 1, 3, 8, 8, 8, 8);
         const uint64_t page_uown_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0);
         const uint64_t chrome_uown_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_CHROME, 0, 0, 0);
-        check(page_uown_id_count == 84 && chrome_uown_id_count == 48 &&
+        check(page_uown_id_count == 1 && chrome_uown_id_count == 0 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 4242u, 7u, 99ULL) == page_uown_id_count &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_CHROME, 4242u, 7u, 99ULL) == chrome_uown_id_count &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_UNKNOWN, 0, 0, 0) == 0 &&
@@ -1030,7 +1030,7 @@ int main(int argc, char **argv) {
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_BG_BOTH_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE) &&
+                  unfailed_own_id_count_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_BG_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_ID_COUNT, DOC_PAGE, 0, 0, 0) == 3 &&
               bg_id_count_scan(DOC_PAGE) + own_id_count_scan(DOC_PAGE) ==
@@ -1042,7 +1042,7 @@ int main(int argc, char **argv) {
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_BG_BOTH_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE) &&
+                  unfailed_own_id_count_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   unfailed_own_id_count_scan(DOC_PAGE) + failed_own_id_count_scan(DOC_PAGE),
               "page idx2 bg adopted img77 restored dec2x3: op 354 page 1 still (op 306 back to 1; op 342 blocks == unfailed scan + failed scan)");
@@ -1050,7 +1050,7 @@ int main(int argc, char **argv) {
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_BOTH_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE) &&
+                  unfailed_own_id_count_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_BG_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   unfailed_own_id_count_scan(DOC_PAGE) + failed_own_id_count_scan(DOC_PAGE),
@@ -1059,7 +1059,7 @@ int main(int argc, char **argv) {
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_BG_BOTH_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE) &&
+                  unfailed_own_id_count_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   unfailed_own_id_count_scan(DOC_PAGE) + failed_own_id_count_scan(DOC_PAGE),
               "page idx2 bg adopted img77 nat0x1 dec2x3: op 354 page 1 still (failed gate drops the adopted bg record here while op 345 counts 1 and op 336 falls to 0), partition 2==1+1");
@@ -1067,7 +1067,7 @@ int main(int argc, char **argv) {
         check(hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_BG_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE),
+                  unfailed_own_id_count_scan(DOC_PAGE),
               "page idx2 bg adopted img77 nat9x0 dec2x3: op 354 page 1 still (nat_h zero moves nothing here while op 345 holds at 1)");
         stamp_image(DOC_PAGE, 2, 0, 77, 9, 1, 2, 3);
         stamp_image(DOC_PAGE, 0, 0, 7, 20, 10, 5, 8);
@@ -1080,7 +1080,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_FAILED_BG_ID_BOTH_COUNT, DOC_PAGE, 0, 0, 0) == 0 &&
               hokka_doc_state_op(DOC_IMAGE_BG_ID_COUNT, DOC_PAGE, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE) &&
+                  unfailed_own_id_count_scan(DOC_PAGE) &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) <=
                   hokka_doc_state_op(DOC_IMAGE_OWNED_COUNT, DOC_PAGE, 0, 0, 0),
               "page idx2 bg failed img77 dec0x3: op 354 page 1 still (owner gate drops the bg record here while op 330 falls to 0; op 345 counts 1, op 354 <= op 342)");
@@ -1127,7 +1127,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
                   unfailed_own_id_count_scan(DOC_PAGE) + failed_own_id_count_scan(DOC_PAGE) &&
                 hokka_doc_state_op(DOC_IMAGE_UNFAILED_OWNED_ID_COUNT, DOC_PAGE, 0, 0, 0) ==
-                  failed_own_id_count_scan(DOC_PAGE),
+                  unfailed_own_id_count_scan(DOC_PAGE),
               "page reload: op 354 page 0 restored (records re-registered unstamped at load), partition 0==0+0");
     }
 

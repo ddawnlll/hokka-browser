@@ -15722,3 +15722,33 @@ Evidence: raw/judges-batch231{,a-red}.log, -fowniddecb.log PASS,
 230 except duration), -v8-judge.log PASS (all V0). Judge-leg corrections
 in the fix commit (sec7 inside <= op344, sec8 far-args values 84/48; core
 behavior unchanged).
+
+## Batch 232 — unfailed owned img_id-gated count (op 354, #206)
+
+Op 354 counts unfailed owned (dom_dense!=NONE_U32) records with img_id!=0,
+NO dims term — the unfailed twin of failed_owned_id_image_count op 351
+(batch 229) on the failed term, exactly as
+unfailed_owned_id_both_image_count op 327 (batch 205) twins
+failed_owned_id_both_image_count op 333 (batch 211) on the failed term;
+opens the unfailed owned img_id-gated family (count op 354;
+natural/decoded charges follow; the unfailed complement of failed owned
+family 351/352/353). Partitions op 342 (op342 == op354 + op351;
+0==0+0 fresh, 1==1+0 at the owned adopted stamp, 2==1+1 with the owned
+record itself stamp-failed at img 9, 2==1+1 with the background record
+failed at img 0 — the owner gate drops it here while op 312 counts it —
+2==1+1 with the background record adopted / failed at img 77 / img 0,
+2==0+2 with the owned idx0 record itself stamp-failed at dec_w 0 beside
+the surviving failed owned record — no dims term here while op 327
+falls to 0, 1==0+1 with that record re-stamped failed at img_id 0 while
+op 291 still counts 2, 1==0+1 in chrome) and sits inside op 342
+(1<=2, 0<=2, 0<=0, 0<=1) and op 291 (1<=2, 0<=2, 0<=2, 0<=1).
+Probe-derived from probe-batch211 per-record words
+(derive-batch232-unfailedowncount.py; 70 rows 0 bad; op291/op327 columns
+cross-checked). fixgen-batch232.py reproduces the core diff. #206 stays OPEN.
+Evidence: raw/judges-batch232{,a-red}.log, -uownidcnt.log PASS,
+-multidoc.log (215 RESULT PASS, exit 0), -family.log (45 PASS),
+-page-click/form-input/pointer PASS, -citations.log (2720),
+-rg-help/-rg-selftest.log PASS, -wpt.log (url 912/915, identical to batch
+231 except duration), -v8-judge.log PASS (all V0). Judge-leg corrections
+in the fix commit (target==unfailed scan legs, sec8 far-args pins 1/0;
+core behavior unchanged).
