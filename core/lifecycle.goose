@@ -3566,6 +3566,48 @@ fn owned_image_count(eng: Engine&) -> u64 {
     }
     b
 }
+// Owned image-record NATURAL BYTES (RGBA8 per natural pixel):
+// every record whose `dom_dense` is NOT NONE_U32 (4294967295)
+// — the parse-time owner word for `<img>`-owned records
+// (`css_compute_styles` in core/css.goose stamps NONE_U32 only
+// on CSS background-image resources, which no `<img>` node
+// owns) — NO failed term, NO img_id term, NO nat-nonzero
+// terms, NO dec terms, each charging nat_w*nat_h*4. The owned
+// natural-charge twin of `owned_image_count` op 291 (batch
+// 169, #206) on the owned gate, exactly as
+// `background_natural_image_bytes` op 289 (batch 167) twins
+// `background_image_count` op 288 on the ownerless gate and
+// this sum twins op 289 on the owned gate — the owned twin of
+// `total_natural_image_bytes` op 249. This sum and op 289
+// partition op 249 itself — pinned equality of the partition
+// on every stamp (800+0==800 with one owned record adopted,
+// 900+36==936 with the background record itself stamp-failed
+// at img_id 0 nat 9x1, 64+72==136 in chrome with the
+// background record at nat 6x3). The owned separation from
+// op 289 (an adopted background record weighs its 36 natural
+// bytes there while this sum stands at 900 — the img_id stamps
+// move nothing here); NO failed term separates it from
+// op 257 (a failed owned record still weighs here at 900
+// while op 257 holds at 800 — the failed separation,
+// inverted); NO nat-nonzero terms separate it from op 291
+// (an owned record restamped at nat_w 0 charges a zero term
+// here at 100 while op 291 holds at 2 — the nat separation
+// rides the product, not the gate); NO dec terms separate it
+// from op 299 (a record restamped at dec_w 0 still weighs its
+// natural bytes here in full at 900 while a decoded charge
+// would fall — the dec separation); the owned gate separates
+// it from op 249's ungated charge (the pinned stamps weigh
+// 900 here while weighing 936 there — the gate separation).
+fn owned_natural_image_bytes(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        let im .= eng.images[i];
+        if im.dom_dense != NONE_U32 {
+            b += ((im.nat_w as u64) * (im.nat_h as u64)) * 4;
+        }
+    }
+    b
+}
 // Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
 // into the fused total for the selected engine (batch 91, #206).
 fn tab_gpu_bytes_total(eng: Engine&) -> u64 {
