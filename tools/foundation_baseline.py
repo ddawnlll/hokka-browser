@@ -441,7 +441,7 @@ def collect_windows_section(shots: int, runs: int, output_directory: Path, block
         blocked.append(
             {
                 "area": "windows_smoke_and_screenshots",
-                "reason": "build/Hokka.exe absent; run src/operating_systems/win32/build-windows-app.ps1 first",
+                "reason": "build/Hokka.exe absent; run src/platform/win32/build-windows-app.ps1 first",
             }
         )
         return None

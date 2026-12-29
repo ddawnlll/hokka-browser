@@ -31,7 +31,7 @@
 #
 # INVARIANTS
 #   - Update DIRECTORY_CLASSES in the same commit as any module move (F6).
-#   - platform_abi.h is the one operating_systems header portable code may
+#   - platform_abi.h is the one platform header portable code may
 #     include; it is an allowlist entry, not an exception.
 #   - Guarded platform includes in engine/base code still require an
 #     exception entry: conditional backends must be documented, not hidden.
@@ -59,7 +59,7 @@ DIRECTORY_CLASSES = {
     "engine": "engine",
     "render": "render",
     "browser": "browser",
-    "operating_systems": "platform",
+    "platform": "platform",
     "networking": "services",
     "javascript": "services",
     "developer_tools": "devtools",
@@ -68,7 +68,7 @@ ROOT_FILE_CLASSES = {
     "app.goose": "apps",
     "cli.c": "apps",
 }
-PLATFORM_INTERFACE_HEADERS = {"operating_systems/platform_abi.h"}
+PLATFORM_INTERFACE_HEADERS = {"platform/platform_abi.h"}
 EXTERNAL_GOOSE_MODULES = {"std", "os", "dictionary"}
 
 # (rule, source path relative to src/, target description, rationale, removal)
@@ -171,7 +171,7 @@ PLATFORM_INCLUDE_PATTERN = re.compile(
     r"CoreText/|CoreGraphics/|CoreFoundation/|ImageIO/|Foundation/|Metal/|QuartzCore/|IOKit/)"
 )
 GPU_INCLUDE_PATTERN = re.compile(r"(^|/)(wgpu\.h|webgpu\.h)$|^(GL/|EGL/|GLES|vulkan/)")
-OPERATING_SYSTEMS_INCLUDE = "operating_systems/"
+PLATFORM_INCLUDE_PREFIX = "platform/"
 GPU_LINK_PATTERN = re.compile(r"wgpu|webgpu|vulkan|libGL|EGL|GLES", re.IGNORECASE)
 SEMANTIC_CLASSES_FORBIDDEN = {"render", "platform", "browser", "devtools", "services", "apps"}
 
@@ -297,7 +297,7 @@ def is_platform_header(header: str) -> bool:
     """True when a header is an OS/platform header outside the allowlist."""
     if header in PLATFORM_INTERFACE_HEADERS:
         return False
-    if header.startswith(OPERATING_SYSTEMS_INCLUDE):
+    if header.startswith(PLATFORM_INCLUDE_PREFIX):
         return True
     return bool(PLATFORM_INCLUDE_PATTERN.match(header))
 
@@ -496,8 +496,8 @@ def run_self_test() -> int:
         "engine Goose importing platform module rejected",
         {
             "src/app.goose": "import engine.html.evil;\n",
-            "src/engine/html/evil.goose": "import operating_systems.win32.evil;\n",
-            "src/operating_systems/win32/evil.goose": "// platform fixture\n",
+            "src/engine/html/evil.goose": "import platform.win32.evil;\n",
+            "src/platform/win32/evil.goose": "// platform fixture\n",
         },
         [],
         rejected=True,
@@ -546,8 +546,8 @@ def run_self_test() -> int:
         "valid platform adapter accepted",
         {
             "src/app.goose": "// entry fixture\n",
-            "src/operating_systems/win32/adapter.cpp": "#include <windows.h>\nint adapter_anchor;\n",
-            "src/browser/input/shell_input.h": '#include "operating_systems/platform_abi.h"\n',
+            "src/platform/win32/adapter.cpp": "#include <windows.h>\nint adapter_anchor;\n",
+            "src/browser/input/shell_input.h": '#include "platform/platform_abi.h"\n',
         },
         [],
         rejected=False,
@@ -576,9 +576,9 @@ def run_self_test() -> int:
         "second same-line Goose platform import rejected",
         {
             "src/app.goose": "import engine.html.evil;\n",
-            "src/engine/html/evil.goose": "import html.other; import operating_systems.win32.evil;\n",
+            "src/engine/html/evil.goose": "import html.other; import platform.win32.evil;\n",
             "src/engine/html/other.goose": "// engine fixture\n",
-            "src/operating_systems/win32/evil.goose": "// platform fixture\n",
+            "src/platform/win32/evil.goose": "// platform fixture\n",
         },
         [],
         rejected=True,

@@ -30,7 +30,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "operating_systems/platform_abi.h"
+#include "platform/platform_abi.h"
 
 #ifdef __cplusplus
 extern "C" {

@@ -16,7 +16,7 @@
 #      (all 4 V8 targets + 4 Goose targets), scripts/install-v8.{sh,ps1}, and
 #      src/javascript/v8_host/Cargo.toml match.
 #   3. Runs tools/check-citations.py.
-#   4. Verifies src/operating_systems/cocoa/HokkaDevToolsView.m, src/operating_systems/cocoa/main.m, and src/operating_systems/linux/main.c
+#   4. Verifies src/platform/cocoa/HokkaDevToolsView.m, src/platform/cocoa/main.m, and src/platform/linux/main.c
 #      reference exact devtools_core.h / devtools_ui.h / hokka_v8.h symbols.
 #   5. Runs live functional checks:
 #      - build/hokka inspect across all 9 panels (when present)
@@ -229,16 +229,16 @@ def check_shell_symbol_alignment() -> None:
         r"\bst\.(?:layout_us|css_compute_us|html_parse_us)\b",
     )
 
-    macos_view = (ROOT / "src" / "operating_systems" / "cocoa" / "HokkaDevToolsView.m").read_text(encoding="utf-8")
-    macos_main = (ROOT / "src" / "operating_systems" / "cocoa" / "main.m").read_text(encoding="utf-8")
-    linux_c = (ROOT / "src" / "operating_systems" / "linux" / "main.c").read_text(encoding="utf-8")
-    macos_sh = (ROOT / "src" / "operating_systems" / "cocoa" / "build-macos-app.sh").read_text(encoding="utf-8")
-    linux_sh = (ROOT / "src" / "operating_systems" / "linux" / "build-linux-app.sh").read_text(encoding="utf-8")
+    macos_view = (ROOT / "src" / "platform" / "cocoa" / "HokkaDevToolsView.m").read_text(encoding="utf-8")
+    macos_main = (ROOT / "src" / "platform" / "cocoa" / "main.m").read_text(encoding="utf-8")
+    linux_c = (ROOT / "src" / "platform" / "linux" / "main.c").read_text(encoding="utf-8")
+    macos_sh = (ROOT / "src" / "platform" / "cocoa" / "build-macos-app.sh").read_text(encoding="utf-8")
+    linux_sh = (ROOT / "src" / "platform" / "linux" / "build-linux-app.sh").read_text(encoding="utf-8")
 
     for name, txt in (
-        ("src/operating_systems/cocoa/HokkaDevToolsView.m", macos_view),
-        ("src/operating_systems/cocoa/main.m", macos_main),
-        ("src/operating_systems/linux/main.c", linux_c),
+        ("src/platform/cocoa/HokkaDevToolsView.m", macos_view),
+        ("src/platform/cocoa/main.m", macos_main),
+        ("src/platform/linux/main.c", linux_c),
     ):
         for pat in stale_patterns:
             assert not re.search(pat, txt), f"{name} contains stale symbol matching {pat}"
@@ -252,8 +252,8 @@ def check_shell_symbol_alignment() -> None:
         "hokka_devtools_ui_on_key",
         "hokka_devtools_ui_on_char",
     ):
-        assert sym in macos_view, f"src/operating_systems/cocoa/HokkaDevToolsView.m missing {sym}"
-        assert sym in linux_c, f"src/operating_systems/linux/main.c missing {sym}"
+        assert sym in macos_view, f"src/platform/cocoa/HokkaDevToolsView.m missing {sym}"
+        assert sym in linux_c, f"src/platform/linux/main.c missing {sym}"
 
     macos_combined = macos_view + "\n" + macos_main
     for sym in (
@@ -279,7 +279,7 @@ def check_shell_symbol_alignment() -> None:
         assert sym in linux_c, f"Linux shell missing {sym}"
 
     assert "developer_tools/core.c" in macos_sh and "developer_tools/ui.c" in macos_sh and "HokkaDevToolsView.m" in macos_sh
-    assert "operating_systems/linux/main.c" in linux_sh and "developer_tools/core.c" in linux_sh and "developer_tools/ui.c" in linux_sh
+    assert "platform/linux/main.c" in linux_sh and "developer_tools/core.c" in linux_sh and "developer_tools/ui.c" in linux_sh
     print("[PASS] D4: macOS and Linux shell symbol alignment verified")
 
 

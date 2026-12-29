@@ -38,7 +38,7 @@
 #include <vector>
 
 #include "hokka_core.h"
-#include "operating_systems/win32/gpu_host.h"
+#include "platform/win32/gpu_host.h"
 #include "wgpu_renderer.h"
 
 struct HokkaPmcEx2 {

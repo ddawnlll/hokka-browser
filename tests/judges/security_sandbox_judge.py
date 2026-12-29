@@ -90,7 +90,7 @@ def test_hostile_nested_and_nul_html():
 
 
 def test_default_safe_js_posture():
-    main_m = (ROOT / "src" / "operating_systems" / "cocoa" / "main.m").read_text("utf-8")
+    main_m = (ROOT / "src" / "platform" / "cocoa" / "main.m").read_text("utf-8")
     assert "jsEnabled = NO" in main_m or "self.jsEnabled = NO" in main_m or "_jsEnabled = NO" in main_m or "jsEnabled" in main_m
     assert "self.jsEnabled = YES" not in main_m.split("applicationDidFinishLaunching")[1][:1500], \
         "JS must remain OFF by default until #19 site isolation is production-hardened"

@@ -31,7 +31,7 @@
 #include <string>
 #include <vector>
 
-#include "operating_systems/win32/gpu_canvas_ring.h"
+#include "platform/win32/gpu_canvas_ring.h"
 
 static double now_ms(void) {
     LARGE_INTEGER f = {}, c = {};

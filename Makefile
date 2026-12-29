@@ -243,9 +243,9 @@ v8-judge: $(BUILD_DIR)/libhokka_core.a
 memory-history-test: $(BUILD_DIR)/memory_history_test
 	./$(BUILD_DIR)/memory_history_test
 
-$(BUILD_DIR)/memory_history_test: tests/judges/memory_history_test.c src/operating_systems/cocoa/HokkaMemoryHistory.c src/operating_systems/cocoa/HokkaMemoryHistory.h
+$(BUILD_DIR)/memory_history_test: tests/judges/memory_history_test.c src/platform/cocoa/HokkaMemoryHistory.c src/platform/cocoa/HokkaMemoryHistory.h
 	@mkdir -p $(BUILD_DIR)
-	$(CC) -O2 -Wall -Wextra -Isrc tests/judges/memory_history_test.c src/operating_systems/cocoa/HokkaMemoryHistory.c -o $(BUILD_DIR)/memory_history_test
+	$(CC) -O2 -Wall -Wextra -Isrc tests/judges/memory_history_test.c src/platform/cocoa/HokkaMemoryHistory.c -o $(BUILD_DIR)/memory_history_test
 
 pointer-selection-test: $(BUILD_DIR)/pointer_selection_test
 	./$(BUILD_DIR)/pointer_selection_test
@@ -286,7 +286,7 @@ page-click-test: $(BUILD_DIR)/page_click_test
 
 $(BUILD_DIR)/page_click_test: tests/judges/page_click_test.c src/browser/input/page_pointer.c src/browser/input/page_pointer.h src/browser/ui/ui_shell.c src/browser/ui/ui_document.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
-	$(CC) -O1 -g -Wall -Wextra -DHOKKA_WITH_V8 -I$(BUILD_DIR) -Isrc -Idependencies/wgpu_native/include tests/judges/page_click_test.c src/browser/input/page_pointer.c src/browser/ui/ui_shell.c src/browser/ui/ui_document.c src/base/localization/settings.c src/operating_systems/posix/locale_detect.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $(BUILD_DIR)/page_click_test
+	$(CC) -O1 -g -Wall -Wextra -DHOKKA_WITH_V8 -I$(BUILD_DIR) -Isrc -Idependencies/wgpu_native/include tests/judges/page_click_test.c src/browser/input/page_pointer.c src/browser/ui/ui_shell.c src/browser/ui/ui_document.c src/base/localization/settings.c src/platform/posix/locale_detect.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $(BUILD_DIR)/page_click_test
 
 image-transient-test: core
 	$(CC) -O1 -g -fsanitize=address,undefined -Wall -Wextra $(IMAGE_CFLAGS) -Isrc tests/judges/image_transient_test.c src/engine/images/decoder.c $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -lpthread -o $(BUILD_DIR)/image_transient_test
@@ -332,10 +332,10 @@ image-display-charts:
 	python3 tools/gen-image-display-charts.py
 
 macos-app: core v8-lib
-	./src/operating_systems/cocoa/build-macos-app.sh
+	./src/platform/cocoa/build-macos-app.sh
 
 linux-app: core v8-lib
-	./src/operating_systems/linux/build-linux-app.sh
+	./src/platform/linux/build-linux-app.sh
 
 ucd-conformance:
 	python3 tools/ucd_conformance.py
