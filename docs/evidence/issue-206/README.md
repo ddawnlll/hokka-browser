@@ -14694,3 +14694,85 @@ execution_summary equal).
 v8-judge PASS in this worktree this run (all V0 judges
 passed).
 #206 stays OPEN.
+
+## Batch 209 — failed background img_id+both-gated natural bytes (op 331)
+
+Op 331 sums nat_w*nat_h*4 over records with failed!=0 AND
+dom_dense==NONE_U32 AND img_id!=0 AND nat_w/nat_h AND
+dec_w/dec_h nonzero — the natural-bytes twin of
+failed_background_id_both_image_count op 330 (batch 208) on
+the charge, exactly as failed_background_both_natural_image_bytes
+op 313 (batch 191) twins failed_background_both_image_count
+op 312 (batch 190), continuing the failed background
+img_id+both family on the both gate (330 count / 331 natural
+/ decoded follows; the failed mirror of the unfailed
+background family 324/325/326). This sum twins
+failed_id_nat_dec_natural_image_bytes op 228 (batch 107) on
+the owner gate and unfailed_background_id_both_natural_image_bytes
+op 325 (batch 203) on the failed gate, and twins op 325 on
+the failed gate. This sum and the failed owned
+img_id+both-gated natural scan partition op 228 on every
+stamp (pinned 0+0==0 fresh, 0+100==100 at the owned stamps,
+36+100==136 with the background record failed at img 77,
+0+100==100 with the background record failed at img 0 — the
+img_id gate drops it here while op 313 still weighs it at
+36 — 0+100==100 with the background record adopted
+not-failed at img 77 — the failed gate drops it here while
+op 325 weighs it at 36 — 72+64==136 in chrome with the
+background record failed at img 5 beside the failed owned
+record — 0+64==64 in chrome with the background record
+adopted not-failed at img 5). The sum also sits inside
+op 313 on every stamp (pinned 36<=36 at the
+background-failed stamp, 0<=36 at the img_id-0 stamp,
+72<=72 in chrome at the bg-failed stamp).
+Probe-verified (probe-batch209.c/.log, 0 MISMATCH): fresh
+page 3 records (idx0/idx1 owned dom_dense 11/12, idx2
+ownerless NONE_U32), chrome 2 records (idx0 owned 11,
+idx1 ownerless); op 331 answers 0 (fallback) pre-fix and
+would answer 36 page at the bg-failed-img77 stamp / 72
+chrome at the bg-failed-img5 stamp / 0 chrome on the pinned
+stamps; companion ops pinned per record (112-118) and in
+aggregate (306/312/313/314/315/316/317/318/319/320/321/
+322/323/324/325/326/327/328/329/330, 227/228/229/231,
+275/276/277, 253/254/255, 261/263, 232/233/234, 211,
+288/289/290, 291); reset answers 0 with op 118 at-length
+0 (never NONE_U32); reload re-registers the records
+unstamped at load. Fresh cores with the bg331 titles:
+page 1589 / chrome 1494 (probe-batch209).
+Note: the fix is built on RED `004e61b`. Op 331 continues
+the failed background img_id+both family on the both gate
+(330 count / 331 natural, decoded follows) — this sum
+partitioning op 228 with the failed owned scan and sitting
+inside op 313. The judge is the new `fbgbothidnb` binary
+and Makefile rule (batch 208 fixture pattern, transposed
+on the charge to natural bytes and the partition parent
+op 227 to op 228) — `make multidoc-test` wiring included
+in the RED commit. Ops 0-330 untouched. No `__hk_*` prim
+(#19, grep-verified: 0 matches for hokka_doc_state_op in
+host/js_prims.c).
+Wired into multidoc-test via the new rule (RED judge
+004e61b).
+
+Verified (Linux, base 004e61b RED): RED pre-fix
+RESULT FAIL exit 1 (3 legs, judges-batch209a-red.log);
+fbgbothidnb RESULT PASS (targeted);
+multidoc-test PASS (192 RESULT PASS legs incl.
+fbgbothidnb + core_snapshot, 0 FAIL);
+prior family re-runs PASS (ubgbothdb/ubgbothnb/ubgbothc/
+uownbothdb/uownbothnb/uownbothc/fownbothdb/fownbothnb/
+fownbothc/fbgbothdb/fbgbothnb/fbgbothc/ownbothdb/
+ownbothnb/ownbothc/bgbothdb/bgbothnb/bgbothc/totalbothd/
+totalbothb/totalbothc/bothdecg/bothdec/bothnat/bothimg/
+unfailedbothdb/unfailedbothnb/unfailedbothc/
+unfailedbgidbothc/ubgidbothnb/ubgidbothdb/uownidbothc/
+uownidbothnb/uownidbothdb/fbgbothidc — 35 binaries);
+page-click exit 0; form-input ALL PASS;
+pointer-selection RESULT: all checks passed;
+citations PASS (2559 verified);
+regression_gate --help exit 0 + --self-test PASS;
+WPT url (--hokka-only) 912/915, 3 failed, 0 crashed/timed_out
+(identical to batch208 modulo duration/time;
+execution_summary equal).
+v8-judge PASS in this worktree this run (all V0 judges
+passed).
+#206 stays OPEN.
