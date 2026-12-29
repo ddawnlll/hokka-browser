@@ -1,0 +1,30 @@
+FAIL page idx1 owned failed img9 nat5x5 dec3x7: op 333 page 1 (failed owned record with img_id counts here; op 330 holds at 0, op 227 counts 1, op 275 holds at 800), op 253 pinned 2, op 211 pinned 1, partition 1+0==1
+FAIL page idx2 bg failed img0 nat9x1 dec2x3: op 333 page 1 still (owner gate drops the failed bg record here while op 330 holds at 0 and op 312 counts 1; op 227 holds at 1), op 253 pinned 3, partition 1+0==1
+FAIL page idx2 bg adopted img77 not-failed: op 333 page 1 still (owner gate holds the bg record out here; op 312 falls to 0, op 324 counts 1, op 330 holds at 0), partition 1+0==1
+FAIL page idx2 bg adopted img0 not-failed: op 333 page 1 still (owner gate holds the bg record out here while op 321 still counts 1; op 227 holds at 1), partition 1+0==1
+FAIL page idx2 bg adopted img77 again: op 333 page 1 still (owner gate holds the bg record out here; op 324 counts 1, op 312 falls to 0, op 330 holds at 0), partition 1+0==1
+FAIL page idx2 bg failed img77: op 333 page 1 still (owner gate holds the failed bg record out here; op 330 counts 1, op 312 counts 1, op 227 counts 2), partition 1+1==2
+FAIL page idx2 bg failed img0 nat9x1 dec2x3 (bg img_id gate re-pin): op 333 page 1 still (owner gate holds the bg record out here while op 330 falls to 0 and op 312 still counts 1; op 227 counts 1), partition 1+0==1
+FAIL page idx2 bg failed img0 nat9x1 dec0x3: op 333 page 1 still (bg zero-dec stamp moves nothing here; op 306 falls to 0)
+FAIL page idx2 bg failed img0 nat9x1 dec2x0: op 333 page 1 still (bg dec_h zero stamp moves nothing here)
+FAIL page idx2 bg failed img0 nat0x1 dec2x3: op 333 page 1 still (bg nat zero stamp moves nothing here)
+FAIL page idx2 bg failed img0 nat9x0 dec2x3: op 333 page 1 still (bg nat_h zero stamp moves nothing here)
+FAIL page idx2 bg restored-failed nat9x1 dec2x3: op 333 page 1 still (owner gate holds the bg record out here while op 330 holds at 0; op 312 back to 1, op 289 pinned 36), partition 1+0==1
+FAIL page idx0 owned img7 nat20x10 dec0x8: op 333 page 1 still (dec gate drops the owned failed record here while the surviving failed owned record still counts; op 227 holds at 1 beside it)
+FAIL page idx0 owned img7 nat20x10 dec5x0: op 333 page 1 still (owned dec_h zero stamp moves nothing here; surviving failed owned record still counts)
+FAIL page idx0 owned restored nat20x10 dec5x8: op 333 page 1 still (owned restored adopted record never counts here), op 253 pinned 3
+FAIL page idx0 owned img7 nat0x10 dec5x8: op 333 page 1 still (owned nat zero stamp moves nothing here; surviving failed owned record still counts)
+FAIL page idx0 owned img7 nat20x0 dec5x8: op 333 page 1 still (owned nat_h zero stamp moves nothing here; surviving failed owned record still counts)
+FAIL page idx0 owned restored2 nat20x10 dec5x8: op 333 page 1 still (owned restored moves nothing here), op 253 pinned 3
+FAIL page idx1 owned failed restored nat5x5 dec3x7: op 333 page 1 (failed owned record restored counts here), partition 1+0==1
+FAIL page idx1 owned failed restored2 nat5x5 dec3x7: op 333 page 1 still, partition 1+0==1
+FAIL page idx1 owned failed restored3 nat5x5 dec3x7: op 333 page 1 (nat_h restored counts here again), op 253 pinned 3, partition 1+0==1
+FAIL page idx1 owned failed restored4 nat5x5 dec3x7: op 333 page 1 still (dec_h restored counts here again), op 253 pinned 3, partition 1+0==1
+FAIL page idx0 owned failed img7 nat20x10 dec5x8: op 333 page 2 (second failed owned record with img_id counts here beside the surviving one; op 330 holds at 0, op 315 counts 2, op 227 counts 2), partition 2+0==2
+FAIL page idx0 owned failed img0 nat20x10 dec5x8: op 333 page 1 still (img_id gate drops the rec0 record here while op 315 still counts 2; op 227 counts 1), partition 1+0==1
+FAIL page idx0 owned restored3 adopted nat20x10 dec5x8: op 333 page 1 still (unfailed owned record never counts here; op 327 counts 1, op 315 holds at 1), op 253 pinned 3, partition 1+0==1
+FAIL chrome idx0 failed img11 nat4x4 dec2x6 + idx1 bg failed img5 nat6x3 dec2x1: op 333 chrome 1 (failed owned record counts here; op 330 counts 1 beside it, op 227 chrome 2), op 333 page 1 still, partition 1+1==2 chrome
+FAIL chrome stamps: op 253 pinned 2, op 118 NONE_U32 on chrome idx1 still
+FAIL out-of-range stamp moves nothing; op 333 ignores arg1/arg2/arg_bytes (1/1); unknown doc answers 0
+FAIL page reset: op 333 page 0 (records cleared outright), chrome 1 still; closed-document op 118 answers 0 not NONE_U32
+RESULT FAIL
