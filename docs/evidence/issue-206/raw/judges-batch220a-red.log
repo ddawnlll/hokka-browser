@@ -1,0 +1,41 @@
+FAIL page idx0 owned adopted img7 nat20x10 dec5x8: op 342 page 1 (owned adopted record with img_id counts here with no failed/dims term; op 339 counts 1, op 340 weighs 800, op 341 weighs 160, op 229 holds at 0), op 253 pinned 1, partition 1==1+0
+FAIL page idx1 owned failed img9 nat5x5 dec3x7: op 342 page 2 (no failed term - the failed owned record with img_id counts here too while op 335 weighs 84, op 334 weighs 100, op 339 counts 2, op 229 weighs 84, op 275 holds at 800), op 253 pinned 2, op 211 pinned 1, partition 2==1+1
+FAIL page idx2 bg failed img0 nat9x1 dec2x3: op 342 page 2 still (owner gate drops the bg record here while op 306 counts it and op 314 weighs 24; op 330 holds at 0), op 253 pinned 3, partition 2==1+1
+FAIL page idx2 bg adopted img77 not-failed: op 342 page 2 still (owner gate holds the bg record out here while op 324 counts 1, op 314 falls to 0, op 326 weighs 24, op 330 holds at 0), partition 2==1+1
+FAIL page idx2 bg adopted img0 not-failed: op 342 page 2 still (owner gate holds the bg record out here while op 306 still counts it and op 323 weighs 24; op 324 falls to 0), partition 2==1+1
+FAIL page idx2 bg adopted img77 again: op 342 page 2 still (owner gate holds the bg record out here; op 326 weighs 24, op 314 falls to 0, op 330 holds at 0), partition 2==1+1
+FAIL page idx2 bg failed img77: op 342 page 2 still (owner gate holds the bg record out here; op 330 climbs to 1, op 324 falls to 0, op 314 weighs 24, op 229 weighs 108), partition 2==1+1
+FAIL page idx2 bg failed img0 nat9x1 dec2x3 (bg img_id gate re-pin): op 342 page 2 still (owner gate holds the bg record out here while op 306 still counts it and op 314 still weighs 24), partition 2==1+1
+FAIL page idx2 bg failed img0 nat9x1 dec0x3: op 342 page 2 still (bg zero-dec stamp moves nothing here; op 306 falls to 0)
+FAIL page idx2 bg failed img0 nat9x1 dec2x0: op 342 page 2 still (bg dec_h zero stamp moves nothing here)
+FAIL page idx2 bg failed img0 nat0x1 dec2x3: op 342 page 2 still (bg nat zero stamp moves nothing here)
+FAIL page idx2 bg failed img0 nat9x0 dec2x3: op 342 page 2 still (bg nat_h zero stamp moves nothing here)
+FAIL page idx2 bg restored-failed nat9x1 dec2x3: op 342 page 2 still (owner gate holds the bg record out here while op 330 holds at 0; op 314 back to 24, op 289 pinned 36), partition 2==1+1
+FAIL page idx0 owned img7 nat20x10 dec0x8: op 342 page 2 (dec gate drops the owned record here; op 335 holds at 84 beside it), partition 2==1+1
+FAIL page idx0 owned img7 nat20x10 dec5x0: op 342 page 2 (dec_h zero stamp drops the owned record here)
+FAIL page idx0 owned restored nat20x10 dec5x8: op 342 page 2 (owned restored adopted record weighs here again), op 253 pinned 3
+FAIL page idx0 owned img7 nat0x10 dec5x8: op 342 page 2 (nat zero stamp drops the owned record here)
+FAIL page idx0 owned img7 nat20x0 dec5x8: op 342 page 2 (nat_h zero stamp drops the owned record here)
+FAIL page idx0 owned restored2 nat20x10 dec5x8: op 342 page 2 (owned restored weighs here again), op 253 pinned 3
+FAIL page idx1 owned failed img9 nat5x5 dec0x7: op 342 page 2 (dec zero stamp drops this owned record here)
+FAIL page idx1 owned failed restored nat5x5 dec3x7: op 342 page 2 (failed owned record with img_id weighs here again), partition 2==1+1
+FAIL page idx1 owned failed img9 nat0x5 dec3x7: op 342 page 2 (nat zero stamp drops this owned record here)
+FAIL page idx1 owned failed restored2 nat5x5 dec3x7: op 342 page 2 still, partition 2==1+1
+FAIL page idx1 owned failed img9 nat5x0 dec3x7: op 342 page 2 (nat_h zero stamp drops this owned record here; op 342 <= op 291 still)
+FAIL page idx1 owned failed restored3 nat5x5 dec3x7: op 342 page 2 still, op 253 pinned 3, partition 2==1+1
+FAIL page idx1 owned failed img9 nat5x5 dec3x0: op 342 page 2 (dec_h zero stamp drops this owned record here)
+FAIL page idx1 owned failed restored4 nat5x5 dec3x7: op 342 page 2 still, op 253 pinned 3, partition 2==1+1
+FAIL page idx0 owned failed img7 nat20x10 dec5x8: op 342 page 2 still (no failed term - both owned records with img_id weigh here while op 335 weighs 244, op 340 weighs 900, op 339 counts 2, op 317 weighs 244, op 229 weighs 244), partition 2==0+2
+FAIL page idx0 owned failed img0 nat20x10 dec5x8: op 342 page 2 (img_id gate drops rec0 here while op 311 still weighs 244 and op 317 still weighs 244; op 229 weighs 84), partition 2==1+1
+FAIL page idx0 owned restored3 adopted nat20x10 dec5x8: op 342 page 2 (owned record weighs here again; op 329 weighs 160, op 317 holds at 84), op 253 pinned 3, partition 2==1+1
+FAIL chrome idx0 failed img11 nat4x4 dec2x6 + idx1 bg failed img5 nat6x3 dec2x1: op 342 chrome 1 (failed owned record with img_id counts here with no failed/dims term; op 339 counts 1, op 334 chrome 64 beside it, op 229 chrome 56), op 342 page 2 still, partition 1==0+1 chrome
+FAIL chrome stamps: op 253 pinned 2, op 118 NONE_U32 on chrome idx1 still
+FAIL chrome idx1 bg adopted img5 nat6x3 dec2x1: op 342 chrome 1 still (no failed term - the failed owned record with img_id still counts here; op 324 counts 1, op 326 weighs 8, op 314 falls to 0), partition 1==0+1 chrome
+FAIL out-of-range stamp moves nothing; op 342 ignores arg1/arg2/arg_bytes (2/1); unknown doc answers 0
+FAIL page idx2 bg adopted img77 dec0x3: op 342 page 2 still (no dims term here while op 306 falls to 0; op 243 counts 3 = op 342 + bg scan)
+FAIL page idx2 bg adopted img77 restored dec2x3: op 342 page 2 still (op 306 back to 1)
+FAIL page idx0 owned adopted img7 dec0x8: op 342 page 2 still (no dims term here while op 339 falls to 1), partition 2==1+1
+FAIL page idx0 owned restored dec5x8: op 342 page 2 still (op 339 back to 2)
+FAIL page reset: op 342 page 0 (records cleared outright), chrome 1 still; closed-document op 118 answers 0 not NONE_U32
+FAIL page reload: op 342 page 0 restored (records re-registered unstamped at load), partition 0==0+0
+RESULT FAIL
