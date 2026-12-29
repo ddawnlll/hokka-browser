@@ -11558,6 +11558,70 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     // pinned, with the legacy ledger).
     // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
     if op == 312 { return failed_background_both_image_count(eng); }
+// Failed background-image BOTH-GATED NATURAL BYTES (batch 191, #206):
+    // the per-document failed ownerless natural bytes at both
+    // dims, keyed by nothing (arg1/arg2/arg_bytes unused — the
+    // op-92/op-190 precedent). Op 313 sums nat_w*nat_h*4 over
+    // records with `failed != 0` AND `dom_dense == NONE_U32`
+    // AND `nat_w != 0` AND `nat_h != 0` AND `dec_w != 0` AND
+    // `dec_h != 0` — the failed ownerless records behind the
+    // both gate weighed by natural pixels — NO img_id term:
+    // the natural-bytes twin of
+    // `failed_background_both_image_count` op 312 on the
+    // charge, exactly as `background_both_natural_image_bytes`
+    // op 307 twins `background_both_image_count` op 306 on
+    // the charge and this sum twins
+    // `failed_nat_dec_natural_image_bytes` op 233 on the
+    // ownerless gate — the failed-ownerless twin of op 307.
+    // This sum and the unfailed ownerless records at both
+    // dims (summed by op-113/114/115/116/117/118 scan in the
+    // judge) partition op 307 on every stamp (pinned 36+0==36
+    // with the background record itself stamp-failed at
+    // img_id 0 nat 9x1 dec 2x3, 0+36==36 with the background
+    // record adopted not-failed at img 77, 0+72==72 in chrome
+    // with the background record at nat 6x3 dec 2x1 not
+    // failed), and this sum and the failed owned records at
+    // both dims partition op 233 on every stamp (pinned
+    // 36+100==136 at the background stamp, 0+100==100 at the
+    // adopted stamp, 0+64==64 in chrome).
+    // Until op 313 a host auditing failed background resources
+    // could weigh the ownerless records at both dims by
+    // natural bytes (op 307 — the same stamps weigh 36 there
+    // while weighing 0 here at the adopted-not-failed stamp),
+    // weigh the failed records at both dims by natural bytes
+    // (op 233 — the same stamps weigh 136 there while weighing
+    // 36 here), weigh the failed records (op 211), weigh every
+    // record at both dims (op 254), count the failed ownerless
+    // records at both dims (op 312), and read one record's raw
+    // `failed`/`dom_dense` words (ops 117/118 — the per-record
+    // parents) yet never how many NATURAL BYTES the FAILED
+    // ownerless records stand at BOTH DIMS in the document
+    // without an op-117/118 scan.
+    // The read is PURE (never a decode, restamp, format, or
+    // dirty stamp — op 313 sums the records whose `failed`
+    // word op 117 reports as nonzero, whose `dom_dense` word
+    // op 118 reports as NONE_U32, and whose nat/dec words
+    // ops 113/114/115/116 report as nonzero; values
+    // probe-verified, probe-batch191.c/.log): a fresh
+    // background record weighs 0 here (page 0 / chrome 0 at
+    // load, behind zero dims and the unfailed word), a failed
+    // owned record never weighs here (the ownerless gate —
+    // pinned at the owned-failed stamp below), and an adopted
+    // background record weighs here only while its failed
+    // stamp stands (the failed separation pinned below).
+    // Lifecycle (probe-verified): a routed
+    // `hokka_image_set_meta_decoded` stamp (image op 4) moves
+    // op 313 in the stamped document only when the restamped
+    // record stands failed, ownerless, and at both dims;
+    // `dom_reset` clears `images` outright, so a closed
+    // document answers gated 0 (with op 118 answering 0 at
+    // the at-length index, never NONE_U32) and only an
+    // explicit reload re-registers the background records in
+    // that document.
+    // Ops 0-312 keep exact semantics (op 312 keeps its count —
+    // pinned, with the legacy ledger).
+    // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
+    if op == 313 { return failed_background_both_natural_image_bytes(eng); }
     0
 }
 
