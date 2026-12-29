@@ -15421,3 +15421,26 @@ Evidence: raw/judges-batch219{,a-red}.log, -ownidbothdb.log PASS,
 -page-click/form-input/pointer PASS, -citations.log (2629),
 -rg-help/-rg-selftest.log PASS, -wpt.log (url 912/915, identical to batch
 218), -v8-judge.log PASS (all V0).
+
+## Batch 220 — owned img_id-gated count (op 342, #206)
+
+Op 342 counts owned (dom_dense!=NONE_U32) records with img_id!=0, NO dims
+term, NO failed term — the count twin of owned_id_both_image_count op 339
+(batch 217) on the dims gate, exactly as id_image_count op 243 (batch 121)
+twins id_natural_image_count op 285 on the charge and this count twins
+op 243 on the owner term. Partitions op 243's owned slice with its
+background complement (0 fresh, 1 adopted, 2==1+1 failed, 2+1==3 at the
+bg-img77 stamps, 2 at every zero-dims stamp while op 339 falls to 1,
+1==0+1 at img_id 0 while op 309 still counts 2, 1 in chrome) and sits
+inside op 291 (1<=2, 2<=2, 1<=2, 0<=2 fresh, 1<=1 chrome) and op 243
+(2<=3). Failed split is scan-level (unfailed/failed owned-id scans; no
+plain failed/unfailed owned-id nogate ops exist). Probe-derived from
+probe-batch211 per-record words (derive-batch220-count.py; 70 rows 0 bad;
+op243 column cross-checked). #206 stays OPEN.
+Evidence: raw/judges-batch220{,a-red}.log, -ownidcnt.log PASS,
+-multidoc.log (203 RESULT PASS, exit 0; first run cut by a truncated
+unfaileddecnatb binary from the killed foreground run, rebuilt and
+re-run clean), -family.log (16 PASS),
+-page-click/form-input/pointer PASS, -citations.log (2636),
+-rg-help/-rg-selftest.log PASS, -wpt.log (url 912/915, identical to batch
+219), -v8-judge.log PASS (all V0).
