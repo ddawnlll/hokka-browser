@@ -1,10 +1,13 @@
-# Hokka 0.10 — SDL3 GPU Renderer
+# Hokka 0.11 — SDL3 GPU Renderer
 
 **Status:** Draft RFC / architecture proposal  
-**Target:** 0.10.0  
-**Baseline:** 0.9.1 (main)  
+**Target:** 0.11.0<br>
+**Architecture baseline:** 0.9.1 monograph<br>
 **Scope:** Modern desktop rendering (Windows, macOS, Linux)  
 **Decision state:** Proposed; not yet an implementation or a replacement for the 0.9.1 architecture decision
+
+> Originally proposed for 0.10.0 in [PR #273](https://github.com/ddawnlll/hokka-browser/pull/273).
+> Rescheduled to 0.11.0 so [Foundation](010-foundation.md) can establish module boundaries and a reproducible CPU baseline first.
 
 ## Summary
 
@@ -36,10 +39,10 @@ This RFC combines those results without conflating them:
 
 - Keep the Algebra of Damage as a backend-independent planner.
 - Build a GPU renderer that consumes its plan.
-- Measure SDL3 GPU against the 0.9.1 CPU baseline and a small native-API control.
+- Measure SDL3 GPU against the post-Foundation CPU baseline and a small native-API control.
 - Retain CPU rendering until the GPU path passes every promotion gate.
 
-## Architecture decision proposed for 0.10
+## Architecture decision proposed for 0.11
 
 ### 1. Hokka owns the renderer
 
@@ -150,7 +153,7 @@ Allocate the CPU framebuffer only on switching to CPU mode. Report the cause, af
 
 The GPU device must be lazy. Semantic-only/headless agent sessions must not initialize SDL video, create a GPU device, allocate a scene texture, or retain glyph/image GPU resources. A screenshot request may start a GPU session only when the requested output requires it.
 
-The process boundary remains an experiment for 0.10. Measure both:
+The process boundary remains an experiment for 0.11. Measure both:
 - an in-process SDL3 GPU device; and
 - a killable GPU/render helper process using bounded IPC/shared-memory command and resource channels.
 
@@ -169,13 +172,13 @@ Initial resource policy:
 
 A single 1920×1080 BGRA8 scene texture is about 7.9 MiB before backend alignment and driver overhead. This predictable surface cost is acceptable only when measured with the actual swapchain, atlas, and device allocations. It is not permission to allocate multiple unaccounted full-size surfaces.
 
-## 0.10 implementation stages
+## 0.11 implementation stages
 
 This is a gated migration, not a single renderer rewrite.
 
 ### Stage 0 — Freeze the 0.9.1 baseline
 
-Before adding SDL3, capture reproducible baselines on:
+Pin the accepted Foundation commit and retain the historical 0.9.1 measurements separately. Before adding SDL3, capture reproducible baselines on:
 - Windows with integrated AMD and discrete NVIDIA paths where available;
 - macOS Apple Silicon;
 - Linux Vulkan on at least one AMD or Intel GPU.
@@ -242,7 +245,7 @@ A green build or a fast synthetic rectangle is insufficient. Every gate needs a 
 | Correctness | Stage 6 pixel contract in §6 met for every implemented primitive on each host, with CPU diffs and reviewed evidence |
 | Text | Identical glyph placement and bounds with bundled fonts, plus release goldens under the Stage 6 contract |
 | Damage | Partial repaint matches a fresh full GPU redraw byte for byte on the same backend; full fallback is correct; invalid swapchain/device state never reuses stale pixels |
-| Memory | Before/after idle and peak process memory plus GPU allocation reporting; compare the SDL3 path to the 0.9.1 CPU baseline on the same machine |
+| Memory | Before/after idle and peak process memory plus GPU allocation reporting; compare the SDL3 path to the post-Foundation CPU baseline on the same machine |
 | Lifecycle | Tab close and GPU shutdown release bounded resources; helper exit releases its resources and returns the parent to its measured baseline; in-process path is evaluated for retained driver memory |
 | Latency | Meet the frozen Stage 0 budgets and report first paint, p50/p95/p99 frame times, scroll CPU time, resize, missed refreshes and present latency |
 | Idle work | No submitted frames when the scene is unchanged; no GPU startup for semantic-only sessions |
@@ -266,7 +269,7 @@ A green build or a fast synthetic rectangle is insufficient. Every gate needs a 
 
 ## Decision requested
 
-Approve the 0.10 direction as a **staged SDL3 GPU renderer investigation**:
+Approve the 0.11 direction as a **staged SDL3 GPU renderer investigation**:
 
 1. admit SDL3 under the repository's dependency contract;
 2. build the cross-platform SDL3 GPU lifecycle probe;
