@@ -15316,3 +15316,19 @@ WPT url (--hokka-only) 912/915, 3 failed, 0 crashed/timed_out
 v8-judge PASS in this worktree this run (all V0 judges
 passed).
 #206 stays OPEN.
+
+## Batch 216 — background img_id+both-gated DECODED bytes (op 338, #206)
+
+Op 338 sums dec_w*dec_h*4 over background (dom_dense==NONE_U32) records with
+img_id!=0 and nat/dec all nonzero, NO failed term — the decoded-bytes twin of
+op 337 (batch 215) on the charge, exactly as op 308 twins op 307 on the charge
+and this sum twins op 308 on the img_id term. Partitions ops 326+332 on every
+stamp (0==0+0 fresh, 24==24+0 bg adopted img77, 24==0+24 bg failed img77,
+8==0+8 chrome failed img5, 8==8+0 chrome adopted img5) and sits inside op 308
+(24<=24, 8<=8). Probe-derived from probe-batch211 per-record words
+(derive-batch216-decoded.py; 70 rows 0 bad; op308 computed from same words).
+Closes the plain background img_id+both family (count 336 / natural 337 /
+decoded 338). #206 stays OPEN.
+Evidence: raw/judges-batch216{,a-red}.log, -multidoc.log (199 RESULT PASS, exit 0),
+-family.log (5 PASS), -citations.log (2608), -rg-help/-rg-selftest.log PASS,
+-wpt.log (url 912/915, identical to batch 215), -v8-judge.log PASS (all V0).

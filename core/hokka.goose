@@ -13385,10 +13385,92 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     // answering 0 at the at-length index, never NONE_U32)
     // and only an explicit reload re-registers the owned
     // records in that document.
-    // Ops 0-336 keep exact semantics (op 336 keeps its count
-    // — pinned, with the legacy ledger).
+    // Ops 0-337 keep exact semantics (op 337 keeps its natural
+    // bytes — pinned, with the legacy ledger).
     // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
     if op == 337 { return background_id_both_natural_image_bytes(eng); }
+// Background-image IMG_ID+BOTH-GATED DECODED BYTES (batch 216, #206):
+    // the per-document background adopted both-gated decoded
+    // bytes, keyed by nothing (arg1/arg2/arg_bytes unused — the
+    // op-92/op-190 precedent). Op 338 sums dec_w*dec_h*4 over
+    // records with `dom_dense == NONE_U32` AND `img_id != 0` AND
+    // `nat_w != 0` AND `nat_h != 0` AND `dec_w != 0` AND
+    // `dec_h != 0` — the ownerless resources behind the both
+    // gate that the host has adopted with an identity —
+    // with NO failed term. The decoded-bytes twin of
+    // `background_id_both_natural_image_bytes` op 337 (batch
+    // 215, #206) on the charge, exactly as
+    // `background_both_decoded_image_bytes` op 308 twins
+    // `background_both_natural_image_bytes` op 307 (batch 185)
+    // on the charge and this sum twins op 308 on the img_id
+    // term — the decoded-bytes twin of op 337. This sum twins
+    // op 326 and op 332 on the failed gate. This sum partitions
+    // op 308's img_id slice with op 326 and op 332 on every
+    // stamp (pinned 0==0+0 fresh, 0==0+0 at the owned adopted
+    // stamp, 0==0+0 with the owned record itself stamp-failed
+    // at img 9, 0==0+0 with the background record failed at
+    // img 0 — the img_id gate drops it here while op 308 still
+    // weighs it at 24 and op 314 weighs it at 24 — 24==24+0
+    // with the background record adopted not-failed at img 77
+    // — 0==0+0 with the background record adopted not-failed
+    // at img 0 — the img_id gate drops it here while op 323
+    // still weighs it at 24 — 24==0+24 with the background
+    // record failed at img 77 — 0==0+0 with the background
+    // record failed at img 0 again — 0==0+0 with the background
+    // record at dec_w 0 / dec_h 0 / nat_w 0 / nat_h 0 —
+    // 0==0+0 at the owned zero-dims stamps — 0==0+0 with the
+    // second owned record stamp-failed at img 7 beside the
+    // surviving failed owned record — 8==0+8 in chrome with
+    // the background record failed at img 5 beside the failed
+    // owned record — 8==8+0 in chrome with the background
+    // record adopted not-failed at img 5).
+    // Until op 338 a host auditing background resources
+    // could weigh the unfailed background records at both
+    // dims with an identity (op 326 — the same stamp weighs
+    // 24 there while weighing 24 here at the adopted stamps),
+    // weigh the failed background records at both dims with
+    // an identity (op 332 — the same stamp weighs 24 there
+    // while weighing 24 here at the failed stamps), weigh
+    // the background records at both dims without the
+    // img_id split (op 308 — the same stamp weighs 24 there
+    // while weighing 0 here at the img_id-0 stamps), weigh
+    // the owned records at both dims with an identity (op
+    // 329 — the same stamps weigh 0 here), weigh the natural
+    // bytes at both dims with an identity (op 337 — the same
+    // stamps weigh 36 there while weighing 24 here), and read
+    // one record's raw
+    // `dec_w`/`dec_h`/`img_id`/`dom_dense` words (ops
+    // 115/116/112/118 — the per-record parents) yet never how
+    // many DECODED BYTES the BACKGROUND records stand at
+    // ADOPTED AT BOTH DIMS in the document without an
+    // op-112/115/116/118 scan.
+    // The read is PURE (never a decode, restamp, format, or
+    // dirty stamp — op 338 sums dec_w*dec_h*4 over the records
+    // whose `dom_dense` word op 118 reports as NONE_U32, whose
+    // `img_id` word op 112 reports as nonzero, and whose
+    // nat/dec words ops 113/114/115/116 report as nonzero;
+    // values derived from probe-batch211.c/.log per-record
+    // words, derive-batch216-decoded.py): a fresh background
+    // record weighs 0 here (page 0 / chrome 0 at load, behind
+    // zero dims), an owned record never weighs here (the owner
+    // gate — pinned at the owned stamps below), a background
+    // record at img_id 0 never weighs here (the img_id gate
+    // — pinned at the img_id-0 stamps below), and a
+    // background record weighs here only while its img_id
+    // AND both dims all stand, failed or not.
+    // Lifecycle (probe-verified via probe-batch211): a routed
+    // `hokka_image_set_meta_decoded` stamp (image op 4)
+    // moves op 338 in the stamped document only when the
+    // restamped record stands background, adopted, and at
+    // both dims; `dom_reset` clears `images` outright, so
+    // a closed document answers gated 0 (with op 118
+    // answering 0 at the at-length index, never NONE_U32)
+    // and only an explicit reload re-registers the owned
+    // records in that document.
+    // Ops 0-337 keep exact semantics (op 337 keeps its natural
+    // bytes — pinned, with the legacy ledger).
+    // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
+    if op == 338 { return background_id_both_decoded_image_bytes(eng); }
     0
 }
 
