@@ -11045,6 +11045,67 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     // pinned, with the legacy ledger).
     // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
     if op == 304 { return owned_natural_natural_image_bytes(eng); }
+// Owned image-record NATURAL-GATED DECODED BYTES (batch 183, #206):
+    // the per-document owned decoded bytes at natural dims,
+    // keyed by nothing (arg1/arg2/arg_bytes unused — the
+    // op-92/op-190 precedent). Op 305 sums dec_w*dec_h*4 over
+    // records with `dom_dense != NONE_U32` AND `nat_w != 0` AND
+    // `nat_h != 0` — the `<img>`-owned records, behind the
+    // natural gate — NO failed term, NO img_id term, NO
+    // dec-nonzero terms: the decoded-charge twin of
+    // `owned_natural_natural_image_bytes` op 304 (batch 182) on
+    // the owned nat gate, exactly as
+    // `background_natural_decoded_image_bytes` op 302 (batch
+    // 180) twins `background_natural_natural_image_bytes`
+    // op 301 on the ownerless nat gate. This sum and op 302
+    // partition op 283 on every stamp (pinned 160+0==160 on the
+    // adopted-owned stamp, 244+24==268 with the background
+    // record itself stamp-failed at img_id 0 nat 9x1 dec 2x3,
+    // 48+8==56 in chrome with the background record at nat
+    // 6x3 dec 2x1).
+    // Until op 305 a host auditing owned resources could weigh
+    // the owned records by decoded pixels ungated (op 293 —
+    // the same stamps weigh 244 there while weighing 84 here
+    // at nat_w 0, and weigh 244 there while weighing 244 here
+    // at dec_w 0 riding the product), weigh the ownerless
+    // records at natural dims by decoded pixels (op 302 — the
+    // background record weighs 24 there while never weighing
+    // here), weigh every record at natural dims by decoded
+    // pixels (op 283 — the same stamps weigh 268 there while
+    // weighing 244 here), weigh the owned records by natural
+    // pixels at natural dims (op 304 — the same stamps weigh
+    // 900 there while weighing 244 here), count the failed
+    // records (op 211 — a failed owned record raises it while
+    // this sum stands at 244 with no failed term), and read
+    // one record's raw `dom_dense` word (op 118 — the
+    // per-record parent) yet never how many OWNED decoded
+    // bytes stand AT NATURAL DIMS in the document without an
+    // op-118 scan.
+    // The read is PURE (never a decode, restamp, format, or
+    // dirty stamp — op 305 sums the records whose
+    // `dom_dense` word op 118 reports as not NONE_U32 and
+    // whose nat words ops 113/114 report as nonzero; values
+    // probe-verified, probe-batch183.c/.log): a fresh owned
+    // record weighs 0 here (page 0 / chrome 0 at load, behind
+    // zero natural dims), a failed owned record still weighs
+    // here at natural dims while op 256 drops it (the failed
+    // separation pinned below), and an adopted owned record
+    // at natural dims still weighs here (the img_id
+    // separation pinned below).
+    // Lifecycle (probe-verified): a routed
+    // `hokka_image_set_meta_decoded` stamp (image op 4) moves
+    // op 305 in the stamped document only by the restamped
+    // record's decoded charge when that record stands owned at
+    // natural dims — the owned gate reads the parse-time
+    // `dom_dense` stamp only; `dom_reset` clears `images`
+    // outright, so a closed document answers gated 0 (with
+    // op 118 answering 0 at the at-length index, never
+    // NONE_U32) and only an explicit reload re-registers the
+    // owned records in that document.
+    // Ops 0-304 keep exact semantics (op 304 keeps its gate —
+    // pinned, with the legacy ledger).
+    // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
+    if op == 305 { return owned_natural_decoded_image_bytes(eng); }
     0
 }
 
