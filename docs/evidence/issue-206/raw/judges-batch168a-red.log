@@ -1,0 +1,9 @@
+FAIL page idx2 ownerless failed img0 nat9x1 dec2x3: op 290 page 24 (failed background record still weighs its decoded bytes here), op 211 pinned 2, op 256 pinned 1, op 286 pinned 244, op 258 pinned 160, op 289 pinned 36, op 250 pinned 268 (160+84+24), partition 24+244==268
+FAIL page idx1 restamped img0 nat5x5: op 290 page 24 still, op 286 pinned 160 (img_id separation), op 250 pinned 268
+FAIL page idx2 ownerless adopted img77 not-failed nat9x1 dec2x3: op 290 page 24 (adopted background record still weighs here, img_id stamp moves nothing), op 286 pinned 184, op 258 pinned 184, op 211 pinned 1, partition 24+244==268
+FAIL page idx2 ownerless failed img0 nat0x1 dec2x3: op 290 page 24 (no nat term gates this sum, decoded bytes stand), op 289 pinned 0 (nat separation inverted), op 288 pinned 1, op 286 pinned 160, op 250 pinned 268
+FAIL chrome idx0 failed img11 nat4x4 + idx1 ownerless not-failed img0 nat6x3 dec2x1: op 290 chrome 8, page 0 still, op 286/250 pinned 48/56 chrome, op 289 pinned 72, op 258 pinned 8, partition 8+48==56
+FAIL out-of-range stamp moves nothing; op 290 ignores arg1/arg2/arg_bytes (0/8); unknown doc answers 0
+FAIL page reset: op 290 page 0 (records cleared outright), chrome 8 still; closed-document op 118 answers 0 not NONE_U32
+FAIL page reload: op 290 page 0 restored (background record re-registered at load, at dec 0), partition 0+0==0
+RESULT FAIL
