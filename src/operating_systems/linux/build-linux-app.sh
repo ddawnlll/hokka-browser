@@ -41,6 +41,9 @@ mkdir -p "$BUILD_DIR"
 
 make -C "$ROOT_DIR" core v8-lib
 
+# Version header from VERSION (#278) for broker.c's product token.
+python3 "$ROOT_DIR/tools/gen_version.py" --out "$BUILD_DIR/hokka_version.h"
+
 X11_CAIRO_CFLAGS="$(pkg-config --cflags x11 cairo)"
 X11_CAIRO_LIBS="$(pkg-config --libs x11 cairo)"
 HB_LIBS="$(pkg-config --libs harfbuzz freetype2)"

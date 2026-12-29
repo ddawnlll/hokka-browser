@@ -16,7 +16,8 @@
 #   4. Ad-hoc signs Hokka.app (non-notarized) and verifies codesign + Mach-O.
 #   5. Runs Hokka.app/Contents/MacOS/Hokka --smoke-check on Resources/welcome.html,
 #      with and without --no-js (no JS engine created [M:JS_ABI]).
-#   6. Packages build/Hokka-v0.7.0-macos-<arch>.zip + .sha256.
+#   6. Packages build/Hokka-v<VERSION>-macos-<arch>.zip + .sha256, with
+#      <VERSION> generated from the VERSION file by tools/gen_version.py (#278).
 #
 # MONOGRAPH   [M:I9] [M:0.5.2§10b] [M:M1c]
 # ============================================================================
@@ -29,6 +30,12 @@ fi
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 BUILD_DIR="$ROOT_DIR/build"
+
+# Version inputs from VERSION (#278); fails closed on malformed input or
+# a release tag that does not match v+VERSION. Also writes the generated
+# hokka_version.h that broker.c includes.
+eval "$(python3 "$ROOT_DIR/tools/gen_version.py" --print-vars)"
+
 WGPU_VER="v29.0.1.1"
 ARCH="$(uname -m)"
 
@@ -111,6 +118,8 @@ xcrun clang -isysroot "$SDK_PATH" -fobjc-arc -O2 -Wall -Wextra \
     -o "$APP_DIR/Contents/MacOS/Hokka"
 
 cp "$ROOT_DIR/src/operating_systems/cocoa/Info.plist" "$APP_DIR/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $HOKKA_VERSION_CORE" "$APP_DIR/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $HOKKA_VERSION_BUILD" "$APP_DIR/Contents/Info.plist"
 cp "$ROOT_DIR/tests/fixtures/welcome.html" "$APP_DIR/Contents/Resources/welcome.html"
 
 # Ad-hoc sign (non-notarized; no Developer ID credentials available in CI).
@@ -123,7 +132,7 @@ otool -L "$APP_DIR/Contents/MacOS/Hokka"
 "$APP_DIR/Contents/MacOS/Hokka" --smoke-check "$APP_DIR/Contents/Resources/welcome.html"
 "$APP_DIR/Contents/MacOS/Hokka" --smoke-check "$APP_DIR/Contents/Resources/welcome.html" --no-js
 
-ZIP_NAME="Hokka-v0.7.0-macos-${PKG_ARCH}.zip"
+ZIP_NAME="Hokka-v${HOKKA_VERSION_FULL}-macos-${PKG_ARCH}.zip"
 (cd "$BUILD_DIR" && ditto -c -k --sequesterRsrc --keepParent "Hokka.app" "$ZIP_NAME")
 (cd "$BUILD_DIR" && shasum -a 256 "$ZIP_NAME" > "${ZIP_NAME}.sha256")
 cat "$BUILD_DIR/${ZIP_NAME}.sha256"

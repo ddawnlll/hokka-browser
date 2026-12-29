@@ -1,0 +1,48 @@
+// ============================================================================
+// hokka_version.rc — Windows VERSIONINFO generated values from VERSION (#278)
+// ============================================================================
+//
+// WHY
+//   The executable carried no version resource, so Windows metadata showed
+//   nothing while packaging used stale literals. All numeric and string
+//   values below come from build/hokka_version.h, generated from VERSION
+//   by tools/gen_version.py; a VERSION-only edit refreshes this resource.
+//
+// WHAT
+//   VS_VERSIONINFO with the 0.10.0.<build> quad (build = separate build
+//   number macro) and the full display string (development suffix retained).
+//
+// MONOGRAPH   [M:I9] [M:0.5.2§10b]
+// ============================================================================
+
+#include <windows.h>
+#include "hokka_version.h"
+
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+
+1 VERSIONINFO
+FILEVERSION HOKKA_VERSION_MAJOR,HOKKA_VERSION_MINOR,HOKKA_VERSION_PATCH,HOKKA_VERSION_BUILD_NUMBER
+PRODUCTVERSION HOKKA_VERSION_MAJOR,HOKKA_VERSION_MINOR,HOKKA_VERSION_PATCH,HOKKA_VERSION_BUILD_NUMBER
+FILEFLAGSMASK 0x3fL
+FILEFLAGS 0x0L
+FILEOS 0x40004L
+FILETYPE 0x1L
+FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "Hokka browser"
+            VALUE "FileVersion", HOKKA_VERSION_STRING
+            VALUE "InternalName", "Hokka"
+            VALUE "OriginalFilename", "Hokka.exe"
+            VALUE "ProductName", "Hokka"
+            VALUE "ProductVersion", HOKKA_VERSION_STRING
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END
