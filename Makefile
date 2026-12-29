@@ -12,7 +12,11 @@ BUILD_DIR := build
 ifeq ($(filter-out all core v8-lib cli,$(or $(MAKECMDGOALS),all)),)
   MAKEFLAGS += -j$(shell nproc 2>/dev/null || sysctl -n hw.ncpu)
 endif
-CORE_SRCS := $(wildcard src/*.goose src/*/*.goose src/*/*/*.goose)
+# Every Goose source under src/, at any depth. Goose emits no depfile
+# (`goose help c`), so the stamp depends on all module files: a safe
+# superset of the import closure that also reflects renames immediately.
+# The previous fixed-depth wildcard missed modules nested deeper (#279).
+CORE_SRCS := $(sort $(shell find src -name '*.goose' -type f -print))
 
 ifeq ($(UNAME_S),Darwin)
   SHAPER_CFLAGS :=
@@ -247,7 +251,7 @@ $(BUILD_DIR)/pointer_selection_test: tests/judges/pointer_selection_judge.c src/
 	$(CC) $(CFLAGS) tests/judges/pointer_selection_judge.c src/input/page_pointer.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/pointer_selection_test
 
 entities-test: core
-	@python3 -c 'import shutil, pathlib; d=pathlib.Path("$(BUILD_DIR)/entities_test_src"); shutil.rmtree(d, ignore_errors=True); d.mkdir(parents=True); shutil.copytree("src/html", d/"html"); shutil.copytree("src/character_encoding", d/"character_encoding"); shutil.copytree("src/document", d/"document"); shutil.copytree("src/dom", d/"dom"); shutil.copy("src/limits.goose", d/"limits.goose"); shutil.copy("tests/unit/html/entities_test.goose", d/"entities_test.goose")'
+	@python3 -c 'import shutil, pathlib; src_root = pathlib.Path("src"); d = pathlib.Path("$(BUILD_DIR)/entities_test_src"); shutil.rmtree(d, ignore_errors=True); [d.joinpath(p.relative_to(src_root)).parent.mkdir(parents=True, exist_ok=True) for p in src_root.rglob("*.goose")]; [shutil.copy(p, d.joinpath(p.relative_to(src_root))) for p in src_root.rglob("*.goose")]; shutil.copy("tests/unit/html/entities_test.goose", d/"entities_test.goose")'  # stage every module at any depth so moves cannot strand staging (#279)
 	@GOOSE="$$(./tools/install-goose.sh)" && \
 	 "$$GOOSE" build -O1 -o $(BUILD_DIR)/entities_test $(BUILD_DIR)/entities_test_src/entities_test.goose
 	$(BUILD_DIR)/entities_test
