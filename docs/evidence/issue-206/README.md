@@ -15689,3 +15689,36 @@ Evidence: raw/judges-batch230{,a-red}.log, -fownidnatb.log PASS,
 229 except duration), -v8-judge.log PASS (all V0). Judge-leg corrections
 in the fix commit (sec8 far-args values 100/64, sec9 op244 complement,
 sec9 <= op292 pin; core behavior unchanged).
+
+## Batch 231 — failed owned img_id-gated decoded bytes (op 353, #206)
+
+Op 353 charges failed owned (dom_dense!=NONE_U32) records with img_id!=0 at
+dec_w*dec_h*4, NO nat term and NO dims gate — the decoded-bytes twin of
+failed_owned_id_natural_image_bytes op 352 (batch 230) on the charge, exactly
+as owned_id_decoded_image_bytes op 344 (batch 222) twins
+owned_id_natural_image_bytes op 343 (batch 221) on the charge and this charge
+twins op 344 on the failed term; completes the failed owned img_id-gated
+family (count op 351, natural op 352, decoded op 353; the owned mirror of
+failed_background family 348/349/350). Partitions op 344 (op344 == unfailed
+dec scan + op353; 0==0+0 fresh, 160==160+0 at the owned adopted stamp,
+244==160+84 with the owned record itself stamp-failed at img 9, 244==160+84
+with the background record failed at img 0 — the owner gate drops it here
+while op 314 charges it — 244==160+84 with the background record adopted /
+failed at img 77 / img 0, 84==0+84 with the owned idx0 record itself
+stamp-failed at dec_w 0 beside the surviving failed owned record — the dec
+product rides the charge, 244==0+244 with that record failed at nat_w 0 — no
+nat term drops nothing here while op 335 falls to 84, 0 at the failed owned
+dec_w 0 / dec_h 0 stamps by the dec product, 84==0+84 with that record
+re-stamped failed at img_id 0 while op 293 still charges 244, 48==0+48 in
+chrome) and sits inside op 344 (84<=244, 244<=244, 0<=0, 48<=48) and op 293
+(84<=244, 244<=244, 0<=0, 48<=48). Probe-derived from probe-batch211
+per-record words (derive-batch231-faileddecown.py; 70 rows partition/inside
+OK; op317 column cross-checked, op311col is both-gated op311 not plain
+op293). fixgen-batch231.py reproduces the core diff. #206 stays OPEN.
+Evidence: raw/judges-batch231{,a-red}.log, -fowniddecb.log PASS,
+-multidoc.log (214 RESULT PASS, exit 0), -family.log (44 PASS),
+-page-click/form-input/pointer PASS, -citations.log (2713),
+-rg-help/-rg-selftest.log PASS, -wpt.log (url 912/915, identical to batch
+230 except duration), -v8-judge.log PASS (all V0). Judge-leg corrections
+in the fix commit (sec7 inside <= op344, sec8 far-args values 84/48; core
+behavior unchanged).

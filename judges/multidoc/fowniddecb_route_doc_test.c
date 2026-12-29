@@ -935,7 +935,7 @@ int main(int argc, char **argv) {
               hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_BOTH_DEC_BYTES, DOC_CHROME, 0, 0, 0) == 48 &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_BOTH_COUNT, DOC_CHROME, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_DEC_BYTES, DOC_CHROME, 0, 0, 0) <=
-                  hokka_doc_state_op(DOC_IMAGE_BG_DEC_BYTES, DOC_CHROME, 0, 0, 0) &&
+                  hokka_doc_state_op(DOC_IMAGE_OWNED_ID_DEC_BYTES, DOC_CHROME, 0, 0, 0) &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_DEC_BYTES, DOC_PAGE, 0, 0, 0) == 84 &&
               hokka_doc_state_op(DOC_IMAGE_IMG_ID, DOC_CHROME, 1, 0, 0) == 5 &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_BOTH_COUNT, DOC_CHROME, 0, 0, 0) == 1 &&
@@ -1008,7 +1008,7 @@ int main(int argc, char **argv) {
         stamp_image(DOC_PAGE, 99, 1, 3, 8, 8, 8, 8);
         const uint64_t page_bg_id_dec = hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_DEC_BYTES, DOC_PAGE, 0, 0, 0);
         const uint64_t chrome_bg_id_dec = hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_DEC_BYTES, DOC_CHROME, 0, 0, 0);
-        check(page_bg_id_dec == 100 && chrome_bg_id_dec == 64 &&
+        check(page_bg_id_dec == 84 && chrome_bg_id_dec == 48 &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_DEC_BYTES, DOC_PAGE, 4242u, 7u, 99ULL) == page_bg_id_dec &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_DEC_BYTES, DOC_CHROME, 4242u, 7u, 99ULL) == chrome_bg_id_dec &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_DEC_BYTES, DOC_UNKNOWN, 0, 0, 0) == 0 &&
