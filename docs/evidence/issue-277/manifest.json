@@ -1,0 +1,189 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 277,
+  "title": "[0.10.0][F1] Freeze reproducible build, ABI, WPT and CPU baselines",
+  "change_kind": "performance",
+  "base_sha": "6835da77f227356d91f4b5deac525e97823e4441",
+  "head_sha": "5d965c45cba945fe6bfb80fb86f9cecab37b0bf0",
+  "author": "antigravity",
+  "platform": {
+    "os": "Windows 11 build 10.0.26300",
+    "arch": "x86_64",
+    "runtime": "native",
+    "device": "AMD Ryzen 5 5600X 6-Core Processor"
+  },
+  "commands": [
+    "pwsh -NoProfile -ExecutionPolicy Bypass -File src/operating_systems/win32/build-windows-app.ps1",
+    "uv run --no-project python tools/foundation_baseline.py capture --out docs/evidence/issue-277/baseline-windows-x86_64.json --runs 20 --shots 5",
+    "uv run --no-project python tools/foundation_baseline.py self-test docs/evidence/issue-277/baseline-windows-x86_64.json",
+    "uv run --no-project python tools/foundation_baseline.py capture --out build/foundation-candidate/baseline-windows-x86_64.json --runs 20 --shots 5",
+    "uv run --no-project python tools/foundation_baseline.py compare docs/evidence/issue-277/baseline-windows-x86_64.json build/foundation-candidate/baseline-windows-x86_64.json",
+    "uv run --no-project python tests/judges/evidence_contract.py docs/evidence/issue-277/manifest.json"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "tools/foundation_baseline.py",
+        "sha256": "e27c1c05aafc18ad017ec8dfa8181b3980f9ea92617784466d9d9b34770bdad4"
+      },
+      {
+        "path": "tests/judges/evidence_contract.py",
+        "sha256": "6009e1725159d8490fc12c8d7a038c65d51bf49fb34ddc01cd37fd8ea16f7bb5"
+      },
+      {
+        "path": "tools/check-citations.py",
+        "sha256": "4dc2525caab37b7c834f5e4fa0c61121daae2d9a1457148b6fade79718be394c"
+      },
+      {
+        "path": "tools/gen-l10n-tables.py",
+        "sha256": "2021fc8972ec5c4fe351261a23c3ec6daf18e980888c21cd993959cdc571444b"
+      },
+      {
+        "path": "tools/check-hardcoded-strings.py",
+        "sha256": "e2e63750387a77fffc8d8815148430cc63a18247c679392e1f11b6acd20f6d53"
+      }
+    ],
+    "hash": "e63a6b5d7fecc00efc36d2253e62d2a5db9b566486d86556e7beea337530bfa7"
+  },
+  "artifacts": [
+    {
+      "path": "baseline-windows-x86_64.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "before",
+      "sha256": "12b1a3e9aede37af98196e556038336c9f56845a02fe8e2084698d053cd49f87",
+      "bytes": 17277
+    },
+    {
+      "path": "candidate/baseline-windows-x86_64.json",
+      "kind": "data",
+      "role": "data",
+      "stage": "candidate",
+      "sha256": "7cf6b72a3534bb1fa1f907b28bc8f24adea17493e8e4116da6d105c009a44d34",
+      "bytes": 16934
+    },
+    {
+      "path": "RESULTS.md",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "3c04973fafd0f6d720186761af0056d5f4c429fbd93efbba511edcb56d0ccbb7",
+      "bytes": 5580
+    },
+    {
+      "path": "raw/before-welcome.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "before",
+      "sha256": "9e85750f87cc2e9b336aa739cdf615afec0f5923724c67efa3def6cdd115aa50",
+      "bytes": 69590,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "6835da77f227356d91f4b5deac525e97823e4441"
+    },
+    {
+      "path": "raw/after-welcome.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "candidate",
+      "sha256": "9e85750f87cc2e9b336aa739cdf615afec0f5923724c67efa3def6cdd115aa50",
+      "bytes": 69590,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "5d965c45cba945fe6bfb80fb86f9cecab37b0bf0"
+    },
+    {
+      "path": "raw/before-layout_box_model.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "before",
+      "sha256": "81802706457675f2270494b566513728eb9e0ca3c976b5f30dc67a240fd9d41e",
+      "bytes": 38036,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "6835da77f227356d91f4b5deac525e97823e4441"
+    },
+    {
+      "path": "raw/after-layout_box_model.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "candidate",
+      "sha256": "81802706457675f2270494b566513728eb9e0ca3c976b5f30dc67a240fd9d41e",
+      "bytes": 38036,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "5d965c45cba945fe6bfb80fb86f9cecab37b0bf0"
+    },
+    {
+      "path": "raw/before-image_memory_scroll.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "before",
+      "sha256": "6d19ff4dddb373f7664bbe09a22712bd438781f7ac1f56d4df47c347f8402c6a",
+      "bytes": 19815,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "6835da77f227356d91f4b5deac525e97823e4441"
+    },
+    {
+      "path": "raw/after-image_memory_scroll.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "candidate",
+      "sha256": "6d19ff4dddb373f7664bbe09a22712bd438781f7ac1f56d4df47c347f8402c6a",
+      "bytes": 19815,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "5d965c45cba945fe6bfb80fb86f9cecab37b0bf0"
+    }
+  ],
+  "tests": {
+    "changed": false
+  },
+  "metrics": [
+    {
+      "name": "smoke_js_wall_ms",
+      "unit": "ms",
+      "baseline": 40.693,
+      "candidate": 40.974
+    },
+    {
+      "name": "smoke_js_working_set_kib",
+      "unit": "KiB",
+      "baseline": 25080.0,
+      "candidate": 24730.0
+    },
+    {
+      "name": "smoke_no_js_wall_ms",
+      "unit": "ms",
+      "baseline": 25.807,
+      "candidate": 25.78
+    },
+    {
+      "name": "smoke_no_js_working_set_kib",
+      "unit": "KiB",
+      "baseline": 15862.0,
+      "candidate": 15864.0
+    }
+  ],
+  "review": {
+    "verdict": "PASS",
+    "reviewer": "independent-reviewer-c11d9314",
+    "reviewer_session": "01a2c1a2-2341-76e6-86eb-1c4138b778ad",
+    "independent_of_author": true,
+    "permissions": "read-only",
+    "base_sha": "6835da77f227356d91f4b5deac525e97823e4441",
+    "head_sha": "5d965c45cba945fe6bfb80fb86f9cecab37b0bf0",
+    "gate_hash": "e63a6b5d7fecc00efc36d2253e62d2a5db9b566486d86556e7beea337530bfa7",
+    "evidence_sha256": "762dc749a01732c8e074ab0e7defae2a4aa000d0681f01cc88bf2dbe9b6673bd",
+    "vision_read": [
+      "raw/before-welcome.png",
+      "raw/after-welcome.png",
+      "raw/before-layout_box_model.png",
+      "raw/after-layout_box_model.png",
+      "raw/before-image_memory_scroll.png",
+      "raw/after-image_memory_scroll.png"
+    ],
+    "reviewed_at": "2026-12-29T12:06:01Z"
+  }
+}
