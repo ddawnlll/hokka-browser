@@ -15515,3 +15515,26 @@ Evidence: raw/judges-batch223{,a-red}.log, -bgidcnt.log PASS,
 222 except duration), -v8-judge.log PASS (all V0). Judge-leg corrections in
 the RED commit (length-preserving bgx223 fixture tokens so fresh cores
 1593/1498 hold; core behavior unchanged).
+
+## Batch 224 — background img_id-gated natural bytes (op 346, #206)
+
+Op 346 charges nat_w*nat_h*4 over background (dom_dense==NONE_U32) records
+with img_id!=0, NO dims term, NO failed term — the natural-bytes twin of
+background_id_image_count op 345 (batch 223) on the charge, exactly as
+id_natural_image_bytes op 244 (batch 122) twins id_image_count op 243 on
+the charge and this sum twins op 244 on the owner term. Partitions op 244's
+background slice with its owned complement (0 fresh, 0 at the owned stamps,
+0 with the background record failed at img 0 while op 289 still weighs 36,
+36==36+0 at bg adopted img77, 36==0+36 at bg failed img77, 0 at bg-img0
+dec/nat zero-dims stamps, 72==0+72 in chrome failed img5, 72==72+0 in
+chrome adopted img5) and sits inside op 244 (36<=936, 0<=900) and op 289
+(36<=36, 0<=36, 72<=72). Failed split is scan-level (unfailed/failed
+background-id natural scans; no plain failed/unfailed background-id nogate
+ops exist). Probe-derived from probe-batch211 per-record words
+(derive-batch224-natural.py; 70 rows 0 bad; op244 computed from same words,
+op289 column cross-checked). #206 stays OPEN.
+Evidence: raw/judges-batch224{,a-red}.log, -bgidnatb.log PASS,
+-multidoc.log (207 RESULT PASS, exit 0), -family.log (38 PASS),
+-page-click/form-input/pointer PASS, -citations.log (2664),
+-rg-help/-rg-selftest.log PASS, -wpt.log (url 912/915, identical to batch
+223 except duration), -v8-judge.log PASS (all V0).
