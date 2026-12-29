@@ -1,0 +1,1523 @@
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/two_docs_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/two_docs_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/scene_doc_id_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/scene_doc_id_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/ledger_doc_bytes_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/ledger_doc_bytes_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/node_doc_id_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/node_doc_id_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/sem_doc_id_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/sem_doc_id_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/node_info_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/node_info_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/node_read_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/node_read_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/node_write_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/node_write_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/handle_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/handle_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/dispatch_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/dispatch_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/dispatch_teardown_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/dispatch_teardown_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_query_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_query_route_doc_test
+judges/multidoc/doc_query_route_doc_test.c: In function ‘main’:
+judges/multidoc/doc_query_route_doc_test.c:412:89: warning: ‘%s’ directive output may be truncated writing up to 255 bytes into a region of size 204 [-Wformat-truncation=]
+  412 |     snprintf(label, sizeof(label), "focus_op SUBMIT page form from page selection (got '%s')", got);
+      |                                                                                         ^~     ~~~
+judges/multidoc/doc_query_route_doc_test.c:412:5: note: ‘snprintf’ output between 55 and 310 bytes into a destination of size 256
+  412 |     snprintf(label, sizeof(label), "focus_op SUBMIT page form from page selection (got '%s')", got);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_state_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_state_route_doc_test
+judges/multidoc/doc_state_route_doc_test.c: In function ‘main’:
+judges/multidoc/doc_state_route_doc_test.c:327:82: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 211 [-Wformat-truncation=]
+  327 |     snprintf(label, sizeof(label), "text title(page) from chrome selection (got '%s')", buf);
+      |                                                                                  ^~     ~~~
+judges/multidoc/doc_state_route_doc_test.c:327:5: note: ‘snprintf’ output between 48 and 8239 bytes into a destination of size 256
+  327 |     snprintf(label, sizeof(label), "text title(page) from chrome selection (got '%s')", buf);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/doc_state_route_doc_test.c:331:84: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 209 [-Wformat-truncation=]
+  331 |     snprintf(label, sizeof(label), "text title(chrome) from chrome selection (got '%s')", buf);
+      |                                                                                    ^~     ~~~
+judges/multidoc/doc_state_route_doc_test.c:331:5: note: ‘snprintf’ output between 50 and 8241 bytes into a destination of size 256
+  331 |     snprintf(label, sizeof(label), "text title(chrome) from chrome selection (got '%s')", buf);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/pointer_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/pointer_route_doc_test
+judges/multidoc/pointer_route_doc_test.c: In function ‘main’:
+judges/multidoc/pointer_route_doc_test.c:357:74: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 219 [-Wformat-truncation=]
+  357 |     snprintf(label, sizeof(label), "page selection text names page (got '%s')", buf);
+      |                                                                          ^~     ~~~
+judges/multidoc/pointer_route_doc_test.c:357:5: note: ‘snprintf’ output between 40 and 8231 bytes into a destination of size 256
+  357 |     snprintf(label, sizeof(label), "page selection text names page (got '%s')", buf);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/pointer_route_doc_test.c:375:78: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 215 [-Wformat-truncation=]
+  375 |     snprintf(label, sizeof(label), "chrome selection text names chrome (got '%s')", buf);
+      |                                                                              ^~     ~~~
+judges/multidoc/pointer_route_doc_test.c:375:5: note: ‘snprintf’ output between 44 and 8235 bytes into a destination of size 256
+  375 |     snprintf(label, sizeof(label), "chrome selection text names chrome (got '%s')", buf);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/pointer_route_doc_test.c:392:71: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 222 [-Wformat-truncation=]
+  392 |     snprintf(label, sizeof(label), "word select(page) is 'page' (got '%s')", buf);
+      |                                                                       ^~     ~~~
+judges/multidoc/pointer_route_doc_test.c:392:5: note: ‘snprintf’ output between 37 and 8228 bytes into a destination of size 256
+  392 |     snprintf(label, sizeof(label), "word select(page) is 'page' (got '%s')", buf);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_lifecycle_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_lifecycle_route_doc_test
+judges/multidoc/doc_lifecycle_route_doc_test.c: In function ‘main’:
+judges/multidoc/doc_lifecycle_route_doc_test.c:222:20: warning: variable ‘slice’ set but not used [-Wunused-but-set-variable]
+  222 |     const uint8_t *slice = 0;
+      |                    ^~~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c: At top level:
+judges/multidoc/doc_lifecycle_route_doc_test.c:176:13: warning: ‘routed_layout’ defined but not used [-Wunused-function]
+  176 | static void routed_layout(uint32_t doc_id) {
+      |             ^~~~~~~~~~~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c:130:12: warning: ‘slice_eq’ defined but not used [-Wunused-function]
+  130 | static int slice_eq(const uint8_t *ptr, int64_t len, const char *want) {
+      |            ^~~~~~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c: In function ‘main’:
+judges/multidoc/doc_lifecycle_route_doc_test.c:250:69: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 228 [-Wformat-truncation=]
+  250 |         snprintf(label, sizeof(label), "page title is page-v2 (got '%s')", buf);
+      |                                                                     ^~     ~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c:250:9: note: ‘snprintf’ output between 31 and 8222 bytes into a destination of size 256
+  250 |         snprintf(label, sizeof(label), "page title is page-v2 (got '%s')", buf);
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c:254:61: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 214 [-Wformat-truncation=]
+  254 |                  "chrome title untouched by page load (got '%s')", buf);
+      |                                                             ^~     ~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c:253:9: note: ‘snprintf’ output between 45 and 8236 bytes into a destination of size 256
+  253 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  254 |                  "chrome title untouched by page load (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c:271:73: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 224 [-Wformat-truncation=]
+  271 |         snprintf(label, sizeof(label), "chrome title is chrome-v2 (got '%s')", buf);
+      |                                                                         ^~     ~~~
+judges/multidoc/doc_lifecycle_route_doc_test.c:271:9: note: ‘snprintf’ output between 35 and 8226 bytes into a destination of size 256
+  271 |         snprintf(label, sizeof(label), "chrome title is chrome-v2 (got '%s')", buf);
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/scene_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/scene_route_doc_test
+judges/multidoc/scene_route_doc_test.c: In function ‘main’:
+judges/multidoc/scene_route_doc_test.c:222:62: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 213 [-Wformat-truncation=]
+  222 |                  "scene_text(chrome,0) is chrome words (got '%s')", buf);
+      |                                                              ^~     ~~~
+judges/multidoc/scene_route_doc_test.c:221:9: note: ‘snprintf’ output between 46 and 8237 bytes into a destination of size 256
+  221 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  222 |                  "scene_text(chrome,0) is chrome words (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/scene_route_doc_test.c:285:75: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 200 [-Wformat-truncation=]
+  285 |                  "page scene text is mutated after routed recompute (got '%s')", buf);
+      |                                                                           ^~     ~~~
+judges/multidoc/scene_route_doc_test.c:284:9: note: ‘snprintf’ output between 59 and 8250 bytes into a destination of size 256
+  284 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  285 |                  "page scene text is mutated after routed recompute (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/scene_route_doc_test.c:289:71: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 204 [-Wformat-truncation=]
+  289 |                  "chrome scene text untouched by page recompute (got '%s', before '%s')",
+      |                                                                       ^~
+  290 |                  buf, chrome_before);
+      |                  ~~~                                                   
+judges/multidoc/scene_route_doc_test.c:288:9: note: ‘snprintf’ output between 66 and 8512 bytes into a destination of size 256
+  288 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  289 |                  "chrome scene text untouched by page recompute (got '%s', before '%s')",
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  290 |                  buf, chrome_before);
+      |                  ~~~~~~~~~~~~~~~~~~~
+judges/multidoc/scene_route_doc_test.c:364:57: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 218 [-Wformat-truncation=]
+  364 |                  "tab_reason(page,1) is idle text (got '%s')", buf);
+      |                                                         ^~     ~~~
+judges/multidoc/scene_route_doc_test.c:363:9: note: ‘snprintf’ output between 41 and 8232 bytes into a destination of size 256
+  363 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  364 |                  "tab_reason(page,1) is idle text (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/scene_route_doc_test.c:368:68: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 207 [-Wformat-truncation=]
+  368 |                  "tab_reason(chrome,1) is opened-asleep text (got '%s')", buf);
+      |                                                                    ^~     ~~~
+judges/multidoc/scene_route_doc_test.c:367:9: note: ‘snprintf’ output between 52 and 8243 bytes into a destination of size 256
+  367 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  368 |                  "tab_reason(chrome,1) is opened-asleep text (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/residue_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/residue_route_doc_test
+judges/multidoc/residue_route_doc_test.c: In function ‘main’:
+judges/multidoc/residue_route_doc_test.c:410:59: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 216 [-Wformat-truncation=]
+  410 |                  "url_resolve(chrome) root-relative (got '%s')", buf);
+      |                                                           ^~     ~~~
+judges/multidoc/residue_route_doc_test.c:409:9: note: ‘snprintf’ output between 43 and 8234 bytes into a destination of size 256
+  409 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  410 |                  "url_resolve(chrome) root-relative (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/residue_route_doc_test.c:413:70: warning: ‘%s’ directive output may be truncated writing up to 255 bytes into a region of size 205 [-Wformat-truncation=]
+  413 |                  "page tokens bytes survive chrome url_resolve (got '%s', before '%s')",
+      |                                                                      ^~
+  414 |                  tokens_before, tokens_before);
+      |                  ~~~~~~~~~~~~~                                        
+judges/multidoc/residue_route_doc_test.c:412:9: note: ‘snprintf’ output between 65 and 575 bytes into a destination of size 256
+  412 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  413 |                  "page tokens bytes survive chrome url_resolve (got '%s', before '%s')",
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  414 |                  tokens_before, tokens_before);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/residue_route_doc_test.c:457:48: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 227 [-Wformat-truncation=]
+  457 |                  "tokens(chrome, rcdata) (got '%s')", buf2);
+      |                                                ^~     ~~~~
+judges/multidoc/residue_route_doc_test.c:456:9: note: ‘snprintf’ output between 32 and 8223 bytes into a destination of size 256
+  456 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  457 |                  "tokens(chrome, rcdata) (got '%s')", buf2);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/residue_route_doc_test.c:499:59: warning: ‘%s’ directive output may be truncated writing up to 255 bytes into a region of size 216 [-Wformat-truncation=]
+  499 |                  "page value is hi after KEY_IN_DOC (got '%s')", val);
+      |                                                           ^~     ~~~
+judges/multidoc/residue_route_doc_test.c:498:9: note: ‘snprintf’ output between 43 and 298 bytes into a destination of size 256
+  498 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  499 |                  "page value is hi after KEY_IN_DOC (got '%s')", val);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/residue_route_doc_test.c:508:45: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 230 [-Wformat-truncation=]
+  508 |                  "SUBMIT_IN_DOC(page) (got '%s')", buf);
+      |                                             ^~     ~~~
+judges/multidoc/residue_route_doc_test.c:507:9: note: ‘snprintf’ output between 29 and 8220 bytes into a destination of size 256
+  507 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  508 |                  "SUBMIT_IN_DOC(page) (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/residue_route_doc_test.c:539:47: warning: ‘%s’ directive output may be truncated writing up to 8191 bytes into a region of size 228 [-Wformat-truncation=]
+  539 |                  "SUBMIT_IN_DOC(chrome) (got '%s')", buf);
+      |                                               ^~     ~~~
+judges/multidoc/residue_route_doc_test.c:538:9: note: ‘snprintf’ output between 31 and 8222 bytes into a destination of size 256
+  538 |         snprintf(label, sizeof(label),
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  539 |                  "SUBMIT_IN_DOC(chrome) (got '%s')", buf);
+      |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/stage_timings_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/stage_timings_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/content_height_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/content_height_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/root_mint_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/root_mint_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/create_node2_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/create_node2_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/append_css_width_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/append_css_width_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/image_full_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/image_full_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/viewport_height_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/viewport_height_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/image_dims_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/image_dims_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/viewport_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/viewport_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/root_font_size_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/root_font_size_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_mode_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_mode_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/preferred_dark_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/preferred_dark_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/semantic_epoch_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/semantic_epoch_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/budget_bytes_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/budget_bytes_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/sandbox_limits_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/sandbox_limits_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_meta_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_meta_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_charset_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_charset_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/canvas_bg_node_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/canvas_bg_node_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/hover_node_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/hover_node_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/focused_node_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/focused_node_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/selection_active_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/selection_active_route_doc_test
+judges/multidoc/selection_active_route_doc_test.c:136:12: warning: ‘slice_eq’ defined but not used [-Wunused-function]
+  136 | static int slice_eq(const uint8_t *p, int64_t len, const char *want) {
+      |            ^~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/hover_rules_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/hover_rules_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/dirty_flags_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/dirty_flags_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/selection_endpoint_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/selection_endpoint_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/trampoline_counters_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/trampoline_counters_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/dispatch_counters_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/dispatch_counters_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/collection_counts_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/collection_counts_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/storage_lengths_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/storage_lengths_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/secondary_lengths_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/secondary_lengths_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/transient_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/transient_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_meta_stamps_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_meta_stamps_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doc_residue_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doc_residue_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/listener_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/listener_record_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/frame_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/frame_record_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/image_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/image_record_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/css_rule_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/css_rule_record_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doctype_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doctype_record_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/attr_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/attr_record_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/attr_pool_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/attr_pool_record_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/css_var_window_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/css_var_window_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/dispatch_path_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/dispatch_path_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/slot_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/slot_record_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/free_slot_value_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/free_slot_value_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/image_src_range_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/image_src_range_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/atom_bucket_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/atom_bucket_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/semantic_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/semantic_record_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/style_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/style_record_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/node_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/node_record_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/tab_record_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/tab_record_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/css_rule_text_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/css_rule_text_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/doctype_text_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/doctype_text_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/style_text_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/style_text_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/attr_text_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/attr_text_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/remaining_slice_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/remaining_slice_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/semantic_text_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/semantic_text_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/varsub_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/varsub_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/decoded_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/decoded_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/stress_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/stress_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/outbuf_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/outbuf_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/semarena_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/semarena_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/textbuf_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/textbuf_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/cssbuf_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/cssbuf_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/gridbuf_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/gridbuf_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/atombuf_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/atombuf_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/scriptflags_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/scriptflags_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/viewportwidth_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/viewportwidth_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/ledger_docs_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/ledger_docs_route_doc_test
+judges/multidoc/ledger_docs_route_doc_test.c: In function ‘main’:
+judges/multidoc/ledger_docs_route_doc_test.c:521:71: warning: comparison of unsigned expression in ‘>= 0’ is always true [-Wtype-limits]
+  521 |         check(hokka_doc_state_op(DOC_SCRIPT_COUNT, DOC_PAGE, 0, 0, 0) >= 0 &&
+      |                                                                       ^~
+judges/multidoc/ledger_docs_route_doc_test.c:522:69: warning: comparison of unsigned expression in ‘>= 0’ is always true [-Wtype-limits]
+  522 |               hokka_doc_state_op(DOC_FONT_COUNT, DOC_PAGE, 0, 0, 0) >= 0,
+      |                                                                     ^~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/attrdirected_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/attrdirected_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/semcount_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/semcount_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/ledgercore_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/ledgercore_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/tabgpu_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/tabgpu_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/decimg_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/decimg_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/failimg_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/failimg_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/faildec_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/faildec_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/failnat_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/failnat_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/bothimg_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/bothimg_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/bothdec_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/bothdec_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/bothnat_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/bothnat_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/bothdecg_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/bothdecg_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/fimgid_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/fimgid_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/fdecid_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/fdecid_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/fbdec_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/fbdec_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/fnatb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/fnatb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/fnatc_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/fnatc_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/fnatd_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/fnatd_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/fnate_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/fnate_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/fnatf_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/fnatf_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/adonatb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/adonatb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/adodedb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/adodedb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/fbothc_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/fbothc_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/fbothn_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/fbothn_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/fbothd_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/fbothd_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/fdecnat_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/fdecnat_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/fdecdec_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/fdecdec_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/fnatdec_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/fnatdec_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/fiddecnat_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/fiddecnat_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/fiddecdec_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/fiddecdec_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/fidnatdec_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/fidnatdec_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/fnatnatb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/fnatnatb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/fidnatnatb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/fidnatnatb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/imgidcnt_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/imgidcnt_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/idnatb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/idnatb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/iddecb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/iddecb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/iddecc_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/iddecc_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/iddecnat_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/iddecnat_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/iddecdec_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/iddecdec_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/totalnatb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/totalnatb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/totaldecb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/totaldecb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/totaldecc_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/totaldecc_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/totalnatc_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/totalnatc_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/totalbothc_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/totalbothc_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/totalbothb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/totalbothb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/totalbothd_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/totalbothd_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/unfailedc_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/unfailedc_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/unfailednb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/unfailednb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/unfaileddecb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/unfaileddecb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/unfaileddecc_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/unfaileddecc_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/unfailednatc_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/unfailednatc_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/unfailedbothc_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/unfailedbothc_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/unfailedbothnb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/unfailedbothnb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/unfailedbothdb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/unfailedbothdb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/unfaileddecnatb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/unfaileddecnatb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/unfaileddecdedb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/unfaileddecdedb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/unfailednatdecb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/unfailednatdecb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/unfailednatnatb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/unfailednatnatb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/unfailedidnatb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/unfailedidnatb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/unfailediddecb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/unfailediddecb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/unfailedidcnt_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/unfailedidcnt_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/unfailediddec_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/unfailediddec_route_doc_test
+judges/multidoc/unfailediddec_route_doc_test.c: In function ‘main’:
+judges/multidoc/unfailediddec_route_doc_test.c:3746:24: warning: unused variable ‘chrome_unfailed_id_count’ [-Wunused-variable]
+ 3746 |         const uint64_t chrome_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailediddec_route_doc_test.c:3745:24: warning: unused variable ‘page_unfailed_id_count’ [-Wunused-variable]
+ 3745 |         const uint64_t page_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/unfailedidnatdecb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/unfailedidnatdecb_route_doc_test
+judges/multidoc/unfailedidnatdecb_route_doc_test.c: In function ‘main’:
+judges/multidoc/unfailedidnatdecb_route_doc_test.c:3838:24: warning: unused variable ‘chrome_unfailed_id_both_count’ [-Wunused-variable]
+ 3838 |         const uint64_t chrome_unfailed_id_both_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTH_CNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatdecb_route_doc_test.c:3837:24: warning: unused variable ‘page_unfailed_id_both_count’ [-Wunused-variable]
+ 3837 |         const uint64_t page_unfailed_id_both_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTH_CNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatdecb_route_doc_test.c:3836:24: warning: unused variable ‘chrome_unfailed_id_both_dec_bytes’ [-Wunused-variable]
+ 3836 |         const uint64_t chrome_unfailed_id_both_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHDEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatdecb_route_doc_test.c:3835:24: warning: unused variable ‘page_unfailed_id_both_dec_bytes’ [-Wunused-variable]
+ 3835 |         const uint64_t page_unfailed_id_both_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHDEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatdecb_route_doc_test.c:3834:24: warning: unused variable ‘chrome_unfailed_id_both_nat_bytes’ [-Wunused-variable]
+ 3834 |         const uint64_t chrome_unfailed_id_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHNAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatdecb_route_doc_test.c:3833:24: warning: unused variable ‘page_unfailed_id_both_nat_bytes’ [-Wunused-variable]
+ 3833 |         const uint64_t page_unfailed_id_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHNAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatdecb_route_doc_test.c:3832:24: warning: unused variable ‘chrome_unfailed_id_nat_nat_bytes’ [-Wunused-variable]
+ 3832 |         const uint64_t chrome_unfailed_id_nat_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATNAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatdecb_route_doc_test.c:3831:24: warning: unused variable ‘page_unfailed_id_nat_nat_bytes’ [-Wunused-variable]
+ 3831 |         const uint64_t page_unfailed_id_nat_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATNAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatdecb_route_doc_test.c:3830:24: warning: unused variable ‘chrome_unfailed_id_dec_dec_bytes’ [-Wunused-variable]
+ 3830 |         const uint64_t chrome_unfailed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatdecb_route_doc_test.c:3829:24: warning: unused variable ‘page_unfailed_id_dec_dec_bytes’ [-Wunused-variable]
+ 3829 |         const uint64_t page_unfailed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatdecb_route_doc_test.c:3828:24: warning: unused variable ‘chrome_unfailed_id_dec_nat_bytes’ [-Wunused-variable]
+ 3828 |         const uint64_t chrome_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatdecb_route_doc_test.c:3827:24: warning: unused variable ‘page_unfailed_id_dec_nat_bytes’ [-Wunused-variable]
+ 3827 |         const uint64_t page_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatdecb_route_doc_test.c:3826:24: warning: unused variable ‘chrome_unfailed_id_dec_count’ [-Wunused-variable]
+ 3826 |         const uint64_t chrome_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatdecb_route_doc_test.c:3825:24: warning: unused variable ‘page_unfailed_id_dec_count’ [-Wunused-variable]
+ 3825 |         const uint64_t page_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatdecb_route_doc_test.c:3824:24: warning: unused variable ‘chrome_unfailed_id_count’ [-Wunused-variable]
+ 3824 |         const uint64_t chrome_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatdecb_route_doc_test.c:3823:24: warning: unused variable ‘page_unfailed_id_count’ [-Wunused-variable]
+ 3823 |         const uint64_t page_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/unfailediddecdecb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/unfailediddecdecb_route_doc_test
+judges/multidoc/unfailediddecdecb_route_doc_test.c: In function ‘main’:
+judges/multidoc/unfailediddecdecb_route_doc_test.c:3783:24: warning: unused variable ‘chrome_unfailed_id_dec_nat_bytes’ [-Wunused-variable]
+ 3783 |         const uint64_t chrome_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailediddecdecb_route_doc_test.c:3782:24: warning: unused variable ‘page_unfailed_id_dec_nat_bytes’ [-Wunused-variable]
+ 3782 |         const uint64_t page_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailediddecdecb_route_doc_test.c:3781:24: warning: unused variable ‘chrome_unfailed_id_dec_count’ [-Wunused-variable]
+ 3781 |         const uint64_t chrome_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailediddecdecb_route_doc_test.c:3780:24: warning: unused variable ‘page_unfailed_id_dec_count’ [-Wunused-variable]
+ 3780 |         const uint64_t page_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailediddecdecb_route_doc_test.c:3779:24: warning: unused variable ‘chrome_unfailed_id_count’ [-Wunused-variable]
+ 3779 |         const uint64_t chrome_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailediddecdecb_route_doc_test.c:3778:24: warning: unused variable ‘page_unfailed_id_count’ [-Wunused-variable]
+ 3778 |         const uint64_t page_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/unfailedidnatnatb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/unfailedidnatnatb_route_doc_test
+judges/multidoc/unfailedidnatnatb_route_doc_test.c: In function ‘main’:
+judges/multidoc/unfailedidnatnatb_route_doc_test.c:3790:24: warning: unused variable ‘chrome_unfailed_id_dec_dec_bytes’ [-Wunused-variable]
+ 3790 |         const uint64_t chrome_unfailed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatnatb_route_doc_test.c:3789:24: warning: unused variable ‘page_unfailed_id_dec_dec_bytes’ [-Wunused-variable]
+ 3789 |         const uint64_t page_unfailed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatnatb_route_doc_test.c:3788:24: warning: unused variable ‘chrome_unfailed_id_dec_nat_bytes’ [-Wunused-variable]
+ 3788 |         const uint64_t chrome_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatnatb_route_doc_test.c:3787:24: warning: unused variable ‘page_unfailed_id_dec_nat_bytes’ [-Wunused-variable]
+ 3787 |         const uint64_t page_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatnatb_route_doc_test.c:3786:24: warning: unused variable ‘chrome_unfailed_id_dec_count’ [-Wunused-variable]
+ 3786 |         const uint64_t chrome_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatnatb_route_doc_test.c:3785:24: warning: unused variable ‘page_unfailed_id_dec_count’ [-Wunused-variable]
+ 3785 |         const uint64_t page_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatnatb_route_doc_test.c:3784:24: warning: unused variable ‘chrome_unfailed_id_count’ [-Wunused-variable]
+ 3784 |         const uint64_t chrome_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatnatb_route_doc_test.c:3783:24: warning: unused variable ‘page_unfailed_id_count’ [-Wunused-variable]
+ 3783 |         const uint64_t page_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/unfailedidbothnatb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/unfailedidbothnatb_route_doc_test
+judges/multidoc/unfailedidbothnatb_route_doc_test.c: In function ‘main’:
+judges/multidoc/unfailedidbothnatb_route_doc_test.c:3804:24: warning: unused variable ‘chrome_unfailed_id_both_nat_bytes’ [-Wunused-variable]
+ 3804 |         const uint64_t chrome_unfailed_id_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHNAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothnatb_route_doc_test.c:3803:24: warning: unused variable ‘page_unfailed_id_both_nat_bytes’ [-Wunused-variable]
+ 3803 |         const uint64_t page_unfailed_id_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHNAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothnatb_route_doc_test.c:3800:24: warning: unused variable ‘chrome_unfailed_id_dec_dec_bytes’ [-Wunused-variable]
+ 3800 |         const uint64_t chrome_unfailed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothnatb_route_doc_test.c:3799:24: warning: unused variable ‘page_unfailed_id_dec_dec_bytes’ [-Wunused-variable]
+ 3799 |         const uint64_t page_unfailed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothnatb_route_doc_test.c:3798:24: warning: unused variable ‘chrome_unfailed_id_dec_nat_bytes’ [-Wunused-variable]
+ 3798 |         const uint64_t chrome_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothnatb_route_doc_test.c:3797:24: warning: unused variable ‘page_unfailed_id_dec_nat_bytes’ [-Wunused-variable]
+ 3797 |         const uint64_t page_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothnatb_route_doc_test.c:3796:24: warning: unused variable ‘chrome_unfailed_id_dec_count’ [-Wunused-variable]
+ 3796 |         const uint64_t chrome_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothnatb_route_doc_test.c:3795:24: warning: unused variable ‘page_unfailed_id_dec_count’ [-Wunused-variable]
+ 3795 |         const uint64_t page_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothnatb_route_doc_test.c:3794:24: warning: unused variable ‘chrome_unfailed_id_count’ [-Wunused-variable]
+ 3794 |         const uint64_t chrome_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothnatb_route_doc_test.c:3793:24: warning: unused variable ‘page_unfailed_id_count’ [-Wunused-variable]
+ 3793 |         const uint64_t page_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/unfailedidbothdecb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/unfailedidbothdecb_route_doc_test
+judges/multidoc/unfailedidbothdecb_route_doc_test.c: In function ‘main’:
+judges/multidoc/unfailedidbothdecb_route_doc_test.c:3805:24: warning: unused variable ‘chrome_unfailed_id_both_nat_bytes’ [-Wunused-variable]
+ 3805 |         const uint64_t chrome_unfailed_id_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHNAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothdecb_route_doc_test.c:3804:24: warning: unused variable ‘page_unfailed_id_both_nat_bytes’ [-Wunused-variable]
+ 3804 |         const uint64_t page_unfailed_id_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHNAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothdecb_route_doc_test.c:3803:24: warning: unused variable ‘chrome_unfailed_id_nat_nat_bytes’ [-Wunused-variable]
+ 3803 |         const uint64_t chrome_unfailed_id_nat_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATNAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothdecb_route_doc_test.c:3802:24: warning: unused variable ‘page_unfailed_id_nat_nat_bytes’ [-Wunused-variable]
+ 3802 |         const uint64_t page_unfailed_id_nat_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATNAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothdecb_route_doc_test.c:3801:24: warning: unused variable ‘chrome_unfailed_id_dec_dec_bytes’ [-Wunused-variable]
+ 3801 |         const uint64_t chrome_unfailed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothdecb_route_doc_test.c:3800:24: warning: unused variable ‘page_unfailed_id_dec_dec_bytes’ [-Wunused-variable]
+ 3800 |         const uint64_t page_unfailed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothdecb_route_doc_test.c:3799:24: warning: unused variable ‘chrome_unfailed_id_dec_nat_bytes’ [-Wunused-variable]
+ 3799 |         const uint64_t chrome_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothdecb_route_doc_test.c:3798:24: warning: unused variable ‘page_unfailed_id_dec_nat_bytes’ [-Wunused-variable]
+ 3798 |         const uint64_t page_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothdecb_route_doc_test.c:3797:24: warning: unused variable ‘chrome_unfailed_id_dec_count’ [-Wunused-variable]
+ 3797 |         const uint64_t chrome_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothdecb_route_doc_test.c:3796:24: warning: unused variable ‘page_unfailed_id_dec_count’ [-Wunused-variable]
+ 3796 |         const uint64_t page_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothdecb_route_doc_test.c:3795:24: warning: unused variable ‘chrome_unfailed_id_count’ [-Wunused-variable]
+ 3795 |         const uint64_t chrome_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothdecb_route_doc_test.c:3794:24: warning: unused variable ‘page_unfailed_id_count’ [-Wunused-variable]
+ 3794 |         const uint64_t page_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/unfailedidbothcntb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/unfailedidbothcntb_route_doc_test
+judges/multidoc/unfailedidbothcntb_route_doc_test.c: In function ‘main’:
+judges/multidoc/unfailedidbothcntb_route_doc_test.c:3824:24: warning: unused variable ‘chrome_unfailed_id_both_dec_bytes’ [-Wunused-variable]
+ 3824 |         const uint64_t chrome_unfailed_id_both_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHDEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothcntb_route_doc_test.c:3823:24: warning: unused variable ‘page_unfailed_id_both_dec_bytes’ [-Wunused-variable]
+ 3823 |         const uint64_t page_unfailed_id_both_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHDEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothcntb_route_doc_test.c:3822:24: warning: unused variable ‘chrome_unfailed_id_both_nat_bytes’ [-Wunused-variable]
+ 3822 |         const uint64_t chrome_unfailed_id_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHNAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothcntb_route_doc_test.c:3821:24: warning: unused variable ‘page_unfailed_id_both_nat_bytes’ [-Wunused-variable]
+ 3821 |         const uint64_t page_unfailed_id_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHNAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothcntb_route_doc_test.c:3820:24: warning: unused variable ‘chrome_unfailed_id_nat_nat_bytes’ [-Wunused-variable]
+ 3820 |         const uint64_t chrome_unfailed_id_nat_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATNAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothcntb_route_doc_test.c:3819:24: warning: unused variable ‘page_unfailed_id_nat_nat_bytes’ [-Wunused-variable]
+ 3819 |         const uint64_t page_unfailed_id_nat_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATNAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothcntb_route_doc_test.c:3818:24: warning: unused variable ‘chrome_unfailed_id_dec_dec_bytes’ [-Wunused-variable]
+ 3818 |         const uint64_t chrome_unfailed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothcntb_route_doc_test.c:3817:24: warning: unused variable ‘page_unfailed_id_dec_dec_bytes’ [-Wunused-variable]
+ 3817 |         const uint64_t page_unfailed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothcntb_route_doc_test.c:3816:24: warning: unused variable ‘chrome_unfailed_id_dec_nat_bytes’ [-Wunused-variable]
+ 3816 |         const uint64_t chrome_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothcntb_route_doc_test.c:3815:24: warning: unused variable ‘page_unfailed_id_dec_nat_bytes’ [-Wunused-variable]
+ 3815 |         const uint64_t page_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothcntb_route_doc_test.c:3814:24: warning: unused variable ‘chrome_unfailed_id_dec_count’ [-Wunused-variable]
+ 3814 |         const uint64_t chrome_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothcntb_route_doc_test.c:3813:24: warning: unused variable ‘page_unfailed_id_dec_count’ [-Wunused-variable]
+ 3813 |         const uint64_t page_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothcntb_route_doc_test.c:3812:24: warning: unused variable ‘chrome_unfailed_id_count’ [-Wunused-variable]
+ 3812 |         const uint64_t chrome_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidbothcntb_route_doc_test.c:3811:24: warning: unused variable ‘page_unfailed_id_count’ [-Wunused-variable]
+ 3811 |         const uint64_t page_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/unfailedidnatcnt_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/unfailedidnatcnt_route_doc_test
+judges/multidoc/unfailedidnatcnt_route_doc_test.c: In function ‘main’:
+judges/multidoc/unfailedidnatcnt_route_doc_test.c:3861:24: warning: unused variable ‘chrome_unfailed_id_nat_dec_bytes’ [-Wunused-variable]
+ 3861 |         const uint64_t chrome_unfailed_id_nat_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatcnt_route_doc_test.c:3860:24: warning: unused variable ‘page_unfailed_id_nat_dec_bytes’ [-Wunused-variable]
+ 3860 |         const uint64_t page_unfailed_id_nat_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatcnt_route_doc_test.c:3859:24: warning: unused variable ‘chrome_unfailed_id_both_count’ [-Wunused-variable]
+ 3859 |         const uint64_t chrome_unfailed_id_both_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTH_CNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatcnt_route_doc_test.c:3858:24: warning: unused variable ‘page_unfailed_id_both_count’ [-Wunused-variable]
+ 3858 |         const uint64_t page_unfailed_id_both_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTH_CNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatcnt_route_doc_test.c:3857:24: warning: unused variable ‘chrome_unfailed_id_both_dec_bytes’ [-Wunused-variable]
+ 3857 |         const uint64_t chrome_unfailed_id_both_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHDEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatcnt_route_doc_test.c:3856:24: warning: unused variable ‘page_unfailed_id_both_dec_bytes’ [-Wunused-variable]
+ 3856 |         const uint64_t page_unfailed_id_both_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHDEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatcnt_route_doc_test.c:3855:24: warning: unused variable ‘chrome_unfailed_id_both_nat_bytes’ [-Wunused-variable]
+ 3855 |         const uint64_t chrome_unfailed_id_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHNAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatcnt_route_doc_test.c:3854:24: warning: unused variable ‘page_unfailed_id_both_nat_bytes’ [-Wunused-variable]
+ 3854 |         const uint64_t page_unfailed_id_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHNAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatcnt_route_doc_test.c:3853:24: warning: unused variable ‘chrome_unfailed_id_nat_nat_bytes’ [-Wunused-variable]
+ 3853 |         const uint64_t chrome_unfailed_id_nat_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATNAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatcnt_route_doc_test.c:3852:24: warning: unused variable ‘page_unfailed_id_nat_nat_bytes’ [-Wunused-variable]
+ 3852 |         const uint64_t page_unfailed_id_nat_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATNAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatcnt_route_doc_test.c:3851:24: warning: unused variable ‘chrome_unfailed_id_dec_dec_bytes’ [-Wunused-variable]
+ 3851 |         const uint64_t chrome_unfailed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatcnt_route_doc_test.c:3850:24: warning: unused variable ‘page_unfailed_id_dec_dec_bytes’ [-Wunused-variable]
+ 3850 |         const uint64_t page_unfailed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatcnt_route_doc_test.c:3849:24: warning: unused variable ‘chrome_unfailed_id_dec_nat_bytes’ [-Wunused-variable]
+ 3849 |         const uint64_t chrome_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatcnt_route_doc_test.c:3848:24: warning: unused variable ‘page_unfailed_id_dec_nat_bytes’ [-Wunused-variable]
+ 3848 |         const uint64_t page_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatcnt_route_doc_test.c:3847:24: warning: unused variable ‘chrome_unfailed_id_dec_count’ [-Wunused-variable]
+ 3847 |         const uint64_t chrome_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatcnt_route_doc_test.c:3846:24: warning: unused variable ‘page_unfailed_id_dec_count’ [-Wunused-variable]
+ 3846 |         const uint64_t page_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatcnt_route_doc_test.c:3845:24: warning: unused variable ‘chrome_unfailed_id_count’ [-Wunused-variable]
+ 3845 |         const uint64_t chrome_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/unfailedidnatcnt_route_doc_test.c:3844:24: warning: unused variable ‘page_unfailed_id_count’ [-Wunused-variable]
+ 3844 |         const uint64_t page_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/totaldecnatb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/totaldecnatb_route_doc_test
+judges/multidoc/totaldecnatb_route_doc_test.c: In function ‘main’:
+judges/multidoc/totaldecnatb_route_doc_test.c:3817:24: warning: unused variable ‘chrome_unfailed_id_nat_dec_bytes’ [-Wunused-variable]
+ 3817 |         const uint64_t chrome_unfailed_id_nat_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecnatb_route_doc_test.c:3816:24: warning: unused variable ‘page_unfailed_id_nat_dec_bytes’ [-Wunused-variable]
+ 3816 |         const uint64_t page_unfailed_id_nat_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecnatb_route_doc_test.c:3815:24: warning: unused variable ‘chrome_unfailed_id_both_count’ [-Wunused-variable]
+ 3815 |         const uint64_t chrome_unfailed_id_both_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTH_CNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecnatb_route_doc_test.c:3814:24: warning: unused variable ‘page_unfailed_id_both_count’ [-Wunused-variable]
+ 3814 |         const uint64_t page_unfailed_id_both_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTH_CNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecnatb_route_doc_test.c:3813:24: warning: unused variable ‘chrome_unfailed_id_both_dec_bytes’ [-Wunused-variable]
+ 3813 |         const uint64_t chrome_unfailed_id_both_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHDEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecnatb_route_doc_test.c:3812:24: warning: unused variable ‘page_unfailed_id_both_dec_bytes’ [-Wunused-variable]
+ 3812 |         const uint64_t page_unfailed_id_both_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHDEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecnatb_route_doc_test.c:3811:24: warning: unused variable ‘chrome_unfailed_id_both_nat_bytes’ [-Wunused-variable]
+ 3811 |         const uint64_t chrome_unfailed_id_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHNAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecnatb_route_doc_test.c:3810:24: warning: unused variable ‘page_unfailed_id_both_nat_bytes’ [-Wunused-variable]
+ 3810 |         const uint64_t page_unfailed_id_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHNAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecnatb_route_doc_test.c:3809:24: warning: unused variable ‘chrome_unfailed_id_nat_nat_bytes’ [-Wunused-variable]
+ 3809 |         const uint64_t chrome_unfailed_id_nat_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATNAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecnatb_route_doc_test.c:3808:24: warning: unused variable ‘page_unfailed_id_nat_nat_bytes’ [-Wunused-variable]
+ 3808 |         const uint64_t page_unfailed_id_nat_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATNAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecnatb_route_doc_test.c:3807:24: warning: unused variable ‘chrome_unfailed_id_dec_dec_bytes’ [-Wunused-variable]
+ 3807 |         const uint64_t chrome_unfailed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecnatb_route_doc_test.c:3806:24: warning: unused variable ‘page_unfailed_id_dec_dec_bytes’ [-Wunused-variable]
+ 3806 |         const uint64_t page_unfailed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecnatb_route_doc_test.c:3805:24: warning: unused variable ‘chrome_unfailed_id_dec_nat_bytes’ [-Wunused-variable]
+ 3805 |         const uint64_t chrome_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecnatb_route_doc_test.c:3804:24: warning: unused variable ‘page_unfailed_id_dec_nat_bytes’ [-Wunused-variable]
+ 3804 |         const uint64_t page_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecnatb_route_doc_test.c:3803:24: warning: unused variable ‘chrome_unfailed_id_dec_count’ [-Wunused-variable]
+ 3803 |         const uint64_t chrome_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecnatb_route_doc_test.c:3802:24: warning: unused variable ‘page_unfailed_id_dec_count’ [-Wunused-variable]
+ 3802 |         const uint64_t page_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecnatb_route_doc_test.c:3801:24: warning: unused variable ‘chrome_unfailed_id_count’ [-Wunused-variable]
+ 3801 |         const uint64_t chrome_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecnatb_route_doc_test.c:3800:24: warning: unused variable ‘page_unfailed_id_count’ [-Wunused-variable]
+ 3800 |         const uint64_t page_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/totaldecdecb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/totaldecdecb_route_doc_test
+judges/multidoc/totaldecdecb_route_doc_test.c: In function ‘main’:
+judges/multidoc/totaldecdecb_route_doc_test.c:3827:24: warning: unused variable ‘chrome_unfailed_id_nat_dec_bytes’ [-Wunused-variable]
+ 3827 |         const uint64_t chrome_unfailed_id_nat_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecdecb_route_doc_test.c:3826:24: warning: unused variable ‘page_unfailed_id_nat_dec_bytes’ [-Wunused-variable]
+ 3826 |         const uint64_t page_unfailed_id_nat_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecdecb_route_doc_test.c:3825:24: warning: unused variable ‘chrome_unfailed_id_both_count’ [-Wunused-variable]
+ 3825 |         const uint64_t chrome_unfailed_id_both_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTH_CNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecdecb_route_doc_test.c:3824:24: warning: unused variable ‘page_unfailed_id_both_count’ [-Wunused-variable]
+ 3824 |         const uint64_t page_unfailed_id_both_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTH_CNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecdecb_route_doc_test.c:3823:24: warning: unused variable ‘chrome_unfailed_id_both_dec_bytes’ [-Wunused-variable]
+ 3823 |         const uint64_t chrome_unfailed_id_both_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHDEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecdecb_route_doc_test.c:3822:24: warning: unused variable ‘page_unfailed_id_both_dec_bytes’ [-Wunused-variable]
+ 3822 |         const uint64_t page_unfailed_id_both_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHDEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecdecb_route_doc_test.c:3821:24: warning: unused variable ‘chrome_unfailed_id_both_nat_bytes’ [-Wunused-variable]
+ 3821 |         const uint64_t chrome_unfailed_id_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHNAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecdecb_route_doc_test.c:3820:24: warning: unused variable ‘page_unfailed_id_both_nat_bytes’ [-Wunused-variable]
+ 3820 |         const uint64_t page_unfailed_id_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHNAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecdecb_route_doc_test.c:3819:24: warning: unused variable ‘chrome_unfailed_id_nat_nat_bytes’ [-Wunused-variable]
+ 3819 |         const uint64_t chrome_unfailed_id_nat_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATNAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecdecb_route_doc_test.c:3818:24: warning: unused variable ‘page_unfailed_id_nat_nat_bytes’ [-Wunused-variable]
+ 3818 |         const uint64_t page_unfailed_id_nat_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATNAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecdecb_route_doc_test.c:3817:24: warning: unused variable ‘chrome_unfailed_id_dec_dec_bytes’ [-Wunused-variable]
+ 3817 |         const uint64_t chrome_unfailed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecdecb_route_doc_test.c:3816:24: warning: unused variable ‘page_unfailed_id_dec_dec_bytes’ [-Wunused-variable]
+ 3816 |         const uint64_t page_unfailed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecdecb_route_doc_test.c:3815:24: warning: unused variable ‘chrome_unfailed_id_dec_nat_bytes’ [-Wunused-variable]
+ 3815 |         const uint64_t chrome_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecdecb_route_doc_test.c:3814:24: warning: unused variable ‘page_unfailed_id_dec_nat_bytes’ [-Wunused-variable]
+ 3814 |         const uint64_t page_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecdecb_route_doc_test.c:3813:24: warning: unused variable ‘chrome_unfailed_id_dec_count’ [-Wunused-variable]
+ 3813 |         const uint64_t chrome_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecdecb_route_doc_test.c:3812:24: warning: unused variable ‘page_unfailed_id_dec_count’ [-Wunused-variable]
+ 3812 |         const uint64_t page_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecdecb_route_doc_test.c:3811:24: warning: unused variable ‘chrome_unfailed_id_count’ [-Wunused-variable]
+ 3811 |         const uint64_t chrome_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totaldecdecb_route_doc_test.c:3810:24: warning: unused variable ‘page_unfailed_id_count’ [-Wunused-variable]
+ 3810 |         const uint64_t page_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/totalnatnatb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/totalnatnatb_route_doc_test
+judges/multidoc/totalnatnatb_route_doc_test.c: In function ‘main’:
+judges/multidoc/totalnatnatb_route_doc_test.c:3844:24: warning: unused variable ‘chrome_unfailed_id_nat_dec_bytes’ [-Wunused-variable]
+ 3844 |         const uint64_t chrome_unfailed_id_nat_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatnatb_route_doc_test.c:3843:24: warning: unused variable ‘page_unfailed_id_nat_dec_bytes’ [-Wunused-variable]
+ 3843 |         const uint64_t page_unfailed_id_nat_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatnatb_route_doc_test.c:3842:24: warning: unused variable ‘chrome_unfailed_id_both_count’ [-Wunused-variable]
+ 3842 |         const uint64_t chrome_unfailed_id_both_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTH_CNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatnatb_route_doc_test.c:3841:24: warning: unused variable ‘page_unfailed_id_both_count’ [-Wunused-variable]
+ 3841 |         const uint64_t page_unfailed_id_both_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTH_CNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatnatb_route_doc_test.c:3840:24: warning: unused variable ‘chrome_unfailed_id_both_dec_bytes’ [-Wunused-variable]
+ 3840 |         const uint64_t chrome_unfailed_id_both_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHDEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatnatb_route_doc_test.c:3839:24: warning: unused variable ‘page_unfailed_id_both_dec_bytes’ [-Wunused-variable]
+ 3839 |         const uint64_t page_unfailed_id_both_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHDEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatnatb_route_doc_test.c:3838:24: warning: unused variable ‘chrome_unfailed_id_both_nat_bytes’ [-Wunused-variable]
+ 3838 |         const uint64_t chrome_unfailed_id_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHNAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatnatb_route_doc_test.c:3837:24: warning: unused variable ‘page_unfailed_id_both_nat_bytes’ [-Wunused-variable]
+ 3837 |         const uint64_t page_unfailed_id_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHNAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatnatb_route_doc_test.c:3836:24: warning: unused variable ‘chrome_unfailed_id_nat_nat_bytes’ [-Wunused-variable]
+ 3836 |         const uint64_t chrome_unfailed_id_nat_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATNAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatnatb_route_doc_test.c:3835:24: warning: unused variable ‘page_unfailed_id_nat_nat_bytes’ [-Wunused-variable]
+ 3835 |         const uint64_t page_unfailed_id_nat_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATNAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatnatb_route_doc_test.c:3834:24: warning: unused variable ‘chrome_unfailed_id_dec_dec_bytes’ [-Wunused-variable]
+ 3834 |         const uint64_t chrome_unfailed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatnatb_route_doc_test.c:3833:24: warning: unused variable ‘page_unfailed_id_dec_dec_bytes’ [-Wunused-variable]
+ 3833 |         const uint64_t page_unfailed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatnatb_route_doc_test.c:3832:24: warning: unused variable ‘chrome_unfailed_id_dec_nat_bytes’ [-Wunused-variable]
+ 3832 |         const uint64_t chrome_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatnatb_route_doc_test.c:3831:24: warning: unused variable ‘page_unfailed_id_dec_nat_bytes’ [-Wunused-variable]
+ 3831 |         const uint64_t page_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatnatb_route_doc_test.c:3830:24: warning: unused variable ‘chrome_unfailed_id_dec_count’ [-Wunused-variable]
+ 3830 |         const uint64_t chrome_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatnatb_route_doc_test.c:3829:24: warning: unused variable ‘page_unfailed_id_dec_count’ [-Wunused-variable]
+ 3829 |         const uint64_t page_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatnatb_route_doc_test.c:3828:24: warning: unused variable ‘chrome_unfailed_id_count’ [-Wunused-variable]
+ 3828 |         const uint64_t chrome_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatnatb_route_doc_test.c:3827:24: warning: unused variable ‘page_unfailed_id_count’ [-Wunused-variable]
+ 3827 |         const uint64_t page_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/totalnatdecb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/totalnatdecb_route_doc_test
+judges/multidoc/totalnatdecb_route_doc_test.c: In function ‘main’:
+judges/multidoc/totalnatdecb_route_doc_test.c:3857:24: warning: unused variable ‘chrome_unfailed_id_nat_dec_bytes’ [-Wunused-variable]
+ 3857 |         const uint64_t chrome_unfailed_id_nat_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatdecb_route_doc_test.c:3856:24: warning: unused variable ‘page_unfailed_id_nat_dec_bytes’ [-Wunused-variable]
+ 3856 |         const uint64_t page_unfailed_id_nat_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatdecb_route_doc_test.c:3855:24: warning: unused variable ‘chrome_unfailed_id_both_count’ [-Wunused-variable]
+ 3855 |         const uint64_t chrome_unfailed_id_both_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTH_CNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatdecb_route_doc_test.c:3854:24: warning: unused variable ‘page_unfailed_id_both_count’ [-Wunused-variable]
+ 3854 |         const uint64_t page_unfailed_id_both_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTH_CNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatdecb_route_doc_test.c:3853:24: warning: unused variable ‘chrome_unfailed_id_both_dec_bytes’ [-Wunused-variable]
+ 3853 |         const uint64_t chrome_unfailed_id_both_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHDEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatdecb_route_doc_test.c:3852:24: warning: unused variable ‘page_unfailed_id_both_dec_bytes’ [-Wunused-variable]
+ 3852 |         const uint64_t page_unfailed_id_both_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHDEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatdecb_route_doc_test.c:3851:24: warning: unused variable ‘chrome_unfailed_id_both_nat_bytes’ [-Wunused-variable]
+ 3851 |         const uint64_t chrome_unfailed_id_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHNAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatdecb_route_doc_test.c:3850:24: warning: unused variable ‘page_unfailed_id_both_nat_bytes’ [-Wunused-variable]
+ 3850 |         const uint64_t page_unfailed_id_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHNAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatdecb_route_doc_test.c:3849:24: warning: unused variable ‘chrome_unfailed_id_nat_nat_bytes’ [-Wunused-variable]
+ 3849 |         const uint64_t chrome_unfailed_id_nat_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATNAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatdecb_route_doc_test.c:3848:24: warning: unused variable ‘page_unfailed_id_nat_nat_bytes’ [-Wunused-variable]
+ 3848 |         const uint64_t page_unfailed_id_nat_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATNAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatdecb_route_doc_test.c:3847:24: warning: unused variable ‘chrome_unfailed_id_dec_dec_bytes’ [-Wunused-variable]
+ 3847 |         const uint64_t chrome_unfailed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatdecb_route_doc_test.c:3846:24: warning: unused variable ‘page_unfailed_id_dec_dec_bytes’ [-Wunused-variable]
+ 3846 |         const uint64_t page_unfailed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatdecb_route_doc_test.c:3845:24: warning: unused variable ‘chrome_unfailed_id_dec_nat_bytes’ [-Wunused-variable]
+ 3845 |         const uint64_t chrome_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatdecb_route_doc_test.c:3844:24: warning: unused variable ‘page_unfailed_id_dec_nat_bytes’ [-Wunused-variable]
+ 3844 |         const uint64_t page_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatdecb_route_doc_test.c:3843:24: warning: unused variable ‘chrome_unfailed_id_dec_count’ [-Wunused-variable]
+ 3843 |         const uint64_t chrome_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatdecb_route_doc_test.c:3842:24: warning: unused variable ‘page_unfailed_id_dec_count’ [-Wunused-variable]
+ 3842 |         const uint64_t page_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatdecb_route_doc_test.c:3841:24: warning: unused variable ‘chrome_unfailed_id_count’ [-Wunused-variable]
+ 3841 |         const uint64_t chrome_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalnatdecb_route_doc_test.c:3840:24: warning: unused variable ‘page_unfailed_id_count’ [-Wunused-variable]
+ 3840 |         const uint64_t page_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/totalimgcntb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/totalimgcntb_route_doc_test
+judges/multidoc/totalimgcntb_route_doc_test.c: In function ‘main’:
+judges/multidoc/totalimgcntb_route_doc_test.c:3841:24: warning: unused variable ‘chrome_unfailed_id_nat_dec_bytes’ [-Wunused-variable]
+ 3841 |         const uint64_t chrome_unfailed_id_nat_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalimgcntb_route_doc_test.c:3840:24: warning: unused variable ‘page_unfailed_id_nat_dec_bytes’ [-Wunused-variable]
+ 3840 |         const uint64_t page_unfailed_id_nat_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalimgcntb_route_doc_test.c:3839:24: warning: unused variable ‘chrome_unfailed_id_both_count’ [-Wunused-variable]
+ 3839 |         const uint64_t chrome_unfailed_id_both_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTH_CNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalimgcntb_route_doc_test.c:3838:24: warning: unused variable ‘page_unfailed_id_both_count’ [-Wunused-variable]
+ 3838 |         const uint64_t page_unfailed_id_both_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTH_CNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalimgcntb_route_doc_test.c:3837:24: warning: unused variable ‘chrome_unfailed_id_both_dec_bytes’ [-Wunused-variable]
+ 3837 |         const uint64_t chrome_unfailed_id_both_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHDEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalimgcntb_route_doc_test.c:3836:24: warning: unused variable ‘page_unfailed_id_both_dec_bytes’ [-Wunused-variable]
+ 3836 |         const uint64_t page_unfailed_id_both_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHDEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalimgcntb_route_doc_test.c:3835:24: warning: unused variable ‘chrome_unfailed_id_both_nat_bytes’ [-Wunused-variable]
+ 3835 |         const uint64_t chrome_unfailed_id_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHNAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalimgcntb_route_doc_test.c:3834:24: warning: unused variable ‘page_unfailed_id_both_nat_bytes’ [-Wunused-variable]
+ 3834 |         const uint64_t page_unfailed_id_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHNAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalimgcntb_route_doc_test.c:3833:24: warning: unused variable ‘chrome_unfailed_id_nat_nat_bytes’ [-Wunused-variable]
+ 3833 |         const uint64_t chrome_unfailed_id_nat_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATNAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalimgcntb_route_doc_test.c:3832:24: warning: unused variable ‘page_unfailed_id_nat_nat_bytes’ [-Wunused-variable]
+ 3832 |         const uint64_t page_unfailed_id_nat_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATNAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalimgcntb_route_doc_test.c:3831:24: warning: unused variable ‘chrome_unfailed_id_dec_dec_bytes’ [-Wunused-variable]
+ 3831 |         const uint64_t chrome_unfailed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalimgcntb_route_doc_test.c:3830:24: warning: unused variable ‘page_unfailed_id_dec_dec_bytes’ [-Wunused-variable]
+ 3830 |         const uint64_t page_unfailed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalimgcntb_route_doc_test.c:3829:24: warning: unused variable ‘chrome_unfailed_id_dec_nat_bytes’ [-Wunused-variable]
+ 3829 |         const uint64_t chrome_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalimgcntb_route_doc_test.c:3828:24: warning: unused variable ‘page_unfailed_id_dec_nat_bytes’ [-Wunused-variable]
+ 3828 |         const uint64_t page_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalimgcntb_route_doc_test.c:3827:24: warning: unused variable ‘chrome_unfailed_id_dec_count’ [-Wunused-variable]
+ 3827 |         const uint64_t chrome_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalimgcntb_route_doc_test.c:3826:24: warning: unused variable ‘page_unfailed_id_dec_count’ [-Wunused-variable]
+ 3826 |         const uint64_t page_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalimgcntb_route_doc_test.c:3825:24: warning: unused variable ‘chrome_unfailed_id_count’ [-Wunused-variable]
+ 3825 |         const uint64_t chrome_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/totalimgcntb_route_doc_test.c:3824:24: warning: unused variable ‘page_unfailed_id_count’ [-Wunused-variable]
+ 3824 |         const uint64_t page_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/idnatcntb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/idnatcntb_route_doc_test
+judges/multidoc/idnatcntb_route_doc_test.c: In function ‘main’:
+judges/multidoc/idnatcntb_route_doc_test.c:3846:24: warning: unused variable ‘chrome_unfailed_id_nat_dec_bytes’ [-Wunused-variable]
+ 3846 |         const uint64_t chrome_unfailed_id_nat_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatcntb_route_doc_test.c:3845:24: warning: unused variable ‘page_unfailed_id_nat_dec_bytes’ [-Wunused-variable]
+ 3845 |         const uint64_t page_unfailed_id_nat_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatcntb_route_doc_test.c:3844:24: warning: unused variable ‘chrome_unfailed_id_both_count’ [-Wunused-variable]
+ 3844 |         const uint64_t chrome_unfailed_id_both_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTH_CNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatcntb_route_doc_test.c:3843:24: warning: unused variable ‘page_unfailed_id_both_count’ [-Wunused-variable]
+ 3843 |         const uint64_t page_unfailed_id_both_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTH_CNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatcntb_route_doc_test.c:3842:24: warning: unused variable ‘chrome_unfailed_id_both_dec_bytes’ [-Wunused-variable]
+ 3842 |         const uint64_t chrome_unfailed_id_both_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHDEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatcntb_route_doc_test.c:3841:24: warning: unused variable ‘page_unfailed_id_both_dec_bytes’ [-Wunused-variable]
+ 3841 |         const uint64_t page_unfailed_id_both_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHDEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatcntb_route_doc_test.c:3840:24: warning: unused variable ‘chrome_unfailed_id_both_nat_bytes’ [-Wunused-variable]
+ 3840 |         const uint64_t chrome_unfailed_id_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHNAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatcntb_route_doc_test.c:3839:24: warning: unused variable ‘page_unfailed_id_both_nat_bytes’ [-Wunused-variable]
+ 3839 |         const uint64_t page_unfailed_id_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHNAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatcntb_route_doc_test.c:3838:24: warning: unused variable ‘chrome_unfailed_id_nat_nat_bytes’ [-Wunused-variable]
+ 3838 |         const uint64_t chrome_unfailed_id_nat_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATNAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatcntb_route_doc_test.c:3837:24: warning: unused variable ‘page_unfailed_id_nat_nat_bytes’ [-Wunused-variable]
+ 3837 |         const uint64_t page_unfailed_id_nat_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATNAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatcntb_route_doc_test.c:3836:24: warning: unused variable ‘chrome_unfailed_id_dec_dec_bytes’ [-Wunused-variable]
+ 3836 |         const uint64_t chrome_unfailed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatcntb_route_doc_test.c:3835:24: warning: unused variable ‘page_unfailed_id_dec_dec_bytes’ [-Wunused-variable]
+ 3835 |         const uint64_t page_unfailed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatcntb_route_doc_test.c:3834:24: warning: unused variable ‘chrome_unfailed_id_dec_nat_bytes’ [-Wunused-variable]
+ 3834 |         const uint64_t chrome_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatcntb_route_doc_test.c:3833:24: warning: unused variable ‘page_unfailed_id_dec_nat_bytes’ [-Wunused-variable]
+ 3833 |         const uint64_t page_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatcntb_route_doc_test.c:3832:24: warning: unused variable ‘chrome_unfailed_id_dec_count’ [-Wunused-variable]
+ 3832 |         const uint64_t chrome_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatcntb_route_doc_test.c:3831:24: warning: unused variable ‘page_unfailed_id_dec_count’ [-Wunused-variable]
+ 3831 |         const uint64_t page_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatcntb_route_doc_test.c:3830:24: warning: unused variable ‘chrome_unfailed_id_count’ [-Wunused-variable]
+ 3830 |         const uint64_t chrome_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatcntb_route_doc_test.c:3829:24: warning: unused variable ‘page_unfailed_id_count’ [-Wunused-variable]
+ 3829 |         const uint64_t page_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/idnatb2_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/idnatb2_route_doc_test
+judges/multidoc/idnatb2_route_doc_test.c: In function ‘main’:
+judges/multidoc/idnatb2_route_doc_test.c:3851:24: warning: unused variable ‘chrome_unfailed_id_nat_dec_bytes’ [-Wunused-variable]
+ 3851 |         const uint64_t chrome_unfailed_id_nat_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb2_route_doc_test.c:3850:24: warning: unused variable ‘page_unfailed_id_nat_dec_bytes’ [-Wunused-variable]
+ 3850 |         const uint64_t page_unfailed_id_nat_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb2_route_doc_test.c:3849:24: warning: unused variable ‘chrome_unfailed_id_both_count’ [-Wunused-variable]
+ 3849 |         const uint64_t chrome_unfailed_id_both_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTH_CNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb2_route_doc_test.c:3848:24: warning: unused variable ‘page_unfailed_id_both_count’ [-Wunused-variable]
+ 3848 |         const uint64_t page_unfailed_id_both_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTH_CNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb2_route_doc_test.c:3847:24: warning: unused variable ‘chrome_unfailed_id_both_dec_bytes’ [-Wunused-variable]
+ 3847 |         const uint64_t chrome_unfailed_id_both_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHDEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb2_route_doc_test.c:3846:24: warning: unused variable ‘page_unfailed_id_both_dec_bytes’ [-Wunused-variable]
+ 3846 |         const uint64_t page_unfailed_id_both_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHDEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb2_route_doc_test.c:3845:24: warning: unused variable ‘chrome_unfailed_id_both_nat_bytes’ [-Wunused-variable]
+ 3845 |         const uint64_t chrome_unfailed_id_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHNAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb2_route_doc_test.c:3844:24: warning: unused variable ‘page_unfailed_id_both_nat_bytes’ [-Wunused-variable]
+ 3844 |         const uint64_t page_unfailed_id_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHNAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb2_route_doc_test.c:3843:24: warning: unused variable ‘chrome_unfailed_id_nat_nat_bytes’ [-Wunused-variable]
+ 3843 |         const uint64_t chrome_unfailed_id_nat_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATNAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb2_route_doc_test.c:3842:24: warning: unused variable ‘page_unfailed_id_nat_nat_bytes’ [-Wunused-variable]
+ 3842 |         const uint64_t page_unfailed_id_nat_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATNAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb2_route_doc_test.c:3841:24: warning: unused variable ‘chrome_unfailed_id_dec_dec_bytes’ [-Wunused-variable]
+ 3841 |         const uint64_t chrome_unfailed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb2_route_doc_test.c:3840:24: warning: unused variable ‘page_unfailed_id_dec_dec_bytes’ [-Wunused-variable]
+ 3840 |         const uint64_t page_unfailed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb2_route_doc_test.c:3839:24: warning: unused variable ‘chrome_unfailed_id_dec_nat_bytes’ [-Wunused-variable]
+ 3839 |         const uint64_t chrome_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb2_route_doc_test.c:3838:24: warning: unused variable ‘page_unfailed_id_dec_nat_bytes’ [-Wunused-variable]
+ 3838 |         const uint64_t page_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb2_route_doc_test.c:3837:24: warning: unused variable ‘chrome_unfailed_id_dec_count’ [-Wunused-variable]
+ 3837 |         const uint64_t chrome_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb2_route_doc_test.c:3836:24: warning: unused variable ‘page_unfailed_id_dec_count’ [-Wunused-variable]
+ 3836 |         const uint64_t page_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb2_route_doc_test.c:3835:24: warning: unused variable ‘chrome_unfailed_id_count’ [-Wunused-variable]
+ 3835 |         const uint64_t chrome_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb2_route_doc_test.c:3834:24: warning: unused variable ‘page_unfailed_id_count’ [-Wunused-variable]
+ 3834 |         const uint64_t page_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/idnatb3_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/idnatb3_route_doc_test
+judges/multidoc/idnatb3_route_doc_test.c: In function ‘main’:
+judges/multidoc/idnatb3_route_doc_test.c:3857:24: warning: unused variable ‘chrome_unfailed_id_nat_dec_bytes’ [-Wunused-variable]
+ 3857 |         const uint64_t chrome_unfailed_id_nat_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb3_route_doc_test.c:3856:24: warning: unused variable ‘page_unfailed_id_nat_dec_bytes’ [-Wunused-variable]
+ 3856 |         const uint64_t page_unfailed_id_nat_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATDEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb3_route_doc_test.c:3855:24: warning: unused variable ‘chrome_unfailed_id_both_count’ [-Wunused-variable]
+ 3855 |         const uint64_t chrome_unfailed_id_both_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTH_CNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb3_route_doc_test.c:3854:24: warning: unused variable ‘page_unfailed_id_both_count’ [-Wunused-variable]
+ 3854 |         const uint64_t page_unfailed_id_both_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTH_CNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb3_route_doc_test.c:3853:24: warning: unused variable ‘chrome_unfailed_id_both_dec_bytes’ [-Wunused-variable]
+ 3853 |         const uint64_t chrome_unfailed_id_both_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHDEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb3_route_doc_test.c:3852:24: warning: unused variable ‘page_unfailed_id_both_dec_bytes’ [-Wunused-variable]
+ 3852 |         const uint64_t page_unfailed_id_both_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHDEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb3_route_doc_test.c:3851:24: warning: unused variable ‘chrome_unfailed_id_both_nat_bytes’ [-Wunused-variable]
+ 3851 |         const uint64_t chrome_unfailed_id_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHNAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb3_route_doc_test.c:3850:24: warning: unused variable ‘page_unfailed_id_both_nat_bytes’ [-Wunused-variable]
+ 3850 |         const uint64_t page_unfailed_id_both_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDBOTHNAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb3_route_doc_test.c:3849:24: warning: unused variable ‘chrome_unfailed_id_nat_nat_bytes’ [-Wunused-variable]
+ 3849 |         const uint64_t chrome_unfailed_id_nat_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATNAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb3_route_doc_test.c:3848:24: warning: unused variable ‘page_unfailed_id_nat_nat_bytes’ [-Wunused-variable]
+ 3848 |         const uint64_t page_unfailed_id_nat_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDNATNAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb3_route_doc_test.c:3847:24: warning: unused variable ‘chrome_unfailed_id_dec_dec_bytes’ [-Wunused-variable]
+ 3847 |         const uint64_t chrome_unfailed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb3_route_doc_test.c:3846:24: warning: unused variable ‘page_unfailed_id_dec_dec_bytes’ [-Wunused-variable]
+ 3846 |         const uint64_t page_unfailed_id_dec_dec_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_DEC_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb3_route_doc_test.c:3845:24: warning: unused variable ‘chrome_unfailed_id_dec_nat_bytes’ [-Wunused-variable]
+ 3845 |         const uint64_t chrome_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb3_route_doc_test.c:3844:24: warning: unused variable ‘page_unfailed_id_dec_nat_bytes’ [-Wunused-variable]
+ 3844 |         const uint64_t page_unfailed_id_dec_nat_bytes = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDEC_NAT_BYTES, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb3_route_doc_test.c:3843:24: warning: unused variable ‘chrome_unfailed_id_dec_count’ [-Wunused-variable]
+ 3843 |         const uint64_t chrome_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb3_route_doc_test.c:3842:24: warning: unused variable ‘page_unfailed_id_dec_count’ [-Wunused-variable]
+ 3842 |         const uint64_t page_unfailed_id_dec_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDDECCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb3_route_doc_test.c:3841:24: warning: unused variable ‘chrome_unfailed_id_count’ [-Wunused-variable]
+ 3841 |         const uint64_t chrome_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_CHROME, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/idnatb3_route_doc_test.c:3840:24: warning: unused variable ‘page_unfailed_id_count’ [-Wunused-variable]
+ 3840 |         const uint64_t page_unfailed_id_count = hokka_doc_state_op(DOC_IMAGE_UNFAILED_IDCNT_COUNT, DOC_PAGE, 0, 0, 0);
+      |                        ^~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/bgimgcnt_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/bgimgcnt_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/bgnatb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/bgnatb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/bgdecb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/bgdecb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/ownimgcnt_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/ownimgcnt_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/ownnatb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/ownnatb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/owndecb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/owndecb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/bgdecc_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/bgdecc_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/bgdecnat_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/bgdecnat_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/bgdecdec_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/bgdecdec_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/owndecc_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/owndecc_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/owndecnat_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/owndecnat_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/owndecdec_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/owndecdec_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/bgnatc_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/bgnatc_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/ownnatc_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/ownnatc_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/ownnatb2_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/ownnatb2_route_doc_test
+judges/multidoc/ownnatb2_route_doc_test.c:211:17: warning: ‘bg_nat_nat_bytes_scan’ defined but not used [-Wunused-function]
+  211 | static uint64_t bg_nat_nat_bytes_scan(uint32_t doc_id) {
+      |                 ^~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/ownnatdecb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/ownnatdecb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/bgbothdb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/bgbothdb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/ownbothc_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/ownbothc_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/ownbothnb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/ownbothnb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/ownbothdb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/ownbothdb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/fbgbothc_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/fbgbothc_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/fbgbothdb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/fbgbothdb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/fownbothc_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/fownbothc_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/fownbothnb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/fownbothnb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/fownbothdb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/fownbothdb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/uownbothc_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/uownbothc_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/uownbothnb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/uownbothnb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/uownbothdb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/uownbothdb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/ubgbothc_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/ubgbothc_route_doc_test
+judges/multidoc/ubgbothc_route_doc_test.c:255:17: warning: ‘failed_owned_both_cnt_scan’ defined but not used [-Wunused-function]
+  255 | static uint64_t failed_owned_both_cnt_scan(uint32_t doc_id) {
+      |                 ^~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/ubgbothc_route_doc_test.c:236:17: warning: ‘unfailed_owned_both_cnt_scan’ defined but not used [-Wunused-function]
+  236 | static uint64_t unfailed_owned_both_cnt_scan(uint32_t doc_id) {
+      |                 ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/ubgbothdb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/ubgbothdb_route_doc_test
+judges/multidoc/ubgbothdb_route_doc_test.c:277:17: warning: ‘failed_owned_both_cnt_scan’ defined but not used [-Wunused-function]
+  277 | static uint64_t failed_owned_both_cnt_scan(uint32_t doc_id) {
+      |                 ^~~~~~~~~~~~~~~~~~~~~~~~~~
+judges/multidoc/ubgbothdb_route_doc_test.c:258:17: warning: ‘unfailed_owned_both_cnt_scan’ defined but not used [-Wunused-function]
+  258 | static uint64_t unfailed_owned_both_cnt_scan(uint32_t doc_id) {
+      |                 ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/ubgidbothdb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/ubgidbothdb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/uownidbothc_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/uownidbothc_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/uownidbothdb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/uownidbothdb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/fbgbothidb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/fbgbothidb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/fownbothidnb_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/fownbothidnb_route_doc_test
+gcc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/core_snapshot.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/core_snapshot
+gcc -O1 -g -Wall -Wextra -DHOKKA_WITH_V8 -Ibuild -Ihost -Icore judges/multidoc/v8_forged_handle_test.c build/libhokka_v8.a build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lcurl -lstdc++ -lpthread -ldl -lm -o build/v8_forged_handle_test
+./build/two_docs_test fixtures/welcome.html
+chrome cycles: private 5280 KiB after 20, 5280 KiB after 200 (growth 0 KiB)
+two_docs (#206) PASS: page 142 items, chrome 7 items, isolation and close verified
+./build/scene_doc_id_test fixtures/welcome.html
+scene_doc_id (#206) PASS: page items doc_id 0, chrome items doc_id 1
+./build/ledger_doc_bytes_test fixtures/welcome.html
+ledger_doc_bytes (#206) PASS: page=39781 chrome=2608 bytes, close returns 0
+./build/node_doc_id_test fixtures/welcome.html
+node_doc_id (#206) PASS: page nodes/attrs doc 0, chrome nodes/attrs doc 1, selection-independent
+./build/sem_doc_id_test fixtures/welcome.html
+sem_doc_id (#206) PASS: page semantic nodes doc_id 0, chrome semantic nodes doc_id 1
+./build/node_info_doc_test fixtures/welcome.html
+node_info_doc (#206) PASS: node_info resolves in the handle's owning document, selection-independent
+./build/node_read_doc_test fixtures/welcome.html
+node_read_doc (#206) PASS: node reads resolve in the handle's owning document, selection-independent
+./build/node_write_doc_test fixtures/welcome.html
+node_write_doc (#206) PASS: node writes resolve in the handle's owning document, selection-independent
+./build/handle_route_doc_test fixtures/welcome.html
+handle_route_doc (#206) PASS: create_element, listener_add and semantic refs resolve in the handle's document
+./build/dispatch_route_doc_test fixtures/welcome.html
+dispatch_route_doc (#206) PASS: dispatch begin/next/end and listener_remove resolve in the owning document
+./build/dispatch_teardown_doc_test fixtures/welcome.html
+dispatch_teardown_doc (#206) PASS: dispatch teardown resolves in the frame's document
+./build/doc_query_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/doc_state_route_doc_test fixtures/welcome.html
+INFO timings legacy page html=698.551758 css=26.273438 layout=97.516602
+RESULT PASS
+./build/pointer_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/doc_lifecycle_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/scene_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/residue_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/stage_timings_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/content_height_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/root_mint_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/create_node2_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/append_css_width_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/image_full_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/viewport_height_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/image_dims_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/viewport_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/root_font_size_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/doc_mode_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/preferred_dark_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/semantic_epoch_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/budget_bytes_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/sandbox_limits_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/doc_meta_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/doc_charset_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/canvas_bg_node_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/hover_node_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/focused_node_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/selection_active_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/hover_rules_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/dirty_flags_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/selection_endpoint_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/trampoline_counters_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/dispatch_counters_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/collection_counts_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/storage_lengths_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/secondary_lengths_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/transient_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/doc_meta_stamps_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/doc_residue_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/listener_record_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/frame_record_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/image_record_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/css_rule_record_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/doctype_record_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/attr_record_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/attr_pool_record_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/css_var_window_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/dispatch_path_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/slot_record_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/free_slot_value_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/image_src_range_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/atom_bucket_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/semantic_record_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/style_record_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/node_record_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/tab_record_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/css_rule_text_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/doctype_text_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/style_text_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/attr_text_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/remaining_slice_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/semantic_text_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/varsub_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/decoded_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/stress_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/outbuf_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/semarena_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/textbuf_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/cssbuf_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/gridbuf_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/atombuf_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/scriptflags_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/viewportwidth_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/ledger_docs_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/attrdirected_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/semcount_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/ledgercore_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/tabgpu_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/decimg_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/failimg_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/faildec_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/failnat_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/bothimg_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/bothdec_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/bothnat_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/bothdecg_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/fimgid_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/fdecid_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/fbdec_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/fnatb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/fnatc_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/fnatd_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/fnate_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/fnatf_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/adonatb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/adodedb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/fbothc_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/fbothn_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/fbothd_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/fdecnat_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/fdecdec_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/fnatdec_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/fiddecnat_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/fiddecdec_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/fidnatdec_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/fnatnatb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/fidnatnatb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/imgidcnt_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/idnatb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/iddecb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/iddecc_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/iddecnat_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/iddecdec_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/totalnatb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/totaldecb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/totaldecc_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/totalnatc_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/totalbothc_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/totalbothb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/totalbothd_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/unfailedc_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/unfailednb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/unfaileddecb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/unfaileddecc_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/unfailednatc_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/unfailedbothc_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/unfailedbothnb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/unfailedbothdb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/unfaileddecnatb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/unfaileddecdedb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/unfailednatdecb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/unfailednatnatb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/unfailedidnatb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/unfailediddecb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/unfailedidcnt_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/unfailediddec_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/unfailediddecdecb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/unfailedidnatnatb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/unfailedidbothnatb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/unfailedidbothdecb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/unfailedidbothcntb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/unfailedidnatdecb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/unfailedidnatcnt_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/totaldecnatb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/totaldecdecb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/totalnatnatb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/totalnatdecb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/totalimgcntb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/idnatcntb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/idnatb2_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/idnatb3_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/bgimgcnt_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/bgnatb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/bgdecb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/ownimgcnt_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/ownnatb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/owndecb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/bgdecc_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/bgdecnat_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/bgdecdec_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/owndecc_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/owndecnat_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/owndecdec_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/bgnatc_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/ownnatc_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/ownnatb2_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/ownnatdecb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/bgbothc_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/bgbothnb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/bgbothdb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/ownbothc_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/ownbothnb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/ownbothdb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/fbgbothc_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/fbgbothnb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/fbgbothdb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/fownbothc_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/fownbothnb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/fownbothdb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/uownbothc_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/uownbothnb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/uownbothdb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/ubgbothc_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/ubgbothnb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/ubgbothdb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/unfailedbgidbothc_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/ubgidbothnb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/ubgidbothdb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/uownidbothc_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/uownidbothnb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/uownidbothdb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/fbgbothidc_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/fbgbothidnb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/fbgbothidb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/fownbothidc_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/fownbothidnb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/fownbothidb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/bgidbothc_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/bgidbothnb_route_doc_test fixtures/welcome.html
+RESULT PASS
+./build/core_snapshot fixtures/welcome.html
+welcome.html dom=afd8f0618564a522 scene=4ca1509b333d7406 sem=efd68a939062bed7 n=142
+./build/v8_forged_handle_test
+[{"level":"info","message":"PROBE own alive=1 tag=p text=page-own-text","source":"inline-script-1","line":1,"col":53,"null_origin_expr":"","stack":""},{"level":"info","message":"PROBE forged scan done","source":"inline-script-1","line":1,"col":1299,"null_origin_expr":"","stack":""}][{"level":"info","message":"PROBE chrome own tag=input val=chrome-secret-value text=chrome-tab-text","source":"inline-script-1","line":1,"col":49,"null_origin_expr":"","stack":""}][{"level":"info","message":"PROBE own alive=1 tag=p text=page-own-text","source":"inline-script-1","line":1,"col":53,"null_origin_expr":"","stack":""},{"level":"info","message":"PROBE forged scan done","source":"inline-script-1","line":1,"col":1299,"null_origin_expr":"","stack":""}][{"level":"info","message":"PROBE chrome own tag=input val=chrome-secret-value text=chrome-tab-text","source":"inline-script-1","line":1,"col":49,"null_origin_expr":"","stack":""}]v8_forged_handle (#206/#19) PASS: page JS forged chrome handles read empty and write nothing
+multidoc exit=0

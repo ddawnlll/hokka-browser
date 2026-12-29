@@ -15233,3 +15233,86 @@ WPT url (--hokka-only) 912/915, 3 failed, 0 crashed/timed_out
 v8-judge PASS in this worktree this run (all V0 judges
 passed).
 #206 stays OPEN.
+
+
+## Batch 215 — background img_id+both-gated natural bytes (op 337)
+
+Op 337 sums nat_w*nat_h*4 over records with dom_dense==NONE_U32 AND
+img_id!=0 AND nat_w/nat_h AND dec_w/dec_h nonzero, with NO failed
+term — the natural-bytes twin of background_id_both_image_count
+op 336 (batch 214) on the charge, exactly as
+background_both_natural_image_bytes op 307 twins
+background_both_image_count op 306 (batch 184) on the charge and
+this sum twins op 307 on the img_id term; it also twins
+unfailed_background_id_both_natural_image_bytes op 325 (batch 203)
+and failed_background_id_both_natural_image_bytes op 331
+(batch 209) on the failed gate, continuing the plain background
+img_id+both family on the both gate (count op 336; natural op 337;
+decoded charge follows). This sum partitions op 307's img_id slice
+with op 325 and op 331 on every stamp (pinned 0==0+0 fresh, 0==0+0
+at the owned adopted stamp, 0==0+0 with the owned record itself
+stamp-failed at img 9, 0==0+0 with the background record failed at
+img 0 — the img_id gate drops it here while op 307 still weighs it
+at 36 and op 313 weighs it at 36 — 36==36+0 with the background
+record adopted not-failed at img 77 — 0==0+0 with the background
+record adopted not-failed at img 0 — the img_id gate drops it here
+while op 322 still weighs it at 36 — 36==0+36 with the background
+record failed at img 77 — 0==0+0 with the background record failed
+at img 0 again — 0==0+0 with the background record at dec_w 0 /
+dec_h 0 / nat_w 0 / nat_h 0 — 0==0+0 at the owned zero-dims stamps
+— 0==0+0 with the second owned record stamp-failed at img 7 beside
+the surviving failed owned record — 72==0+72 in chrome with the
+background record failed at img 5 beside the failed owned record —
+72==72+0 in chrome with the background record adopted not-failed at
+img 5). The sum also sits inside op 307 on every stamp (pinned
+36<=36 at the background-adopted stamps, 0<=36 at the background
+img_id-0 stamps, 72<=72 in chrome).
+Probe-derived (derive-batch215.py from probe-batch211 per-record
+words, 70 stamp/doc rows 0 MISMATCH; op307 computed from the same
+per-record words, the probe log carrying no op307 column): fresh
+page 3 records (idx0/idx1 owned dom_dense 11/12, idx2 ownerless
+NONE_U32), chrome 2 records (idx0 owned 11, idx1 ownerless);
+op 337 answers 0 (fallback) pre-fix and would answer 36 page at
+the background adopted/failed img77 stamps / 72 chrome at the
+background img5 stamps / 0 on the pinned stamps; companion ops
+pinned per record (112-118) and in aggregate (306/307/309/310/311/
+312/313/314/315/316/317/318/319/320/321/322/323/324/325/326/327/
+328/329/330/331/332/333/334/335/336, 227/228/229/231, 275/276/277,
+253/254/255, 261/263, 232/233/234, 211, 288/289/290, 291); reset
+answers 0 with op 118 at-length 0 (never NONE_U32); reload
+re-registers the records unstamped at load. Fresh cores with the
+bg337 titles: page 1589 / chrome 1494 (measured for bg336 titles;
+same-length titles, re-verified by the judge's fresh-core pins).
+Note: the fix is built on RED `bee3f1e`. Op 337 continues the plain
+background img_id+both family on the both gate (natural bytes
+op 337) — this sum partitioning op 307's img_id slice with op 325
+and op 331 and sitting inside op 307. The judge is the new
+`bgidbothnb` binary and Makefile rule (batch 214 fixture pattern,
+transposed from the count to the natural charge) —
+`make multidoc-test` wiring included in the RED commit.
+Judge-leg corrections in the fix commit (none needed beyond
+the RED-commit core pins: fresh cores 1589/1494 carried over from
+the bg336 titles, same length). Ops 0-336 untouched. No `__hk_*`
+prim (#19, grep-verified: 0 matches for hokka_doc_state_op in
+host/js_prims.c).
+Wired into multidoc-test via the new rule (RED judge
+bee3f1e).
+
+Verified (Linux, base bee3f1e RED): RED pre-fix
+RESULT FAIL exit 1 (9 legs + RESULT, judges-batch215a-red.log);
+bgidbothnb RESULT PASS (targeted);
+multidoc-test PASS (198 RESULT PASS legs incl.
+bgidbothnb + core_snapshot, 0 FAIL);
+prior family re-runs PASS (bgidbothc/fownbothidb/
+fbgbothidnb/ubgidbothnb/bgbothnb/ubgbothnb/fbgbothnb/
+bgbothc/fbgbothidc/fownbothidc/unfailedbgidbothc/
+uownidbothnb — 12 binaries, plus the full multidoc suite);
+page-click exit 0; form-input ALL PASS;
+pointer-selection RESULT: all checks passed;
+citations PASS (2601 verified);
+regression_gate --help exit 0 + --self-test PASS;
+WPT url (--hokka-only) 912/915, 3 failed, 0 crashed/timed_out
+(identical to batch214; execution_summary equal).
+v8-judge PASS in this worktree this run (all V0 judges
+passed).
+#206 stays OPEN.
