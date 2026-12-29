@@ -1,0 +1,11 @@
+FAIL page idx2 bg failed img0 nat9x1 dec2x3: op 296 page 24 (failed record still weighs here), op 281 pinned 268, partition 24+244==268
+FAIL page idx1 restamped img0: op 296 page 24 still (img_id stamps move nothing here), partition 24+244==268
+FAIL page idx2 bg adopted img77 not-failed: op 296 page 24 still (adopted bg record still weighs here), partition 24+244==268
+FAIL page idx2 bg failed img0 nat0x1 dec2x3: op 296 page 24 (NO nat terms gate this sum; op 295/op 289 fall to 0 beside it, op 294 holds at 1), partition 24+244==268
+FAIL page idx2 bg restored nat9x1 dec2x3: op 296 page 24 still, op 295/op 289 pinned 36
+FAIL chrome idx0 failed img11 nat4x4 dec2x6 + idx1 bg not-failed img0 nat6x3 dec2x1: op 296 chrome 8 / page 24 still, partition 8+48==56 chrome / 24+244==268 page
+FAIL chrome stamps: op 251 pinned 2, op 118 NONE_U32 on chrome idx1 still
+FAIL out-of-range stamp moves nothing; op 296 ignores arg1/arg2/arg_bytes (24/8); unknown doc answers 0
+FAIL page reset: op 296 page 0 (records cleared outright), chrome 8 still; closed-document op 118 answers 0 not NONE_U32
+FAIL page reload: op 296 page 0 restored (bg record re-registered unstamped at load), partition 0+0==0
+RESULT FAIL
