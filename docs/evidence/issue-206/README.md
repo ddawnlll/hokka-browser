@@ -15563,3 +15563,24 @@ Evidence: raw/judges-batch225{,a-red}.log, -bgiddecb.log PASS,
 -page-click/form-input/pointer PASS, -citations.log (2671),
 -rg-help/-rg-selftest.log PASS, -wpt.log (url 912/915, identical to batch
 224 except duration), -v8-judge.log PASS (all V0).
+
+## Batch 226 — failed background img_id-gated count (op 348, #206)
+
+Op 348 counts failed background (dom_dense==NONE_U32) records with img_id!=0,
+NO dims term — the failed twin of background_id_image_count op 345 (batch 223)
+on the failed term, exactly as failed_background_id_both_image_count op 330
+(batch 208) twins unfailed_background_id_both_image_count op 324 on the failed
+term. Partitions op 345 (op345 == unfailed scan + op348; 0 fresh, 0 at the
+owned stamps, 0 with the background record failed at img 0 while op 312 counts
+1, 1==1+0 at bg adopted img77, 1==0+1 at bg failed img77, 0 at bg-img0
+dec/nat zero-dims stamps, 1==0+1 in chrome failed img5, 1==1+0 in chrome
+adopted img5) and sits inside op 345 (1<=1, 0<=1) and op 288 (1<=1, 0<=1).
+Probe-derived from probe-batch211 per-record words
+(derive-batch226-failedcount.py; 70 rows 0 bad; op345 computed from same
+words, op288/op330 columns cross-checked). fixgen-batch226.py reproduces the
+core diff. #206 stays OPEN.
+Evidence: raw/judges-batch226{,a-red}.log, -fbgidcnt.log PASS,
+-multidoc.log (209 RESULT PASS, exit 0), -family.log (40 PASS),
+-page-click/form-input/pointer PASS, -citations.log (2678),
+-rg-help/-rg-selftest.log PASS, -wpt.log (url 912/915, identical to batch
+225 except duration), -v8-judge.log PASS (all V0).
