@@ -808,7 +808,7 @@ int main(int argc, char **argv) {
               "page idx1 owned failed restored4 nat5x5 dec3x7: op 340 page 900 still, op 253 pinned 3, partition 900==800+100");
         stamp_image(DOC_PAGE, 0, 1, 7, 20, 10, 5, 8);
         check(hokka_doc_state_op(DOC_IMAGE_OWNED_ID_BOTH_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 900 &&
-              hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_BOTH_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 2 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_BOTH_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 900 &&
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_BOTH_NAT_BYTES, DOC_PAGE, 0, 0, 0) <=
                   hokka_doc_state_op(DOC_IMAGE_OWNED_BOTH_NAT_BYTES, DOC_PAGE, 0, 0, 0) &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_BOTH_COUNT, DOC_PAGE, 0, 0, 0) == 2 &&
@@ -872,12 +872,12 @@ int main(int argc, char **argv) {
         stamp_image(DOC_CHROME, 1, 1, 5, 6, 3, 2, 1);
         check(hokka_doc_state_op(DOC_IMAGE_OWNED_ID_BOTH_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 64 &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_BOTH_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 64 &&
-              hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_BOTH_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 1 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_BOTH_COUNT, DOC_CHROME, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_BOTH_NAT_BYTES, DOC_CHROME, 0, 0, 0) <=
                   hokka_doc_state_op(DOC_IMAGE_OWNED_BOTH_NAT_BYTES, DOC_CHROME, 0, 0, 0) &&
               hokka_doc_state_op(DOC_IMAGE_OWNED_ID_BOTH_NAT_BYTES, DOC_PAGE, 0, 0, 0) == 900 &&
               hokka_doc_state_op(DOC_IMAGE_IMG_ID, DOC_CHROME, 1, 0, 0) == 5 &&
-              hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_BOTH_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 1 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_BOTH_COUNT, DOC_CHROME, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_BG_BOTH_COUNT, DOC_CHROME, 0, 0, 0) == 1 &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_BG_BOTH_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 72 &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_BG_BOTH_DEC_BYTES, DOC_CHROME, 0, 0, 0) == 8 &&
@@ -929,7 +929,7 @@ int main(int argc, char **argv) {
         stamp_image(DOC_CHROME, 1, 0, 5, 6, 3, 2, 1);
         check(hokka_doc_state_op(DOC_IMAGE_OWNED_ID_BOTH_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 64 &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_BG_ID_BOTH_DEC_BYTES, DOC_CHROME, 0, 0, 0) == 0 &&
-              hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_BOTH_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 1 &&
+              hokka_doc_state_op(DOC_IMAGE_FAILED_OWNED_ID_BOTH_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 64 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_BG_ID_BOTH_DEC_BYTES, DOC_CHROME, 0, 0, 0) == 8 &&
               hokka_doc_state_op(DOC_IMAGE_UNFAILED_BG_ID_BOTH_NAT_BYTES, DOC_CHROME, 0, 0, 0) == 72 &&
               hokka_doc_state_op(DOC_IMAGE_FAILED_BOTH_DEC_BYTES, DOC_CHROME, 0, 0, 0) == 48 &&
