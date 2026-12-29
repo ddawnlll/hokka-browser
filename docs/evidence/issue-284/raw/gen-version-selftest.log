@@ -1,0 +1,19 @@
+[PASS] gen-version self-test: plain release version accepted
+[PASS] gen-version self-test: development suffix accepted
+[PASS] gen-version self-test: dotted suffix accepted
+[PASS] gen-version self-test: matching release tag accepted
+[PASS] gen-version self-test: mismatched release tag rejected
+[PASS] gen-version self-test: tag without v prefix rejected
+[PASS] gen-version self-test: missing file rejected
+[PASS] gen-version self-test: empty file rejected
+[PASS] gen-version self-test: blank lines only rejected
+[PASS] gen-version self-test: two version lines rejected
+[PASS] gen-version self-test: two-component version rejected
+[PASS] gen-version self-test: four-component version rejected
+[PASS] gen-version self-test: leading zero component rejected
+[PASS] gen-version self-test: oversize component rejected
+[PASS] gen-version self-test: empty suffix rejected
+[PASS] gen-version self-test: trailing dot suffix rejected
+[PASS] gen-version self-test: non-numeric version rejected
+[PASS] gen-version self-test: surrounding whitespace tolerated
+[PASS] GEN-VERSION SELF-TEST: 18 expectations enforced

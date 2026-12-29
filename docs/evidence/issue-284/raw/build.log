@@ -1,0 +1,310 @@
+Using Goose: C:\Users\lgtm\Documents\src\hokka-browser\.toolchain\goose-v2026.5\goose-v2026.5-windows-x64\goose.exe
+Verified 4 pinned wgpu-native files in C:\Users\lgtm\Documents\src\hokka-browser\dependencies\wgpu_native
+Initializing MSVC x64 from C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat ...
+Version: 0.10.0-dev (build 562)
+C:\Users\lgtm\Documents\src\hokka-browser\src\app.goose:1131: warning: redundant `as u64`: a u8 converts to u64 implicitly here
+    if op == 0 { return n.kind as u64; }
+                        ^~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\app.goose:1137: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    if op == 6 { return n.attr_count as u64; }
+                        ^~~~~~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\app.goose:1255: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+        while cur != NONE_U32 && (cur as i64) < eng.nodes.len && hops < 8192 {
+                                  ^~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\app.goose:1321: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+        while cur4 != NONE_U32 && (cur4 as i64) < eng.nodes.len && hops4 < 8192 {
+                                   ^~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/html/forms.goose:81: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard dense != NONE_U32 && (dense as i64) < eng.nodes.len else { return false; }
+                                ^~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/html/forms.goose:100: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard dense != NONE_U32 && (dense as i64) < eng.nodes.len else { return false; }
+                                ^~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/html/forms.goose:108: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard dense != NONE_U32 && (dense as i64) < eng.nodes.len else { return false; }
+                                ^~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/html/forms.goose:123: warning: redundant `as i64`: a u8 converts to i64 implicitly here
+        val = val * 10 + ((s[i] - 48) as i64);
+                           ^~~~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/html/forms.goose:141: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard dense != NONE_U32 && (dense as i64) < eng.nodes.len else { return false; }
+                                ^~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/html/forms.goose:202: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+        while (i as i64) < eng.nodes.len {
+               ^~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/html/forms.goose:220: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    while (j as i64) < eng.nodes.len {
+           ^~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/html/forms.goose:274: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+                while cur != NONE_U32 && (cur as i64) < eng.nodes.len && hops < 128 {
+                                          ^~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/html/forms.goose:318: warning: redundant `as i64`: order.len is already i64
+        if next_idx >= (order.len as i64) { next_idx = 0; }
+                        ^~~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/html/forms.goose:321: warning: redundant `as i64`: order.len is already i64
+        if next_idx < 0 { next_idx = (order.len as i64) - 1; }
+                                      ^~~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/html/forms.goose:493: warning: redundant `as u32`: va.val_len is already u32
+    if (va.val_len as u32) >= FORM_MAX_VALUE { return ""; }
+        ^~~~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/html/forms.goose:579: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (dense as i64) < eng.nodes.len else { return; }
+           ^~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/html/forms.goose:624: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    while cur != NONE_U32 && (cur as i64) < eng.nodes.len && hops < 128 {
+                              ^~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/document/lifecycle.goose:192: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+            b += ((im.nat_w as u64) * (im.nat_h as u64)) * 4;
+                                       ^~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/semantics/tree.goose:187: warning: redundant `as i64`: (i * 4) is already i64
+        let k = (i * 4) as i64;
+                 ^~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/layout/engine.goose:659: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            nat_w = im.nat_w as f32;
+                    ^~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/layout/engine.goose:660: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            nat_h = im.nat_h as f32;
+                    ^~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/layout/engine.goose:661: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            dec_w = im.dec_w as f32;
+                    ^~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/layout/engine.goose:662: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            dec_h = im.dec_h as f32;
+                    ^~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/layout/engine.goose:696: warning: redundant `as f32`: an i64 converts to f32 implicitly here
+        first_x = px - ((px / iw) as i64) as f32 * iw;
+                         ^~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/layout/engine.goose:700: warning: redundant `as f32`: an i64 converts to f32 implicitly here
+        first_y = py - ((py / ih) as i64) as f32 * ih;
+                         ^~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/layout/engine.goose:744: warning: redundant `as f32`: a u8 converts to f32 implicitly here
+            v = v * 10.0 + ((c - 48) as f32);
+                             ^~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/layout/engine.goose:958: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+                if da.val_len > 0 && (da.val_off as i64) < eng.text_buf.len {
+                                      ^~~~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/layout/engine.goose:960: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+                    hokka_svg_path(eng.text_buf[da.val_off as i64], da.val_len as i64, ox, oy, sx, sy, paint.fill, eo);
+                                                                    ^~~~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/layout/engine.goose:963: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+                    hokka_svg_stroke(eng.text_buf[da.val_off as i64], da.val_len as i64, ox, oy, sx, sy,
+                                                                      ^~~~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/layout/engine.goose:1049: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            nat_w = eng.images[k].nat_w as f32;
+                    ^~~~~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/layout/engine.goose:1050: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+            nat_h = eng.images[k].nat_h as f32;
+                    ^~~~~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/layout/engine.goose:1110: warning: redundant `as f32`: a u32 converts to f32 implicitly here
+    if (n as f32) < capped { n + 1 } else { n }
+        ^~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/layout/engine.goose:1162: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    ((tw as u64) << 32) | (th as u64)
+                           ^~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/layout/engine.goose:1400: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+                var cp: u32 = b0 as u32;
+                              ^~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/layout/engine.goose:1402: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+                    cp = ((b0 & 0x1F) as u32 << 6) | ((eng.text_buf[wend + 1] & 0x3F) as u32);
+                                                       ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/layout/engine.goose:1405: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+                    cp = ((b0 & 0x0F) as u32 << 12) | ((eng.text_buf[wend + 1] & 0x3F) as u32 << 6) | ((eng.text_buf[wend + 2] & 0x3F) as u32);
+                                                                                                        ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/layout/engine.goose:1408: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+                    cp = ((b0 & 0x07) as u32 << 18) | ((eng.text_buf[wend + 1] & 0x3F) as u32 << 12) | ((eng.text_buf[wend + 2] & 0x3F) as u32 << 6) | ((eng.text_buf[wend + 3] & 0x3F) as u32);
+                                                                                                                                                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/layout/engine.goose:1920: warning: redundant `as i64`: (eng.frame_defs.len - nd) is already i64
+    let def_start = (eng.frame_defs.len - nd) as i64;
+                     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/layout/engine.goose:2027: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    let value = css_trim_ws(eng.text_buf[start..start + (attribute.val_len as i64)]);
+                                                         ^~~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/layout/engine.goose:2037: warning: redundant `as i64`: a u8 converts to i64 implicitly here
+        span = span * 10 + ((value[index] - '0') as i64);
+                             ^~~~~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/layout/engine.goose:2151: warning: redundant `as f32`: an i64 converts to f32 implicitly here
+                let extra = (preferred - width) / (span as f32);
+                                                   ^~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/layout/engine.goose:2468: warning: redundant `as i64`: a u16 converts to i64 implicitly here
+            col_cnt = cnt as i64;
+                      ^~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/layout/engine.goose:2476: warning: redundant `as i64`: a u16 converts to i64 implicitly here
+        if ok && cnt > 0 { explicit_rows = cnt as i64; }
+                                           ^~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/layout/engine.goose:2656: warning: redundant `as f32`: an i64 converts to f32 implicitly here
+    var used_col_w: f32 = if col_cnt > 1 { st.gap * ((col_cnt - 1) as f32) } else { 0.0 };
+                                                      ^~~~~~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/layout/engine.goose:3186: warning: redundant `as f32`: an i64 converts to f32 implicitly here
+                let each = free_h / (auto_cnt as f32);
+                                     ^~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/layout/engine.goose:3663: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+                    while node != NONE_U32 && (node as i64) < eng.nodes.len && hops < 128 {
+                                               ^~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/css/cascade.goose:65: warning: redundant `as f32`: a u8 converts to f32 implicitly here
+        val = val * 10.0 + ((t[i] - 48) as f32);
+                             ^~~~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/css/cascade.goose:72: warning: redundant `as f32`: a u8 converts to f32 implicitly here
+            val += ((t[i] - 48) as f32) * frac;
+                     ^~~~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/css/cascade.goose:397: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    (1 as u64 << 32) | (argb_val as u64)
+                        ^~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/css/cascade.goose:708: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return (1 as u64 << 32) | (c as u64);
+                                   ^~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/css/cascade.goose:712: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+        return (1 as u64 << 32) | (c as u64);
+                                   ^~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/css/cascade.goose:2062: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+                while cur != NONE_U32 && (cur as i64) < eng.nodes.len && hops < 128 {
+                                          ^~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/css/cascade.goose:2541: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+        h = (h ^ (c as u32)) * 16777619;
+                  ^~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/css/cascade.goose:2871: warning: redundant `as i64`: eng.css_layers.len is already i64
+            var rev_l = (eng.css_layers.len as i64) - 1;
+                         ^~~~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/css/cascade.goose:2875: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+                    if rule.pseudo != 0 || (rule.layer_order as i64) != rev_l { continue; }
+                                            ^~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/css/cascade.goose:2906: warning: redundant `as i64`: a u8 converts to i64 implicitly here
+                if (eng.css_rules[matched[m]].pseudo as i64) == pk { has_p = true; break; }
+                    ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/css/cascade.goose:2930: warning: redundant `as i64`: a u8 converts to i64 implicitly here
+                if (rule.pseudo as i64) != pk { continue; }
+                    ^~~~~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/css/cascade.goose:2936: warning: redundant `as i64`: a u8 converts to i64 implicitly here
+                if (rule.pseudo as i64) != pk { continue; }
+                    ^~~~~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/html/parser.goose:266: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+                            if c >= 48 && c <= 57 { cp = cp * 16 + ((c - 48) as u32); }
+                                                                     ^~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/html/parser.goose:267: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+                            else if c >= 97 && c <= 102 { cp = cp * 16 + ((c - 87) as u32); }
+                                                                           ^~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/html/parser.goose:268: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+                            else if c >= 65 && c <= 70 { cp = cp * 16 + ((c - 55) as u32); }
+                                                                          ^~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/html/parser.goose:274: warning: redundant `as u32`: a u8 converts to u32 implicitly here
+                            if c >= 48 && c <= 57 { cp = cp * 10 + ((c - 48) as u32); }
+                                                                     ^~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/events/dispatch.goose:72: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    while cur != NONE_U32 && (cur as i64) < eng.nodes.len && hops < 4096 {
+                              ^~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/dom/tree.goose:39: warning: redundant `as u64`: a u32 converts to u64 implicitly here
+    ((tagged as u64) << 32) | (slot_id as u64)
+                               ^~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/dom/tree.goose:53: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (sid as i64) < eng.slots.len else { return NONE_U32; }
+           ^~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/dom/tree.goose:57: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    if s.dense == NONE_U32 || (s.dense as i64) >= eng.nodes.len { return NONE_U32; }
+                               ^~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/dom/tree.goose:64: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (dense as i64) < eng.nodes.len else { return 0; }
+           ^~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/dom/tree.goose:66: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (sid as i64) < eng.slots.len else { return 0; }
+           ^~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/dom/tree.goose:112: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (parent as i64) < eng.nodes.len && (child as i64) < eng.nodes.len else { return; }
+           ^~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/dom/tree.goose:112: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (parent as i64) < eng.nodes.len && (child as i64) < eng.nodes.len else { return; }
+                                              ^~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/dom/tree.goose:176: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (dense as i64) < eng.nodes.len else { return false; }
+           ^~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/dom/tree.goose:203: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (dense as i64) < eng.nodes.len else { return false; }
+           ^~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/dom/tree.goose:210: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    if (sid as i64) < eng.slots.len {
+        ^~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/dom/tree.goose:275: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+        if (dst as i64) != i {
+            ^~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/dom/tree.goose:294: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+        if (sid as i64) < eng.slots.len && eng.slots[sid as i64].alive {
+            ^~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/dom/tree.goose:298: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    if eng.doc_root != NONE_U32 && (eng.doc_root as i64) < remap.len {
+                                    ^~~~~~~~~~~~~~~~~~~
+C:\Users\lgtm\Documents\src\hokka-browser\src\engine/dom/tree.goose:461: warning: redundant `as i64`: a u32 converts to i64 implicitly here
+    guard (dense as i64) < eng.nodes.len else { return Attr { .. }; }
+           ^~~~~~~~~~~~
+decode.c
+encode.c
+encoding.c
+multi_res.c
+range_res.c
+res.c
+single_res.c
+shs.c
+lexbor_str_compat.c
+lexbor_bridge.c
+hokka_core.c
+shaper.c
+shaper_win.cpp
+decoder.c
+localization.c
+image_win.cpp
+Verified prebuilt V8 archive: C:\Users\lgtm\Documents\src\hokka-browser\.toolchain\v8-v136.0.0\rusty_v8_release_x86_64-pc-windows-msvc.lib.gz
+Using RUSTY_V8_ARCHIVE: C:\Users\lgtm\Documents\src\hokka-browser\.toolchain\v8-v136.0.0\rusty_v8_release_x86_64-pc-windows-msvc.lib.gz
+   Compiling ada-url v4.0.0
+   Compiling v8 v136.0.0
+   Compiling hokka-v8-host v0.2.0 (C:\Users\lgtm\Documents\src\hokka-browser\src\services\javascript\v8_host)
+    Finished `release` profile [optimized] target(s) in 8.39s
+broker.c
+scene_painter.c
+page_pointer.c
+core.c
+ui.c
+host.c
+page_menu.c
+settings.c
+l10n_detect_win.cpp
+backend.c
+wgpu_present.c
+ui_document.c
+ui_shell.c
+html_view.c
+browser_uia.cpp
+input_win.c
+shell_input.c
+devtools_win.cpp
+wgpu_renderer.cpp
+gpu_host.cpp
+gpu_canvas_ring.cpp
+hokka_ui.cpp
+main.cpp
+   Creating library C:\Users\lgtm\Documents\src\hokka-browser\build\Hokka.lib and object C:\Users\lgtm\Documents\src\hokka-browser\build\Hokka.exp
+LINK : warning LNK4098: defaultlib 'MSVCRT' conflicts with use of other libs; use /NODEFAULTLIB:library
+LINK : warning LNK4217: symbol 'free' defined in 'libucrt.lib(free.obj)' is imported by 'hokka_v8.lib(517fdb665e668216-primitives.o)' in function 'hk_js_encode_query'
+LINK : warning LNK4217: symbol 'malloc' defined in 'libucrt.lib(malloc.obj)' is imported by 'hokka_v8.lib(517fdb665e668216-primitives.o)' in function 'hk_js_encode_query'
+browser_ui_test.c
+browser_ui (#197) PASS: strip 36.6 px, 4 allowlisted commands, hokka: refused, ledger 9195 bytes
+memory_panel_test.c
+memory_panel (#198) PASS: native strings/numbers match, open 0.740 ms, close 0.188 ms, growth 288 KiB over 200 cycles, unchanged refresh 0.0001 ms, 40 chrome nodes closed
+devtools_html_test.c
+devtools_html (#201) PASS: Konsol markup 17843 bytes, escaped page text, no commands, load 3.72 ms, 20 images stable over reloads, slowest panel 27298 bytes / 3.95 ms
+shell_frame_test.c
+shell_frame (#148) PASS: Windows geometry and palette, Linux and macOS frames load and route
+two_docs_test.c
+chrome cycles: private 3372 KiB after 20, 3372 KiB after 200 (growth 0 KiB)
+two_docs (#206) PASS: page 100 items, chrome 7 items, isolation and close verified
+input_trace_win_test.c
+input_trace (win32) PASS: 35 lines match C:\Users\lgtm\Documents\src\hokka-browser\tests\judges\input_trace\script.golden
+--- Running Hokka.exe smoke-check ---
+Hokka Win32 smoke-check PASS: title="Hokka v0.7.3 — Developer Preview" nodes=220 scene=100 semantic=53 content_h=2399.9
+Hokka Win32 integrated V8 DOM smoke-check PASS: js_engine=v8 working_set_kib=24724
+--- Running Hokka.exe --no-js smoke-check ---
+Hokka Win32 smoke-check PASS: title="Hokka v0.7.3 — Developer Preview" nodes=220 scene=100 semantic=53 content_h=2399.9
+Hokka Win32 --no-js smoke-check PASS: js_engine=none working_set_kib=15976
+c8b8fdd53c106c30355adf000a29175826e74919f4f8bde64941ad43b59958f8  Hokka-v0.10.0-dev-windows-x64.zip
+
+[32;1mName                             [0m[32;1m   Length[0m
+[32;1m----                             [0m [32;1m  ------[0m
+Hokka-v0.10.0-dev-windows-x64.zip 13688921
+Hokka.exe                         31806976
+

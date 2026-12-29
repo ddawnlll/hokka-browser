@@ -1,0 +1,26 @@
+EXCEPTION [G2] src/base/character_encoding/decoding.goose imports engine.document.types (engine) — decoding resolves the document charset type; removal: move the charset type into base during the F6 engine move; chain: .../app.goose -> .../base/character_encoding/decoding.goose -> .../engine/document/types.goose
+EXCEPTION [G2] src/base/localization/bridge.goose imports engine.document.types (engine) — the localization bridge identifies documents by engine doc types; removal: pass only opaque doc_id values once F6 lands; chain: .../app.goose -> .../base/localization/bridge.goose -> .../engine/document/types.goose
+EXCEPTION [G2] src/base/url.goose imports engine.document.types (engine) — URL resolution still depends on document types; removal: split pure URL parsing (base) from document glue (engine) in F6; chain: .../app.goose -> .../base/url.goose -> .../engine/document/types.goose
+EXCEPTION [G2] src/base/url.goose imports engine.dom.tree (engine) — URL resolution still walks document tree types; removal: split pure URL parsing (base) from tree glue (engine) in F6; chain: .../app.goose -> .../base/url.goose -> .../engine/dom/tree.goose
+EXCEPTION [C1] src/base/localization/settings.c (base) includes windows.h (guarded) — settings persistence uses the Win32 registry under _WIN32 with a portable fallback; removal: move settings persistence behind the platform adapter in F6
+EXCEPTION [C1] src/engine/images/decoder.c (engine) includes CoreGraphics/CoreGraphics.h (guarded) — macOS ImageIO/CoreGraphics decode backend under __APPLE__; Windows uses image_win.cpp (WIC); removal: move the OS image backend behind the platform adapter in F6
+EXCEPTION [C1] src/engine/images/decoder.c (engine) includes ImageIO/ImageIO.h (guarded) — macOS ImageIO/CoreGraphics decode backend under __APPLE__; Windows uses image_win.cpp (WIC); removal: move the OS image backend behind the platform adapter in F6
+EXCEPTION [C1] src/engine/images/decoder.c (engine) includes Foundation/Foundation.h (guarded) — macOS ImageIO/CoreGraphics decode backend under __APPLE__; Windows uses image_win.cpp (WIC); removal: move the OS image backend behind the platform adapter in F6
+EXCEPTION [C1] src/engine/images/decoder.c (engine) includes AppKit/AppKit.h (guarded) — macOS ImageIO/CoreGraphics decode backend under __APPLE__; Windows uses image_win.cpp (WIC); removal: move the OS image backend behind the platform adapter in F6
+EXCEPTION [C1] src/engine/text/shaper.c (engine) includes CoreFoundation/CoreFoundation.h (guarded) — macOS CoreFoundation is part of the __APPLE__ CoreText backend (excluded on _WIN32); removal: move the macOS text backend behind the platform adapter in F6
+EXCEPTION [C1] src/engine/text/shaper.c (engine) includes CoreGraphics/CoreGraphics.h (guarded) — macOS CoreText shaping backend compiled only under __APPLE__ (excluded on _WIN32); Linux uses HarfBuzz/FreeType and Windows uses shaper_win.cpp; removal: move the macOS text backend behind the platform adapter in F6
+EXCEPTION [C1] src/engine/text/shaper.c (engine) includes CoreText/CoreText.h (guarded) — macOS CoreText shaping backend compiled only under __APPLE__ (excluded on _WIN32); Linux uses HarfBuzz/FreeType and Windows uses shaper_win.cpp; removal: move the macOS text backend behind the platform adapter in F6
+EXCEPTION [C1] src/engine/text/shaper.h (engine) includes CoreText/CoreText.h (guarded) — shared macOS CoreText resolver declaration for the __APPLE__ backend; removal: move the macOS text backend behind the platform adapter in F6
+BOUNDARIES: 13 documented exception(s), 0 violation(s)
+[PASS] MODULE BOUNDARIES: no unexcepted forbidden edges
+[PASS] boundaries self-test: engine Goose importing platform module rejected
+[PASS] boundaries self-test: engine C including windows.h unguarded rejected
+[PASS] boundaries self-test: guarded engine platform include without exception rejected
+[PASS] boundaries self-test: base Goose importing engine module rejected
+[PASS] boundaries self-test: indirect GPU link into semantic target rejected
+[PASS] boundaries self-test: valid platform adapter accepted
+[PASS] boundaries self-test: engine C importing windows.h via #import rejected
+[PASS] boundaries self-test: exception lookalike module engine.document.types_evil rejected
+[PASS] boundaries self-test: second same-line Goose platform import rejected
+[PASS] boundaries self-test: unclassified new directory rejected
+[PASS] BOUNDARIES SELF-TEST: 10 expectations enforced
