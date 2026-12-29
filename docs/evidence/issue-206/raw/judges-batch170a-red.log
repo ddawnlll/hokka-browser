@@ -1,0 +1,14 @@
+FAIL page idx0 owned adopted img7 nat20x10 dec5x8: op 292 page 800, op 249 pinned 800, op 250 pinned 160, op 257 pinned 800, partition 800+0==800
+FAIL page idx1 owned failed img9 nat5x5 dec3x7: op 292 page 900 (failed owned record still weighs here), op 257 pinned 800, op 211 pinned 1, op 249 pinned 900, op 250 pinned 244
+FAIL page idx2 ownerless failed img0 nat9x1 dec2x3: op 292 page 900 still (ownerless record never weighs here), op 289 pinned 36, op 290 pinned 24, op 249 pinned 936, partition 900+36==936
+FAIL page idx1 restamped img0 nat5x5: op 292 page 900 still (img_id stamps move nothing here), op 249 pinned 936
+FAIL page idx2 ownerless adopted img77 not-failed nat9x1 dec2x3: op 292 page 900 still (adopted background record still ownerless here), op 257 pinned 836, partition 900+36==936
+FAIL page idx0 owned adopted img7 nat0x10 dec5x8: op 292 page 100 (zero natural term rides the product), op 249 pinned 136, op 257 pinned 36, partition 100+36==136
+FAIL page idx0 owned adopted img7 nat20x10 dec0x8: op 292 page 900 restored (no dec term gates this sum), op 249 pinned 936, op 250 pinned 108
+FAIL page idx2 ownerless failed img0 nat0x1 dec2x3: op 292 page 900 still (background dims move only op 289), op 289 pinned 0, partition 900+0==900
+FAIL chrome idx0 failed img11 nat4x4 + idx1 ownerless not-failed img0 nat6x3 dec2x1: op 292 chrome 64 / page 900 still, op 289 chrome 72, op 249 pinned 136, op 257 chrome 72, partition 64+72==136
+FAIL chrome stamps: op 250 pinned 56 (48+8 decoded), op 118 NONE_U32 on chrome idx1 still
+FAIL out-of-range stamp moves nothing; op 292 ignores arg1/arg2/arg_bytes (900/64); unknown doc answers 0
+FAIL page reset: op 292 page 0 (records cleared outright), chrome 64 still; closed-document op 118 answers 0 not NONE_U32
+FAIL page reload: op 292 page 0 restored (owned records re-registered unstamped at load), partition 0+0==0
+RESULT FAIL

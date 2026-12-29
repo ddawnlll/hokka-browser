@@ -1,0 +1,114 @@
+after-loads:
+  doc0 19=3085 208=1590 5=3 288=1 291=2 292?=0 ownNatScan=0 289=0 249=0 250=0 257=0 290=0 211=0 256=3 part=OK
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=12
+    rec2 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+  doc1 19=1495 208=1495 5=2 288=1 291=1 292?=0 ownNatScan=0 289=0 249=0 250=0 257=0 290=0 211=0 256=2 part=OK
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=0 failed=0 img=7 nat=20x10 dec=5x8 ret=0
+after-page-rec0-adopted-nat20x10:
+  doc0 19=3885 208=2390 5=3 288=1 291=2 292?=0 ownNatScan=800 289=0 249=800 250=160 257=800 290=0 211=0 256=3 part=OK
+    rec0 img=7 nat=20x10 dec=5x8 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=12
+    rec2 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+  doc1 19=1495 208=1495 5=2 288=1 291=1 292?=0 ownNatScan=0 289=0 249=0 250=0 257=0 290=0 211=0 256=2 part=OK
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=1 failed=1 img=9 nat=5x5 dec=3x7 ret=0
+after-page-rec1-failed-img9-nat5x5:
+  doc0 19=3985 208=2490 5=3 288=1 291=2 292?=0 ownNatScan=900 289=0 249=900 250=244 257=800 290=0 211=1 256=2 part=OK
+    rec0 img=7 nat=20x10 dec=5x8 failed=0 dom_dense=11
+    rec1 img=9 nat=5x5 dec=3x7 failed=1 dom_dense=12
+    rec2 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+  doc1 19=1495 208=1495 5=2 288=1 291=1 292?=0 ownNatScan=0 289=0 249=0 250=0 257=0 290=0 211=0 256=2 part=OK
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=2 failed=1 img=0 nat=9x1 dec=2x3 ret=0
+after-page-rec2-bg-failed-img0-nat9x1-dec2x3:
+  doc0 19=3985 208=2490 5=3 288=1 291=2 292?=0 ownNatScan=900 289=36 249=936 250=268 257=800 290=24 211=2 256=1 part=OK
+    rec0 img=7 nat=20x10 dec=5x8 failed=0 dom_dense=11
+    rec1 img=9 nat=5x5 dec=3x7 failed=1 dom_dense=12
+    rec2 img=0 nat=9x1 dec=2x3 failed=1 dom_dense=4294967295
+  doc1 19=1495 208=1495 5=2 288=1 291=1 292?=0 ownNatScan=0 289=0 249=0 250=0 257=0 290=0 211=0 256=2 part=OK
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=1 failed=1 img=0 nat=5x5 dec=3x7 ret=0
+after-page-rec1-restamp-img0:
+  doc0 19=3885 208=2390 5=3 288=1 291=2 292?=0 ownNatScan=900 289=36 249=936 250=268 257=800 290=24 211=2 256=1 part=OK
+    rec0 img=7 nat=20x10 dec=5x8 failed=0 dom_dense=11
+    rec1 img=0 nat=5x5 dec=3x7 failed=1 dom_dense=12
+    rec2 img=0 nat=9x1 dec=2x3 failed=1 dom_dense=4294967295
+  doc1 19=1495 208=1495 5=2 288=1 291=1 292?=0 ownNatScan=0 289=0 249=0 250=0 257=0 290=0 211=0 256=2 part=OK
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=2 failed=0 img=77 nat=9x1 dec=2x3 ret=0
+after-page-rec2-bg-adopted-img77:
+  doc0 19=3921 208=2426 5=3 288=1 291=2 292?=0 ownNatScan=900 289=36 249=936 250=268 257=836 290=24 211=1 256=2 part=OK
+    rec0 img=7 nat=20x10 dec=5x8 failed=0 dom_dense=11
+    rec1 img=0 nat=5x5 dec=3x7 failed=1 dom_dense=12
+    rec2 img=77 nat=9x1 dec=2x3 failed=0 dom_dense=4294967295
+  doc1 19=1495 208=1495 5=2 288=1 291=1 292?=0 ownNatScan=0 289=0 249=0 250=0 257=0 290=0 211=0 256=2 part=OK
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=0 failed=0 img=7 nat=0x10 dec=5x8 ret=0
+after-page-rec0-owned-natw0:
+  doc0 19=3121 208=1626 5=3 288=1 291=2 292?=0 ownNatScan=100 289=36 249=136 250=268 257=36 290=24 211=1 256=2 part=OK
+    rec0 img=7 nat=0x10 dec=5x8 failed=0 dom_dense=11
+    rec1 img=0 nat=5x5 dec=3x7 failed=1 dom_dense=12
+    rec2 img=77 nat=9x1 dec=2x3 failed=0 dom_dense=4294967295
+  doc1 19=1495 208=1495 5=2 288=1 291=1 292?=0 ownNatScan=0 289=0 249=0 250=0 257=0 290=0 211=0 256=2 part=OK
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=0 failed=0 img=7 nat=20x10 dec=0x8 ret=0
+after-page-rec0-owned-decw0-nat20x10:
+  doc0 19=3921 208=2426 5=3 288=1 291=2 292?=0 ownNatScan=900 289=36 249=936 250=108 257=836 290=24 211=1 256=2 part=OK
+    rec0 img=7 nat=20x10 dec=0x8 failed=0 dom_dense=11
+    rec1 img=0 nat=5x5 dec=3x7 failed=1 dom_dense=12
+    rec2 img=77 nat=9x1 dec=2x3 failed=0 dom_dense=4294967295
+  doc1 19=1495 208=1495 5=2 288=1 291=1 292?=0 ownNatScan=0 289=0 249=0 250=0 257=0 290=0 211=0 256=2 part=OK
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=2 failed=1 img=0 nat=0x1 dec=2x3 ret=0
+after-page-rec2-bg-natw0:
+  doc0 19=3885 208=2390 5=3 288=1 291=2 292?=0 ownNatScan=900 289=0 249=900 250=108 257=800 290=24 211=2 256=1 part=OK
+    rec0 img=7 nat=20x10 dec=0x8 failed=0 dom_dense=11
+    rec1 img=0 nat=5x5 dec=3x7 failed=1 dom_dense=12
+    rec2 img=0 nat=0x1 dec=2x3 failed=1 dom_dense=4294967295
+  doc1 19=1495 208=1495 5=2 288=1 291=1 292?=0 ownNatScan=0 289=0 249=0 250=0 257=0 290=0 211=0 256=2 part=OK
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=0 idx=2 failed=1 img=0 nat=9x1 dec=2x3 ret=0
+after-page-rec2-bg-restored-nat9x1:
+  doc0 19=3885 208=2390 5=3 288=1 291=2 292?=0 ownNatScan=900 289=36 249=936 250=108 257=800 290=24 211=2 256=1 part=OK
+    rec0 img=7 nat=20x10 dec=0x8 failed=0 dom_dense=11
+    rec1 img=0 nat=5x5 dec=3x7 failed=1 dom_dense=12
+    rec2 img=0 nat=9x1 dec=2x3 failed=1 dom_dense=4294967295
+  doc1 19=1495 208=1495 5=2 288=1 291=1 292?=0 ownNatScan=0 289=0 249=0 250=0 257=0 290=0 211=0 256=2 part=OK
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+imgop4 doc=1 idx=0 failed=1 img=11 nat=4x4 dec=2x6 ret=0
+imgop4 doc=1 idx=1 failed=0 img=0 nat=6x3 dec=2x1 ret=0
+after-chrome-rec0-failed-nat4x4+rec1-bg-nat6x3-dec2x1:
+  doc0 19=3949 208=2390 5=3 288=1 291=2 292?=0 ownNatScan=900 289=36 249=936 250=108 257=800 290=24 211=2 256=1 part=OK
+    rec0 img=7 nat=20x10 dec=0x8 failed=0 dom_dense=11
+    rec1 img=0 nat=5x5 dec=3x7 failed=1 dom_dense=12
+    rec2 img=0 nat=9x1 dec=2x3 failed=1 dom_dense=4294967295
+  doc1 19=1559 208=1559 5=2 288=1 291=1 292?=0 ownNatScan=64 289=72 249=136 250=56 257=72 290=8 211=1 256=1 part=OK
+    rec0 img=11 nat=4x4 dec=2x6 failed=1 dom_dense=11
+    rec1 img=0 nat=6x3 dec=2x1 failed=0 dom_dense=4294967295
+life-reset page=1
+after-page-reset:
+  doc0 19=1647 208=0 5=0 288=0 291=0 292?=0 ownNatScan=0 289=0 249=0 250=0 257=0 290=0 211=0 256=0 part=OK
+  doc1 19=1559 208=1559 5=2 288=1 291=1 292?=0 ownNatScan=64 289=72 249=136 250=56 257=72 290=8 211=1 256=1 part=OK
+    rec0 img=11 nat=4x4 dec=2x6 failed=1 dom_dense=11
+    rec1 img=0 nat=6x3 dec=2x1 failed=0 dom_dense=4294967295
+after-page-reload:
+  doc0 19=3149 208=1590 5=3 288=1 291=2 292?=0 ownNatScan=0 289=0 249=0 250=0 257=0 290=0 211=0 256=3 part=OK
+    rec0 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=11
+    rec1 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=12
+    rec2 img=0 nat=0x0 dec=0x0 failed=0 dom_dense=4294967295
+  doc1 19=1559 208=1559 5=2 288=1 291=1 292?=0 ownNatScan=64 289=72 249=136 250=56 257=72 290=8 211=1 256=1 part=OK
+    rec0 img=11 nat=4x4 dec=2x6 failed=1 dom_dense=11
+    rec1 img=0 nat=6x3 dec=2x1 failed=0 dom_dense=4294967295
+unknown op292=0 farargs-page=0 (expect 0 pre-fix)
