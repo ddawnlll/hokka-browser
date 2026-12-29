@@ -10761,3 +10761,96 @@ raw/probe-batch168.c/log, raw/run-batch168.py,
 raw/gen-batch168.py, raw/cmp-batch168.py/.log,
 raw/gh-comment168.py.
 raw/judges-batch168-<family>.log (76 prior-family re-runs).
+
+
+## Batch 169 (#206): op 291 — owned image count
+
+Numeric op 291 on `hokka_doc_state_op` counts records with
+`dom_dense != NONE_U32` (4294967295) — the `<img>`-owned
+records (`css_compute_styles` in core/css.goose stamps
+NONE_U32 only on CSS background-image resources) — NO failed
+term, NO img_id term, NO nat terms, NO dec terms (the
+owned-gate complement of `background_image_count` op 288
+inside the ungated family; this count and op 288 partition
+`total_image_count` op 284 itself).
+Until op 291 a host auditing image ownership could count the
+ownerless records (op 288 — the same stamps count 1 there
+while counting 2 here), count every record (op 284 — the same
+stamps count 3 there while counting 2 here), weigh the
+ownerless records by natural pixels (op 289 — the same stamps
+weigh 36 there while counting 2 here), weigh the ownerless
+records by decoded pixels (op 290 — the same stamps weigh 24
+there while counting 2 here), count the failed records
+(op 211 — a failed owned record raises it while this count
+stands at 2), and read one record's raw `dom_dense` word
+(op 118 — the per-record parent) yet never how many OWNED
+records the document holds without an op-118 scan.
+This count resolves op 291 + op 288 == op 284 on EVERY stamp
+(pinned 2+1==3 page / 1+1==2 chrome fresh; held at 2+1==3 with
+one owned record adopted img 7 nat 20x10 dec 5x8, with one
+owned record failed img 9 (NO failed term; op 211 climbs to
+1), with the background record itself stamp-failed at img_id
+0 nat 9x1 dec 2x3 (op 289/290 climb beside it), restamped
+img 0, adopted img 77 not-failed (op 211 falls to 1), at
+nat_w 0, at dec_w 0 and dec_h 0 (op 289/290 fall beside it),
+and 1+1==2 in chrome with the owned record failed; the
+img_id separation — an adopted background record still
+counts under op 288 while this count stands at 2; the failed
+separation inverted — a failed owned record still counts
+here in full).
+Probe-verified (probe-batch169.c/.log): fresh page 3 records
+(idx0/idx1 owned dom_dense 11/12, idx2 ownerless NONE_U32),
+chrome 2 records (idx0 owned 11, idx1 ownerless); op 291
+answers 0 (fallback) pre-fix and would answer 2 page / 1
+chrome on the pinned stamps; companion ops pinned per record
+(112-118) and in aggregate (284=3/2, 288=1/1, 289=0/36/0/36/72,
+290=0/24/0/8, 249=0/800/900/936/900/136, 250=0/160/244/268/244/56,
+211=0/1/2/1, 256=3/2/1/2); reset answers 0 with op 118
+at-length 0 (never NONE_U32); reload re-registers the owned
+records at load. Fresh cores with the own291 titles:
+page 1590 / chrome 1495 (probe-batch169).
+Note: the fix is built on RED `4e7ef7a`. Op 291 is the
+owned-count complement that completes the ownerless/owned
+partition of the ungated family queued after batch 168 —
+op 284 partitions by count here, op 249/op 250 by charge in
+batches 167/168; it is not a duplicate ungated cell.
+Ops 0-290 untouched. No `__hk_*` prim (#19, grep-verified: 0
+matches for hokka_doc_state_op in host/js_prims.c). Wired into
+multidoc-test (RED judge 4e7ef7a).
+
+Verified (Linux, base 4e7ef7a RED): RED pre-fix
+RESULT FAIL exit 1 (14 legs, judges-batch169a-red.log);
+ownimgcnt RESULT PASS (targeted);
+multidoc-test PASS (154 RESULT PASS legs incl.
+ownimgcnt + core_snapshot, 0 FAIL);
+prior family re-runs PASS (bg-imgcnt/bgnatb/bgdecb
+targets plus total/unfailed companions: bgimgcnt, bgnatb,
+bgdecb, totalimgcntb, totalnatb, totaldecb, unfailedc);
+v8-judge ALL V0 REAL-V8 JUDGES PASSED (worktree-local
+CARGO_TARGET_DIR=build/cargo-local rebuild — the shared
+tetik-target cache holds a stale build.rs referencing the
+renamed host/primitives.c and fails before compiling;
+unrelated to this core-only diff, verified by re-run);
+page-click exit 0; form-input ALL PASS; pointer-selection
+RESULT: all checks passed; citations PASS (2293 verified);
+regression_gate --help exit 0 + --self-test PASS;
+WPT url (--hokka-only) 912/915, 3 failed, 0 crashed/timed_out
+(identical to batch167/batch168 modulo duration/time).
+Full regression_gate not re-run (pre-existing m2_net denial
+failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch169*.log. #206 stays OPEN.
+Not pushed to main.
+
+Raw logs: raw/judges-batch169a-red.log,
+raw/judges-batch169-ownimgcnt.log,
+raw/judges-batch169-multidoc.log,
+raw/judges-batch169-v8.log,
+raw/judges-batch169-pageclick.log, raw/judges-batch169-forminput.log,
+raw/judges-batch169-pointersel.log, raw/judges-batch169-citations.log,
+raw/judges-batch169-rg-help.log, raw/judges-batch169-rg-selftest.log,
+raw/judges-batch169-wpt.log, raw/judges-batch169-wpt.json,
+raw/judges-batch169-wpt.html, raw/run-batch169.log,
+raw/probe-batch169.c/log, raw/run-batch169.py,
+raw/gen-batch169.py, raw/cmp-batch169.py/.log,
+raw/gh-comment169.py.
+raw/judges-batch169-<family>.log (7 prior-family re-runs).

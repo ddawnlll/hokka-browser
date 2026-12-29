@@ -3534,6 +3534,38 @@ fn background_decoded_image_bytes(eng: Engine&) -> u64 {
     }
     b
 }
+// Owned image-record COUNT: every record whose `dom_dense` is
+// NOT NONE_U32 (4294967295) — the parse-time owner word for
+// `<img>`-owned records (`css_compute_styles` in
+// core/css.goose stamps NONE_U32 only on CSS background-image
+// resources, which no `<img>` node owns) — NO failed term, NO
+// img_id term, NO nat terms, NO dec terms, charging 1 per
+// record. The owned-gate complement of
+// `background_image_count` op 288 (batch 166, #206) inside the
+// ungated family: this count and op 288 partition
+// `total_image_count` op 284 itself — pinned equality of the
+// partition on every stamp (2+1==3 on the page fixture,
+// 1+1==2 in chrome, held with an owned record adopted,
+// failed, restamped img 0, and with the background record
+// itself stamp-failed / adopted img 77 / at nat_w 0 / dec_w 0 /
+// dec_h 0). The owned separation from op 288 (an adopted
+// background record still counts there at 1 while this count
+// stands at 2 — the img_id stamps move nothing here); NO
+// failed term separates it from op 211 (a failed owned record
+// still counts here at 2 while op 211 climbs — the failed
+// separation, inverted); NO nat/dec terms separate it from
+// ops 289/290 (a background record restamped at any dims
+// leaves this count at 2 while the ownerless charges fall —
+// the dims separations).
+fn owned_image_count(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        if eng.images[i].dom_dense != NONE_U32 {
+            b += 1;
+        }
+    }
+    b
+}
 // Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
 // into the fused total for the selected engine (batch 91, #206).
 fn tab_gpu_bytes_total(eng: Engine&) -> u64 {

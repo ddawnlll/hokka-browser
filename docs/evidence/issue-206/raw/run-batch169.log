@@ -1,0 +1,34 @@
+== multidoc: make multidoc-test
+   exit=0 lines=1071
+   PASSlegs= 154 FAILs= 0
+== bgimgcnt: ./build/bgimgcnt_route_doc_test fixtures/welcome.html
+   exit=0 lines=1
+== bgnatb: ./build/bgnatb_route_doc_test fixtures/welcome.html
+   exit=0 lines=1
+== bgdecb: ./build/bgdecb_route_doc_test fixtures/welcome.html
+   exit=0 lines=1
+== totalimgcntb: ./build/totalimgcntb_route_doc_test fixtures/welcome.html
+   exit=0 lines=1
+== totalnatb: ./build/totalnatb_route_doc_test fixtures/welcome.html
+   exit=0 lines=1
+== totaldecb: ./build/totaldecb_route_doc_test fixtures/welcome.html
+   exit=0 lines=1
+== unfailedc: ./build/unfailedc_route_doc_test fixtures/welcome.html
+   exit=0 lines=1
+== citations: make citations
+   exit=0 lines=2
+== rg-help: python3 judges/regression_gate.py --help
+   exit=0 lines=19
+== rg-selftest: python3 judges/regression_gate.py --self-test
+   exit=0 lines=1
+== v8: make v8-judge
+   exit=2 lines=68
+== pageclick: make page-click-test
+   exit=0 lines=33
+== forminput: make form-input-test
+   exit=0 lines=19
+== pointersel: make pointer-selection-test
+   exit=0 lines=42
+== wpt: python3 judges/wpt_runner.py --hokka-only --suite url
+   exit=0 lines=7
+DONE multidoc_rc= 0 wpt_rc= 0
