@@ -14,16 +14,16 @@
 #      OS-specific #includes and zero link dependency on hokka_v8.h.
 #   2. Verifies toolchain/v8-version.txt (v136.0.0), toolchain/SHA256SUMS
 #      (all 4 V8 targets + 4 Goose targets), scripts/install-v8.{sh,ps1}, and
-#      src/javascript/v8_host/Cargo.toml match.
+#      src/services/javascript/v8_host/Cargo.toml match.
 #   3. Runs tools/check-citations.py.
-#   4. Verifies src/operating_systems/cocoa/HokkaDevToolsView.m, src/operating_systems/cocoa/main.m, and src/operating_systems/linux/main.c
+#   4. Verifies src/platform/cocoa/HokkaDevToolsView.m, src/platform/cocoa/main.m, and src/platform/linux/main.c
 #      reference exact devtools_core.h / devtools_ui.h / hokka_v8.h symbols.
 #   5. Runs live functional checks:
 #      - build/hokka inspect across all 9 panels (when present)
 #      - build/hokka-linux or build/Hokka.exe --smoke-check & --capture-devtools
 #        PNG generation (when present)
-#      - Fallback C11 compiled unit-test binary against src/developer_tools/core.c +
-#        src/developer_tools/ui.c using MSVC cl.exe or cc/clang when binaries are not
+#      - Fallback C11 compiled unit-test binary against src/devtools/core.c +
+#        src/devtools/ui.c using MSVC cl.exe or cc/clang when binaries are not
 #        pre-built in the worktree.
 #
 # MONOGRAPH   [M:I10] [M:Y4] [M:Y5] [M:Y8] [M:M3] [M:0.5.2§10b]
@@ -90,10 +90,10 @@ ALL_PANELS = (
 
 def check_no_os_includes() -> None:
     targets = [
-        ROOT / "src" / "developer_tools" / "core.h",
-        ROOT / "src" / "developer_tools" / "core.c",
-        ROOT / "src" / "developer_tools" / "ui.h",
-        ROOT / "src" / "developer_tools" / "ui.c",
+        ROOT / "src" / "devtools" / "core.h",
+        ROOT / "src" / "devtools" / "core.c",
+        ROOT / "src" / "devtools" / "ui.h",
+        ROOT / "src" / "devtools" / "ui.c",
     ]
     inc_re = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]', re.IGNORECASE)
     for path in targets:
@@ -126,7 +126,7 @@ def check_v8_pin_and_installers() -> None:
 
     cargo_txt = cargo_path.read_text(encoding="utf-8")
     m = re.search(r'v8\s*=\s*"=([0-9]+\.[0-9]+\.[0-9]+)"', cargo_txt)
-    assert m, "src/javascript/v8_host/Cargo.toml must pin v8 = \"=<semver>\""
+    assert m, "src/services/javascript/v8_host/Cargo.toml must pin v8 = \"=<semver>\""
     assert f"v{m.group(1)}" == v8_ver, (
         f"Cargo.toml v8 version v{m.group(1)} != toolchain/v8-version.txt {v8_ver}"
     )
@@ -172,8 +172,8 @@ def check_citations() -> None:
 
 
 def check_shell_symbol_alignment() -> None:
-    dt_core_h = (ROOT / "src" / "developer_tools" / "core.h").read_text(encoding="utf-8")
-    dt_ui_h = (ROOT / "src" / "developer_tools" / "ui.h").read_text(encoding="utf-8")
+    dt_core_h = (ROOT / "src" / "devtools" / "core.h").read_text(encoding="utf-8")
+    dt_ui_h = (ROOT / "src" / "devtools" / "ui.h").read_text(encoding="utf-8")
     v8_h = (ROOT / "src" / "javascript" / "v8_runtime.h").read_text(encoding="utf-8")
 
     canonical_symbols = (
@@ -219,7 +219,7 @@ def check_shell_symbol_alignment() -> None:
         "hokka_v8_storage_json",
     )
     for sym in v8_symbols:
-        assert sym in v8_h, f"src/javascript/v8_runtime.h missing expected symbol {sym}"
+        assert sym in v8_h, f"src/services/javascript/v8_runtime.h missing expected symbol {sym}"
 
     stale_patterns = (
         r"\bHOKKA_DEVTOOLS_PANEL_",
@@ -229,16 +229,16 @@ def check_shell_symbol_alignment() -> None:
         r"\bst\.(?:layout_us|css_compute_us|html_parse_us)\b",
     )
 
-    macos_view = (ROOT / "src" / "operating_systems" / "cocoa" / "HokkaDevToolsView.m").read_text(encoding="utf-8")
-    macos_main = (ROOT / "src" / "operating_systems" / "cocoa" / "main.m").read_text(encoding="utf-8")
-    linux_c = (ROOT / "src" / "operating_systems" / "linux" / "main.c").read_text(encoding="utf-8")
-    macos_sh = (ROOT / "src" / "operating_systems" / "cocoa" / "build-macos-app.sh").read_text(encoding="utf-8")
-    linux_sh = (ROOT / "src" / "operating_systems" / "linux" / "build-linux-app.sh").read_text(encoding="utf-8")
+    macos_view = (ROOT / "src" / "platform" / "cocoa" / "HokkaDevToolsView.m").read_text(encoding="utf-8")
+    macos_main = (ROOT / "src" / "platform" / "cocoa" / "main.m").read_text(encoding="utf-8")
+    linux_c = (ROOT / "src" / "platform" / "linux" / "main.c").read_text(encoding="utf-8")
+    macos_sh = (ROOT / "src" / "platform" / "cocoa" / "build-macos-app.sh").read_text(encoding="utf-8")
+    linux_sh = (ROOT / "src" / "platform" / "linux" / "build-linux-app.sh").read_text(encoding="utf-8")
 
     for name, txt in (
-        ("src/operating_systems/cocoa/HokkaDevToolsView.m", macos_view),
-        ("src/operating_systems/cocoa/main.m", macos_main),
-        ("src/operating_systems/linux/main.c", linux_c),
+        ("src/platform/cocoa/HokkaDevToolsView.m", macos_view),
+        ("src/platform/cocoa/main.m", macos_main),
+        ("src/platform/linux/main.c", linux_c),
     ):
         for pat in stale_patterns:
             assert not re.search(pat, txt), f"{name} contains stale symbol matching {pat}"
@@ -252,8 +252,8 @@ def check_shell_symbol_alignment() -> None:
         "hokka_devtools_ui_on_key",
         "hokka_devtools_ui_on_char",
     ):
-        assert sym in macos_view, f"src/operating_systems/cocoa/HokkaDevToolsView.m missing {sym}"
-        assert sym in linux_c, f"src/operating_systems/linux/main.c missing {sym}"
+        assert sym in macos_view, f"src/platform/cocoa/HokkaDevToolsView.m missing {sym}"
+        assert sym in linux_c, f"src/platform/linux/main.c missing {sym}"
 
     macos_combined = macos_view + "\n" + macos_main
     for sym in (
@@ -278,8 +278,8 @@ def check_shell_symbol_alignment() -> None:
         assert sym in macos_combined, f"macOS shell missing {sym}"
         assert sym in linux_c, f"Linux shell missing {sym}"
 
-    assert "developer_tools/core.c" in macos_sh and "developer_tools/ui.c" in macos_sh and "HokkaDevToolsView.m" in macos_sh
-    assert "operating_systems/linux/main.c" in linux_sh and "developer_tools/core.c" in linux_sh and "developer_tools/ui.c" in linux_sh
+    assert "devtools/core.c" in macos_sh and "devtools/ui.c" in macos_sh and "HokkaDevToolsView.m" in macos_sh
+    assert "platform/linux/main.c" in linux_sh and "devtools/core.c" in linux_sh and "devtools/ui.c" in linux_sh
     print("[PASS] D4: macOS and Linux shell symbol alignment verified")
 
 
@@ -324,9 +324,9 @@ def _run_c11_unit_test_fallback() -> None:
 #include <stdlib.h>
 #include <string.h>
 #include "hokka_core.h"
-#include "developer_tools/core.h"
-#include "developer_tools/ui.h"
-#include "developer_tools/host.h"
+#include "devtools/core.h"
+#include "devtools/ui.h"
+#include "devtools/host.h"
 #include "browser/ui/page_menu.h"
 #include "net_broker.h"
 #include <stdlib.h>
@@ -1112,7 +1112,7 @@ int main(void) {
                 f'@echo off\r\n'
                 f'call "{vcvars}" >nul || exit /b 1\r\n'
                 f'cl.exe /nologo /O2 /MT /W3 /std:c11 /I"{inc_dir}" /I"{ROOT / "src"}" /I"{ROOT / "src"}" '
-                f'"{test_c}" "{ROOT / "src" / "developer_tools" / "core.c"}" "{ROOT / "src" / "developer_tools" / "host.c"}" "{ROOT / "src" / "developer_tools" / "ui.c"}" "{ROOT / "src" / "rasterization" / "cpu" / "scene_painter.c"}" "{ROOT / "src" / "browser/ui" / "page_menu.c"}" "{ROOT / "src" / "localization" / "localization.c"}" '
+                f'"{test_c}" "{ROOT / "src" / "devtools" / "core.c"}" "{ROOT / "src" / "devtools" / "host.c"}" "{ROOT / "src" / "devtools" / "ui.c"}" "{ROOT / "src" / "rasterization" / "cpu" / "scene_painter.c"}" "{ROOT / "src" / "browser/ui" / "page_menu.c"}" "{ROOT / "src" / "localization" / "localization.c"}" '
                 f'/Fe:"{exe}" /Fo:"{tdp}\\\\" || exit /b 1\r\n'
                 f'"{exe}" || exit /b 1\r\n',
                 encoding="utf-8",
@@ -1129,9 +1129,9 @@ int main(void) {
                 "-D_POSIX_C_SOURCE=200809L",
                 f"-I{inc_dir}", f"-I{ROOT / 'src'}", f"-I{ROOT / 'src'}",
                 str(test_c),
-                str(ROOT / "src" / "developer_tools" / "core.c"),
-                str(ROOT / "src" / "developer_tools" / "host.c"),
-                str(ROOT / "src" / "developer_tools" / "ui.c"),
+                str(ROOT / "src" / "devtools" / "core.c"),
+                str(ROOT / "src" / "devtools" / "host.c"),
+                str(ROOT / "src" / "devtools" / "ui.c"),
                 str(ROOT / "src" / "rasterization" / "cpu" / "scene_painter.c"),
                 str(ROOT / "src" / "browser/ui" / "page_menu.c"),
                 str(ROOT / "src" / "localization" / "localization.c"),

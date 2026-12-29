@@ -22,8 +22,8 @@
 
 #include "browser/ui/ui_document.h"
 #include "hokka_core.h"
-#include "localization/localization.h"
-#include "localization/tables.h"
+#include "base/localization/localization.h"
+#include "base/localization/tables.h"
 
 #define DOC_CHROME 1u
 

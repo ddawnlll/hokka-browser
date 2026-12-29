@@ -1753,30 +1753,30 @@ The v0.9.1 repository reorganization eliminates catch-all top-level directories 
 hokka-browser/
 ├── src/
 │   ├── app.goose                   (implemented — Goose core root & C ABI entry)
-│   ├── url.goose                   (implemented)
-│   ├── limits.goose                (implemented)
-│   ├── cli.c                       (implemented — headless CLI host)
-│   ├── document/                   (implemented — Engine root state, atoms, lifecycle)
-│   ├── dom/                        (implemented — indexed DOM & generational handles)
-│   ├── html/                       (implemented — tokenizer, tree builder, entities, forms)
-│   ├── css/                        (implemented — tokenizer, parser, selectors, cascade)
-│   ├── layout/                     (implemented — block/inline/flex/grid/table -> Scene IR)
-│   ├── rasterization/cpu/          (implemented — portable Scene IR painter)
-│   ├── compositing/                (implemented — damage.c; ar_scc/scc_compiler experimental)
-│   ├── gpu/                        (implemented — backend probe & wgpu_present)
-│   ├── semantics/                  (implemented — on-demand Semantic IR & names)
-│   ├── accessibility/              (implemented — ARIA/HTML roles, tree, format)
-│   ├── text/                       (implemented — shaping & @font-face leaf C)
-│   ├── images/                     (implemented — bounded image decoder leaf C)
-│   ├── character_encoding/         (implemented — UTF-8, sniffing, Lexbor bridge)
-│   ├── javascript/                 (implemented — JS ABI, primitives, V8 host crate)
-│   ├── networking/                 (implemented — HTTP/HTTPS & local broker)
-│   ├── events/                     (implemented — resumable Y8 dispatch state machine)
-│   ├── input/                      (implemented — pointer, selection, shell input)
-│   ├── browser/ui/          (implemented — chrome document, shell, page menu)
-│   ├── developer_tools/            (implemented — portable DevTools model, host, UI)
-│   ├── localization/               (implemented — C99 l10n core, generated tables, settings)
-│   └── operating_systems/          (implemented — platform_abi.h, posix/, linux/, cocoa/, win32/)
+│   ├── base/character_encoding/    (implemented — UTF-8, sniffing, Lexbor bridge)
+│   ├── base/localization/          (implemented — C99 l10n core, generated tables, settings)
+│   ├── base/url.goose              (implemented)
+│   ├── base/limits.goose           (implemented)
+│   ├── apps/cli.c                  (implemented — headless CLI host)
+│   ├── engine/document/            (implemented — Engine root state, atoms, lifecycle)
+│   ├── engine/dom/                 (implemented — indexed DOM & generational handles)
+│   ├── engine/html/                (implemented — tokenizer, tree builder, entities, forms)
+│   ├── engine/css/                 (implemented — tokenizer, parser, selectors, cascade)
+│   ├── engine/layout/              (implemented — block/inline/flex/grid/table -> Scene IR)
+│   ├── engine/events/              (implemented — resumable Y8 dispatch state machine)
+│   ├── engine/semantics/           (implemented — on-demand Semantic IR & names)
+│   ├── engine/accessibility/       (implemented — ARIA/HTML roles, tree, format)
+│   ├── engine/text/                (implemented — shaping & @font-face leaf C)
+│   ├── engine/images/              (implemented — bounded image decoder leaf C)
+│   ├── render/rasterization/cpu/   (implemented — portable Scene IR painter)
+│   ├── render/compositing/         (implemented — damage.c; ar_scc/scc_compiler experimental)
+│   ├── render/gpu/                 (implemented — backend probe & wgpu_present)
+│   ├── browser/ui/                 (implemented — browser UI document, shell, page menu)
+│   ├── browser/input/              (implemented — pointer, selection, shell input)
+│   ├── services/networking/        (implemented — HTTP/HTTPS & local broker)
+│   ├── services/javascript/        (implemented — JS ABI, primitives, V8 host crate)
+│   ├── devtools/                   (implemented — portable DevTools model, host, UI)
+│   └── platform/                   (implemented — platform_abi.h, posix/, linux/, cocoa/, win32/)
 ├── resources/                      (implemented — localization catalogs, browser UI document)
 ├── dependencies/                   (implemented — anser metadata, lexbor, wgpu_native)
 ├── tests/                          (implemented — unit/, integration/, web_platform/, judges/, fixtures/)
@@ -1791,9 +1791,9 @@ hokka-browser/
 
 ### Status boundary (0.9.1)
 
-- **Implemented:** Domain-organized `src/`, `dependencies/`, `resources/`, `tests/{unit,integration,web_platform,judges,fixtures}/`, `benchmarks/`, `tools/`, `website/`, updated `Makefile`, `src/javascript/v8_host/build.rs`, platform build scripts, and CI workflows.
-- **Partially implemented:** `src/app.goose` is the Goose core root compilation unit, while `main()` still resides in `src/cli.c` and `src/operating_systems/{linux/main.c,cocoa/main.m,win32/main.cpp}`. `src/document/types.goose` retains the unified `Engine` root struct and shared POD types to avoid layout/ABI changes. Oversized platform and DevTools files were moved intact.
-- **Planned (not scaffolded as empty dirs):** `scheduling/`, `workers/`, `scene/`, `rasterization/gpu/shaders/`, `agent/`, `storage/`, `security/`, `media/`, `canvas/`, `svg/`, `webgl/`, `webgpu/`, `mods/`, `processes/`, `operating_systems/{freedesktop,x11,wayland}/`, `src/memory_budget.goose`, `src/geometry.goose`, `src/command_line.goose`, `src/operating_systems/platform_abi.goose`.
+- **Implemented:** Domain-organized `src/`, `dependencies/`, `resources/`, `tests/{unit,integration,web_platform,judges,fixtures}/`, `benchmarks/`, `tools/`, `website/`, updated `Makefile`, `src/services/javascript/v8_host/build.rs`, platform build scripts, and CI workflows.
+- **Partially implemented:** `src/app.goose` is the Goose core root compilation unit, while `main()` still resides in `src/apps/cli.c` and `src/platform/{linux/main.c,cocoa/main.m,win32/main.cpp}`. `src/engine/document/types.goose` retains the unified `Engine` root struct and shared POD types to avoid layout/ABI changes. Oversized platform and DevTools files were moved intact.
+- **Planned (not scaffolded as empty dirs):** `scheduling/`, `workers/`, `scene/`, `rasterization/gpu/shaders/`, `agent/`, `storage/`, `security/`, `media/`, `canvas/`, `svg/`, `webgl/`, `webgpu/`, `mods/`, `processes/`, `operating_systems/{freedesktop,x11,wayland}/`, `src/memory_budget.goose`, `src/geometry.goose`, `src/command_line.goose`, `src/platform/platform_abi.goose`.
 - **Retired:** Windows 95 and Windows XP compatibility targets; inactive BSD adapters are not scaffolded.
 
 ---

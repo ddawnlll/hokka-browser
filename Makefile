@@ -95,9 +95,9 @@ $(BUILD_DIR)/lexbor/%.o: dependencies/lexbor/compat/%.c
 	@mkdir -p $(BUILD_DIR)/lexbor
 	$(CC) $(LEXBOR_CFLAGS) -c $< -o $@
 
-$(BUILD_DIR)/encoding_lexbor.o: src/character_encoding/lexbor_bridge.c dependencies/lexbor/PIN
+$(BUILD_DIR)/encoding_lexbor.o: src/base/character_encoding/lexbor_bridge.c dependencies/lexbor/PIN
 	@mkdir -p $(BUILD_DIR)
-	$(CC) -O2 -Wall -Wextra -Idependencies/lexbor/source -c src/character_encoding/lexbor_bridge.c -o $@
+	$(CC) -O2 -Wall -Wextra -Idependencies/lexbor/source -c src/base/character_encoding/lexbor_bridge.c -o $@
 
 # One rule per object so an edit rebuilds only what it touches; `make -j` runs them in parallel.
 # -MMD writes header dependencies to .d files, included at the end of this file.
@@ -135,17 +135,17 @@ $(BUILD_DIR)/hokka_version.h: force-version-generation VERSION tools/gen_version
 $(BUILD_DIR)/hokka_core.o: $(BUILD_DIR)/hokka_core.c
 	$(CC) -O2 $(IPA_SRA_FLAG) -c $< -o $@
 
-$(BUILD_DIR)/shaper.o: src/text/shaper.c
+$(BUILD_DIR)/shaper.o: src/engine/text/shaper.c
 	@mkdir -p $(BUILD_DIR)
 	$(CC) -O2 -Wall -Wextra -MMD -MP $(SHAPER_CFLAGS) -c $< -o $@
 
-$(BUILD_DIR)/image.o: src/images/decoder.c
+$(BUILD_DIR)/image.o: src/engine/images/decoder.c
 	@mkdir -p $(BUILD_DIR)
 	$(CC) -O2 -Wall -Wextra -MMD -MP $(IMAGE_CFLAGS) -c $< -o $@
 
 # Portable C99 localization core (#238): generated tables are committed;
 # `make l10n-check` (in `make test`) fails when catalogs and tables drift.
-$(BUILD_DIR)/hokka_l10n.o: src/localization/localization.c src/localization/localization.h src/localization/tables.h resources/localization/catalogs/en-US.json resources/localization/catalogs/tr-TR.json resources/localization/catalogs/de-DE.json
+$(BUILD_DIR)/hokka_l10n.o: src/base/localization/localization.c src/base/localization/localization.h src/base/localization/tables.h resources/localization/catalogs/en-US.json resources/localization/catalogs/tr-TR.json resources/localization/catalogs/de-DE.json
 	@mkdir -p $(BUILD_DIR)
 	$(CC) -O2 -std=c99 -Wall -Wextra -c $< -o $@
 
@@ -160,7 +160,7 @@ l10n-test: $(BUILD_DIR)/l10n_test
 
 $(BUILD_DIR)/l10n_test: tests/unit/localization/l10n_test.c $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
-	$(CC) -O1 -Wall -Wextra -I$(BUILD_DIR) -Isrc -Idependencies/wgpu_native/include tests/unit/localization/l10n_test.c src/localization/settings.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -lpthread -o $(BUILD_DIR)/l10n_test
+	$(CC) -O1 -Wall -Wextra -I$(BUILD_DIR) -Isrc -Idependencies/wgpu_native/include tests/unit/localization/l10n_test.c src/base/localization/settings.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -lpthread -o $(BUILD_DIR)/l10n_test
 
 hardcoded-strings-check:
 	python3 tools/check-hardcoded-strings.py
@@ -169,15 +169,15 @@ v8-lib: $(V8_LIB)
 
 # No dependency on libhokka_core.a: the staticlib links it with -bundle off, so cargo can
 # build in parallel with the Goose core under `make -j`.
-$(V8_LIB): src/javascript/v8_host/src/lib.rs src/javascript/v8_host/src/dom_api.js src/javascript/v8_host/src/url_api.rs src/javascript/primitives.c src/javascript/primitives.h src/javascript/v8_abi.c src/javascript/js_abi.h src/javascript/v8_runtime.h src/javascript/v8_host/build.rs src/javascript/v8_host/Cargo.toml toolchain/v8-version.txt
+$(V8_LIB): src/services/javascript/v8_host/src/lib.rs src/services/javascript/v8_host/src/dom_api.js src/services/javascript/v8_host/src/url_api.rs src/services/javascript/primitives.c src/services/javascript/primitives.h src/services/javascript/v8_abi.c src/services/javascript/js_abi.h src/services/javascript/v8_runtime.h src/services/javascript/v8_host/build.rs src/services/javascript/v8_host/Cargo.toml toolchain/v8-version.txt
 	@mkdir -p $(BUILD_DIR)
 	@if [ -n "$$HOKKA_V8_PREBUILT_LIB" ]; then \
 	  ./tools/install-v8.sh >/dev/null; \
 	  cp "$$HOKKA_V8_PREBUILT_LIB" $(V8_LIB); \
 	else \
 	  V8_ARCH="$$(./tools/install-v8.sh)"; \
-	  RUSTY_V8_ARCHIVE="$$V8_ARCH" cargo build --manifest-path src/javascript/v8_host/Cargo.toml --release --lib; \
-	  V8_TARGET="$$(cargo metadata --manifest-path src/javascript/v8_host/Cargo.toml --format-version 1 --no-deps | python3 -c 'import sys,json; print(json.load(sys.stdin)["target_directory"])')"; \
+	  RUSTY_V8_ARCHIVE="$$V8_ARCH" cargo build --manifest-path src/services/javascript/v8_host/Cargo.toml --release --lib; \
+	  V8_TARGET="$$(cargo metadata --manifest-path src/services/javascript/v8_host/Cargo.toml --format-version 1 --no-deps | python3 -c 'import sys,json; print(json.load(sys.stdin)["target_directory"])')"; \
 	  cp "$$V8_TARGET/release/libhokka_v8.a" $(V8_LIB); \
 	fi
 
@@ -186,19 +186,19 @@ cli: $(BUILD_DIR)/hokka
 CLI_OBJS := $(addprefix $(BUILD_DIR)/cli/,cli.o net_broker.o scene_painter.o devtools_core.o devtools_ui.o)
 
 # Every CLI object waits for the generated header, which some of them include.
-$(BUILD_DIR)/cli/cli.o: src/cli.c $(BUILD_DIR)/hokka_core.h $(BUILD_DIR)/hokka_version.h
+$(BUILD_DIR)/cli/cli.o: src/apps/cli.c $(BUILD_DIR)/hokka_core.h $(BUILD_DIR)/hokka_version.h
 	@mkdir -p $(BUILD_DIR)/cli
 	$(CC) $(CFLAGS) -MMD -MP $(SHAPER_CFLAGS) -DHOKKA_WITH_V8 -c $< -o $@
-$(BUILD_DIR)/cli/net_broker.o: src/networking/broker.c $(BUILD_DIR)/hokka_core.h $(BUILD_DIR)/hokka_version.h
+$(BUILD_DIR)/cli/net_broker.o: src/services/networking/broker.c $(BUILD_DIR)/hokka_core.h $(BUILD_DIR)/hokka_version.h
 	@mkdir -p $(BUILD_DIR)/cli
 	$(CC) $(CFLAGS) -MMD -MP $(SHAPER_CFLAGS) -DHOKKA_WITH_V8 -c $< -o $@
-$(BUILD_DIR)/cli/scene_painter.o: src/rasterization/cpu/scene_painter.c $(BUILD_DIR)/hokka_core.h
+$(BUILD_DIR)/cli/scene_painter.o: src/render/rasterization/cpu/scene_painter.c $(BUILD_DIR)/hokka_core.h
 	@mkdir -p $(BUILD_DIR)/cli
 	$(CC) $(CFLAGS) -MMD -MP $(SHAPER_CFLAGS) -DHOKKA_WITH_V8 -c $< -o $@
-$(BUILD_DIR)/cli/devtools_core.o: src/developer_tools/core.c $(BUILD_DIR)/hokka_core.h
+$(BUILD_DIR)/cli/devtools_core.o: src/devtools/core.c $(BUILD_DIR)/hokka_core.h
 	@mkdir -p $(BUILD_DIR)/cli
 	$(CC) $(CFLAGS) -MMD -MP $(SHAPER_CFLAGS) -DHOKKA_WITH_V8 -c $< -o $@
-$(BUILD_DIR)/cli/devtools_ui.o: src/developer_tools/ui.c $(BUILD_DIR)/hokka_core.h
+$(BUILD_DIR)/cli/devtools_ui.o: src/devtools/ui.c $(BUILD_DIR)/hokka_core.h
 	@mkdir -p $(BUILD_DIR)/cli
 	$(CC) $(CFLAGS) -MMD -MP $(SHAPER_CFLAGS) -DHOKKA_WITH_V8 -c $< -o $@
 
@@ -238,21 +238,21 @@ h0: all
 	python3 tests/judges/h0_runner.py
 
 v8-judge: $(BUILD_DIR)/libhokka_core.a
-	cd src/javascript/v8_host && cargo run --release
+	cd src/services/javascript/v8_host && cargo run --release
 
 memory-history-test: $(BUILD_DIR)/memory_history_test
 	./$(BUILD_DIR)/memory_history_test
 
-$(BUILD_DIR)/memory_history_test: tests/judges/memory_history_test.c src/operating_systems/cocoa/HokkaMemoryHistory.c src/operating_systems/cocoa/HokkaMemoryHistory.h
+$(BUILD_DIR)/memory_history_test: tests/judges/memory_history_test.c src/platform/cocoa/HokkaMemoryHistory.c src/platform/cocoa/HokkaMemoryHistory.h
 	@mkdir -p $(BUILD_DIR)
-	$(CC) -O2 -Wall -Wextra -Isrc tests/judges/memory_history_test.c src/operating_systems/cocoa/HokkaMemoryHistory.c -o $(BUILD_DIR)/memory_history_test
+	$(CC) -O2 -Wall -Wextra -Isrc tests/judges/memory_history_test.c src/platform/cocoa/HokkaMemoryHistory.c -o $(BUILD_DIR)/memory_history_test
 
 pointer-selection-test: $(BUILD_DIR)/pointer_selection_test
 	./$(BUILD_DIR)/pointer_selection_test
 
-$(BUILD_DIR)/pointer_selection_test: tests/judges/pointer_selection_judge.c src/input/page_pointer.c src/input/page_pointer.h $(BUILD_DIR)/libhokka_core.a
+$(BUILD_DIR)/pointer_selection_test: tests/judges/pointer_selection_judge.c src/browser/input/page_pointer.c src/browser/input/page_pointer.h $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
-	$(CC) $(CFLAGS) tests/judges/pointer_selection_judge.c src/input/page_pointer.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/pointer_selection_test
+	$(CC) $(CFLAGS) tests/judges/pointer_selection_judge.c src/browser/input/page_pointer.c $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -o $(BUILD_DIR)/pointer_selection_test
 
 entities-test: core
 	@python3 -c 'import shutil, pathlib; src_root = pathlib.Path("src"); d = pathlib.Path("$(BUILD_DIR)/entities_test_src"); shutil.rmtree(d, ignore_errors=True); [d.joinpath(p.relative_to(src_root)).parent.mkdir(parents=True, exist_ok=True) for p in src_root.rglob("*.goose")]; [shutil.copy(p, d.joinpath(p.relative_to(src_root))) for p in src_root.rglob("*.goose")]; shutil.copy("tests/unit/html/entities_test.goose", d/"entities_test.goose")'  # stage every module at any depth so moves cannot strand staging (#279)
@@ -284,12 +284,12 @@ $(BUILD_DIR)/form_input_test: tests/judges/form_input_judge.c $(BUILD_DIR)/libho
 page-click-test: $(BUILD_DIR)/page_click_test
 	./$(BUILD_DIR)/page_click_test
 
-$(BUILD_DIR)/page_click_test: tests/judges/page_click_test.c src/input/page_pointer.c src/input/page_pointer.h src/browser/ui/ui_shell.c src/browser/ui/ui_document.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a
+$(BUILD_DIR)/page_click_test: tests/judges/page_click_test.c src/browser/input/page_pointer.c src/browser/input/page_pointer.h src/browser/ui/ui_shell.c src/browser/ui/ui_document.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a
 	@mkdir -p $(BUILD_DIR)
-	$(CC) -O1 -g -Wall -Wextra -DHOKKA_WITH_V8 -I$(BUILD_DIR) -Isrc -Idependencies/wgpu_native/include tests/judges/page_click_test.c src/input/page_pointer.c src/browser/ui/ui_shell.c src/browser/ui/ui_document.c src/localization/settings.c src/operating_systems/posix/locale_detect.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $(BUILD_DIR)/page_click_test
+	$(CC) -O1 -g -Wall -Wextra -DHOKKA_WITH_V8 -I$(BUILD_DIR) -Isrc -Idependencies/wgpu_native/include tests/judges/page_click_test.c src/browser/input/page_pointer.c src/browser/ui/ui_shell.c src/browser/ui/ui_document.c src/base/localization/settings.c src/platform/posix/locale_detect.c $(BUILD_DIR)/libhokka_v8.a $(BUILD_DIR)/libhokka_core.a $(SHAPER_LIBS) $(IMAGE_LIBS) $(NET_LIBS) $(V8_SYS_LIBS) -lm -o $(BUILD_DIR)/page_click_test
 
 image-transient-test: core
-	$(CC) -O1 -g -fsanitize=address,undefined -Wall -Wextra $(IMAGE_CFLAGS) -Isrc tests/judges/image_transient_test.c src/images/decoder.c $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -lpthread -o $(BUILD_DIR)/image_transient_test
+	$(CC) -O1 -g -fsanitize=address,undefined -Wall -Wextra $(IMAGE_CFLAGS) -Isrc tests/judges/image_transient_test.c src/engine/images/decoder.c $(SHAPER_LIBS) $(IMAGE_LIBS) -lm -lpthread -o $(BUILD_DIR)/image_transient_test
 	./$(BUILD_DIR)/image_transient_test
 
 test: all citations boundaries l10n-check l10n-test hardcoded-strings-check entities-test encoding-lexbor-test encoding-transport-test memory-history-test pointer-selection-test form-input-test image-transient-test page-click-test
@@ -332,10 +332,10 @@ image-display-charts:
 	python3 tools/gen-image-display-charts.py
 
 macos-app: core v8-lib
-	./src/operating_systems/cocoa/build-macos-app.sh
+	./src/platform/cocoa/build-macos-app.sh
 
 linux-app: core v8-lib
-	./src/operating_systems/linux/build-linux-app.sh
+	./src/platform/linux/build-linux-app.sh
 
 ucd-conformance:
 	python3 tools/ucd_conformance.py

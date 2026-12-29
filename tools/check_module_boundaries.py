@@ -31,7 +31,7 @@
 #
 # INVARIANTS
 #   - Update DIRECTORY_CLASSES in the same commit as any module move (F6).
-#   - platform_abi.h is the one operating_systems header portable code may
+#   - platform_abi.h is the one platform header portable code may
 #     include; it is an allowlist entry, not an exception.
 #   - Guarded platform includes in engine/base code still require an
 #     exception entry: conditional backends must be documented, not hidden.
@@ -55,126 +55,110 @@ ROOT = Path(__file__).resolve().parent.parent
 # Current src/ layout mapped to Foundation ownership classes (RFC table).
 # Root Goose entry files classify by name; everything else by top directory.
 DIRECTORY_CLASSES = {
-    "character_encoding": "base",
-    "localization": "base",
-    "html": "engine",
-    "dom": "engine",
-    "document": "engine",
-    "css": "engine",
-    "layout": "engine",
-    "events": "engine",
-    "accessibility": "engine",
-    "semantics": "engine",
-    "text": "engine",
-    "images": "engine",
-    "rasterization": "render",
-    "compositing": "render",
-    "gpu": "render",
+    "base": "base",
+    "engine": "engine",
+    "render": "render",
     "browser": "browser",
-    "input": "browser",
-    "operating_systems": "platform",
-    "networking": "services",
-    "javascript": "services",
-    "developer_tools": "devtools",
+    "platform": "platform",
+    "services": "services",
+    "devtools": "devtools",
+    "apps": "apps",
 }
 ROOT_FILE_CLASSES = {
-    "url.goose": "base",
-    "limits.goose": "base",
     "app.goose": "apps",
-    "cli.c": "apps",
 }
-PLATFORM_INTERFACE_HEADERS = {"operating_systems/platform_abi.h"}
+PLATFORM_INTERFACE_HEADERS = {"platform/platform_abi.h"}
 EXTERNAL_GOOSE_MODULES = {"std", "os", "dictionary"}
 
 # (rule, source path relative to src/, target description, rationale, removal)
 EXCEPTIONS = [
     (
         "G2",
-        "character_encoding/decoding.goose",
-        "document.types",
+        "base/character_encoding/decoding.goose",
+        "engine.document.types",
         "decoding resolves the document charset type",
         "move the charset type into base during the F6 engine move",
     ),
     (
         "G2",
-        "localization/bridge.goose",
-        "document.types",
+        "base/localization/bridge.goose",
+        "engine.document.types",
         "the localization bridge identifies documents by engine doc types",
         "pass only opaque doc_id values once F6 lands",
     ),
     (
         "G2",
-        "url.goose",
-        "dom.tree",
+        "base/url.goose",
+        "engine.dom.tree",
         "URL resolution still walks document tree types",
         "split pure URL parsing (base) from tree glue (engine) in F6",
     ),
     (
         "G2",
-        "url.goose",
-        "document.types",
+        "base/url.goose",
+        "engine.document.types",
         "URL resolution still depends on document types",
         "split pure URL parsing (base) from document glue (engine) in F6",
     ),
     (
         "C1",
-        "localization/settings.c",
+        "base/localization/settings.c",
         "windows.h",
         "settings persistence uses the Win32 registry under _WIN32 with a portable fallback",
         "move settings persistence behind the platform adapter in F6",
     ),
     (
         "C1",
-        "text/shaper.c",
+        "engine/text/shaper.c",
         "CoreGraphics/CoreGraphics.h",
         "macOS CoreText shaping backend compiled only under __APPLE__ (excluded on _WIN32); Linux uses HarfBuzz/FreeType and Windows uses shaper_win.cpp",
         "move the macOS text backend behind the platform adapter in F6",
     ),
     (
         "C1",
-        "text/shaper.c",
+        "engine/text/shaper.c",
         "CoreText/CoreText.h",
         "macOS CoreText shaping backend compiled only under __APPLE__ (excluded on _WIN32); Linux uses HarfBuzz/FreeType and Windows uses shaper_win.cpp",
         "move the macOS text backend behind the platform adapter in F6",
     ),
     (
         "C1",
-        "text/shaper.h",
+        "engine/text/shaper.h",
         "CoreText/CoreText.h",
         "shared macOS CoreText resolver declaration for the __APPLE__ backend",
         "move the macOS text backend behind the platform adapter in F6",
     ),
     (
         "C1",
-        "images/decoder.c",
+        "engine/images/decoder.c",
         "CoreGraphics/CoreGraphics.h",
         "macOS ImageIO/CoreGraphics decode backend under __APPLE__; Windows uses image_win.cpp (WIC)",
         "move the OS image backend behind the platform adapter in F6",
     ),
     (
         "C1",
-        "text/shaper.c",
+        "engine/text/shaper.c",
         "CoreFoundation/CoreFoundation.h",
         "macOS CoreFoundation is part of the __APPLE__ CoreText backend (excluded on _WIN32)",
         "move the macOS text backend behind the platform adapter in F6",
     ),
     (
         "C1",
-        "images/decoder.c",
+        "engine/images/decoder.c",
         "Foundation/Foundation.h",
         "macOS ImageIO/CoreGraphics decode backend under __APPLE__; Windows uses image_win.cpp (WIC)",
         "move the OS image backend behind the platform adapter in F6",
     ),
     (
         "C1",
-        "images/decoder.c",
+        "engine/images/decoder.c",
         "AppKit/AppKit.h",
         "macOS ImageIO/CoreGraphics decode backend under __APPLE__; Windows uses image_win.cpp (WIC)",
         "move the OS image backend behind the platform adapter in F6",
     ),
     (
         "C1",
-        "images/decoder.c",
+        "engine/images/decoder.c",
         "ImageIO/ImageIO.h",
         "macOS ImageIO/CoreGraphics decode backend under __APPLE__; Windows uses image_win.cpp (WIC)",
         "move the OS image backend behind the platform adapter in F6",
@@ -186,17 +170,17 @@ PLATFORM_INCLUDE_PATTERN = re.compile(
     r"CoreText/|CoreGraphics/|CoreFoundation/|ImageIO/|Foundation/|Metal/|QuartzCore/|IOKit/)"
 )
 GPU_INCLUDE_PATTERN = re.compile(r"(^|/)(wgpu\.h|webgpu\.h)$|^(GL/|EGL/|GLES|vulkan/)")
-OPERATING_SYSTEMS_INCLUDE = "operating_systems/"
+PLATFORM_INCLUDE_PREFIX = "platform/"
 GPU_LINK_PATTERN = re.compile(r"wgpu|webgpu|vulkan|libGL|EGL|GLES", re.IGNORECASE)
 SEMANTIC_CLASSES_FORBIDDEN = {"render", "platform", "browser", "devtools", "services", "apps"}
 
 # Sources of the semantic-only closure, mirroring Makefile CORE_OBJS.
 # Keep in sync with the Makefile in the same commit when CORE_OBJS changes.
 SEMANTIC_SOURCES = [
-    "src/text/shaper.c",
-    "src/images/decoder.c",
-    "src/localization/localization.c",
-    "src/character_encoding/lexbor_bridge.c",
+    "src/engine/text/shaper.c",
+    "src/engine/images/decoder.c",
+    "src/base/localization/localization.c",
+    "src/base/character_encoding/lexbor_bridge.c",
 ]
 
 
@@ -210,8 +194,6 @@ def class_of_relative_path(relative_path: Path) -> str:
 def class_of_dotted_module(dotted_name: str) -> str:
     """Maps a dotted Goose module name to its ownership class by first part."""
     first_component = dotted_name.split(".")[0]
-    if first_component in ("url", "limits"):
-        return "base"
     return DIRECTORY_CLASSES.get(first_component, "unclassified")
 
 
@@ -314,7 +296,7 @@ def is_platform_header(header: str) -> bool:
     """True when a header is an OS/platform header outside the allowlist."""
     if header in PLATFORM_INTERFACE_HEADERS:
         return False
-    if header.startswith(OPERATING_SYSTEMS_INCLUDE):
+    if header.startswith(PLATFORM_INCLUDE_PREFIX):
         return True
     return bool(PLATFORM_INCLUDE_PATTERN.match(header))
 
@@ -512,9 +494,9 @@ def run_self_test() -> int:
     expect(
         "engine Goose importing platform module rejected",
         {
-            "src/app.goose": "import html.evil;\n",
-            "src/html/evil.goose": "import operating_systems.win32.evil;\n",
-            "src/operating_systems/win32/evil.goose": "// platform fixture\n",
+            "src/app.goose": "import engine.html.evil;\n",
+            "src/engine/html/evil.goose": "import platform.win32.evil;\n",
+            "src/platform/win32/evil.goose": "// platform fixture\n",
         },
         [],
         rejected=True,
@@ -523,7 +505,7 @@ def run_self_test() -> int:
         "engine C including windows.h unguarded rejected",
         {
             "src/app.goose": "// entry fixture\n",
-            "src/layout/evil.c": "#include <windows.h>\nint evil_anchor;\n",
+            "src/engine/layout/evil.c": "#include <windows.h>\nint evil_anchor;\n",
         },
         [],
         rejected=True,
@@ -532,7 +514,7 @@ def run_self_test() -> int:
         "guarded engine platform include without exception rejected",
         {
             "src/app.goose": "// entry fixture\n",
-            "src/layout/evil.c": "#ifdef _WIN32\n#include <windows.h>\n#endif\nint evil_anchor;\n",
+            "src/engine/layout/evil.c": "#ifdef _WIN32\n#include <windows.h>\n#endif\nint evil_anchor;\n",
         },
         [],
         rejected=True,
@@ -540,9 +522,9 @@ def run_self_test() -> int:
     expect(
         "base Goose importing engine module rejected",
         {
-            "src/app.goose": "import character_encoding.bad;\n",
-            "src/character_encoding/bad.goose": "import document.types;\n",
-            "src/document/types.goose": "// engine fixture\n",
+            "src/app.goose": "import base.character_encoding.bad;\n",
+            "src/base/character_encoding/bad.goose": "import engine.document.types;\n",
+            "src/engine/document/types.goose": "// engine fixture\n",
         },
         [],
         rejected=True,
@@ -563,8 +545,8 @@ def run_self_test() -> int:
         "valid platform adapter accepted",
         {
             "src/app.goose": "// entry fixture\n",
-            "src/operating_systems/win32/adapter.cpp": "#include <windows.h>\nint adapter_anchor;\n",
-            "src/input/shell_input.h": '#include "operating_systems/platform_abi.h"\n',
+            "src/platform/win32/adapter.cpp": "#include <windows.h>\nint adapter_anchor;\n",
+            "src/browser/input/shell_input.h": '#include "platform/platform_abi.h"\n',
         },
         [],
         rejected=False,
@@ -574,17 +556,17 @@ def run_self_test() -> int:
         "engine C importing windows.h via #import rejected",
         {
             "src/app.goose": "// entry fixture\n",
-            "src/layout/evil.c": "#import <windows.h>\nint evil_anchor;\n",
+            "src/engine/layout/evil.c": "#import <windows.h>\nint evil_anchor;\n",
         },
         [],
         rejected=True,
     )
     expect(
-        "exception lookalike module document.types_evil rejected",
+        "exception lookalike module engine.document.types_evil rejected",
         {
-            "src/app.goose": "import character_encoding.bad;\n",
-            "src/character_encoding/bad.goose": "import document.types_evil;\n",
-            "src/document/types_evil.goose": "// engine fixture\n",
+            "src/app.goose": "import base.character_encoding.bad;\n",
+            "src/base/character_encoding/bad.goose": "import engine.document.types_evil;\n",
+            "src/engine/document/types_evil.goose": "// engine fixture\n",
         },
         [],
         rejected=True,
@@ -592,10 +574,10 @@ def run_self_test() -> int:
     expect(
         "second same-line Goose platform import rejected",
         {
-            "src/app.goose": "import html.evil;\n",
-            "src/html/evil.goose": "import html.other; import operating_systems.win32.evil;\n",
-            "src/html/other.goose": "// engine fixture\n",
-            "src/operating_systems/win32/evil.goose": "// platform fixture\n",
+            "src/app.goose": "import engine.html.evil;\n",
+            "src/engine/html/evil.goose": "import html.other; import platform.win32.evil;\n",
+            "src/engine/html/other.goose": "// engine fixture\n",
+            "src/platform/win32/evil.goose": "// platform fixture\n",
         },
         [],
         rejected=True,

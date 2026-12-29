@@ -4,7 +4,7 @@
 #include <string.h>
 #include <stdint.h>
 #include "hokka_core.h"
-#include "input/page_pointer.h"
+#include "browser/input/page_pointer.h"
 
 static int64_t measured_bytes;
 

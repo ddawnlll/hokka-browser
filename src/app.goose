@@ -29,32 +29,32 @@
 // MONOGRAPH   [M:Y8] [M:EXPORT_CONTRACT] [M:EXPORT_BUDGET] [M:V0] [M:M1c]
 // ============================================================================
 
-import document.types;
-import dom.tree;
-import events.dispatch;
-import html.parser;
-import css.cascade;
-import layout.engine;
-import semantics.tree;
-import url;
-import document.lifecycle;
-import localization.bridge;
-import input.pointer;
-import limits;
-import html.tokenizer;
-import character_encoding.decoding;
-import html.dom;
-import html.dump;
-import html.tree_builder;
-import css.tokenizer;
-import css.values;
-import css.length;
-import css.color;
-import css.keywords;
-import css.style_types;
-import css.shorthands;
-import html.forms;
-import html.tags;
+import engine.document.types;
+import engine.dom.tree;
+import engine.events.dispatch;
+import engine.html.parser;
+import engine.css.cascade;
+import engine.layout.engine;
+import engine.semantics.tree;
+import base.url;
+import engine.document.lifecycle;
+import base.localization.bridge;
+import browser.input.pointer;
+import base.limits;
+import engine.html.tokenizer;
+import base.character_encoding.decoding;
+import engine.html.dom;
+import engine.html.dump;
+import engine.html.tree_builder;
+import engine.css.tokenizer;
+import engine.css.values;
+import engine.css.length;
+import engine.css.color;
+import engine.css.keywords;
+import engine.css.style_types;
+import engine.css.shorthands;
+import engine.html.forms;
+import engine.html.tags;
 
 extern fn hokka_monotonic_us() -> f64;
 

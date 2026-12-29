@@ -13,16 +13,16 @@
 //   malformed UTF-8, plus Turkish/CJK/Arabic round-trips.
 //
 // WHERE
-//   Lives beside src/character_encoding/utf8.goose and src/html/entities.goose because Goose only
+//   Lives beside src/base/character_encoding/utf8.goose and src/engine/html/entities.goose because Goose only
 //   resolves same-directory imports; it is built standalone by `make
 //   entities-test` and is not reachable from core/hokka.goose.
 //
 // RUN  make entities-test
 // ============================================================================
 import std;
-import html.entities;
-import html.foreign_content;
-import character_encoding.utf8;
+import engine.html.entities;
+import engine.html.foreign_content;
+import base.character_encoding.utf8;
 
 fn decode_once(src: const u8[:], in_attr: bool) -> u8[>..], i64, bool {
     var out: u8[>..] = [];

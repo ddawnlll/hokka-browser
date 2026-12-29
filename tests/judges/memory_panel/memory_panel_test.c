@@ -38,7 +38,7 @@
 
 #include "hokka_core.h"
 #include "browser/ui/ui_document.h"
-#include "localization/localization.h"
+#include "base/localization/localization.h"
 
 static int g_fail = 0;
 

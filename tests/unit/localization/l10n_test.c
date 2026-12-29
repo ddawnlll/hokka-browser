@@ -36,9 +36,9 @@
 #include <string.h>
 
 #include "hokka_core.h"
-#include "localization/localization.h"
-#include "localization/tables.h"
-#include "localization/settings.h"
+#include "base/localization/localization.h"
+#include "base/localization/tables.h"
+#include "base/localization/settings.h"
 
 static int g_failures = 0;
 

@@ -26,7 +26,7 @@
 #pragma once
 
 #include <stddef.h>
-#include "developer_tools/ui.h"
+#include "devtools/ui.h"
 
 #ifdef __cplusplus
 extern "C" {

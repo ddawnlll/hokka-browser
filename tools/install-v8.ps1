@@ -4,7 +4,7 @@
 #
 # WHY
 #   Hokka pins an exact prebuilt V8 archive release (toolchain/v8-version.txt,
-#   matching `v8 = "=136.0.0"` in src/javascript/v8_host/Cargo.toml) and verifies every
+#   matching `v8 = "=136.0.0"` in src/services/javascript/v8_host/Cargo.toml) and verifies every
 #   downloaded archive against toolchain/SHA256SUMS. This is the Windows
 #   counterpart of tools/install-v8.sh [M:Y4] [M:M3] [M:0.5.2§3.3].
 #

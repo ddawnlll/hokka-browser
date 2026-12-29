@@ -31,8 +31,8 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "input/shell_input.h"
-#include "operating_systems/win32/input_win.h"
+#include "browser/input/shell_input.h"
+#include "platform/win32/input_win.h"
 
 typedef struct { UINT msg; WPARAM w; LPARAM l; DWORD t; int32_t ox, oy; } Msg;
 

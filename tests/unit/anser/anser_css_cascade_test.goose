@@ -790,27 +790,27 @@ fn test_parity_v4_cascade_inset_mask_list_and_property(t: lit::T&) {
 
 fn test_modern_css_nesting_container_and_colors(t: lit::T&) {
     var html: u8[>..] = [];
-    html.append("<!DOCTYPE html><html><head><style>");
-    html.append(":root { --accent: 210; }");
-    html.append(".card { color: light-dark(#111111, #eeeeee); ");
-    html.append("  &.active { border-top-color: oklch(0.628 0.258 29.234deg); } ");
-    html.append("  .title { background-color: color-mix(in srgb, #ff0000 50%, #0000ff); } ");
-    html.append("  .dyn { color: oklch(0.7 0.1 var(--accent)); } ");
-    html.append("} ");
-    html.append("#dark-box { color-scheme: dark; } ");
-    html.append("#wide-wrap { container: card / inline-size; width: 400px; } ");
-    html.append("#narrow-wrap { container: card / inline-size; width: 200px; } ");
-    html.append("#inner-anon { container-type: inline-size; width: 150px; } ");
-    html.append(".target { width: 100px; } ");
-    html.append("@container (min-width: 300px) { .target { width: 250px; } } ");
-    html.append("@container card (inline-size >= 300px) { .named { color: #00aa00; } }");
-    html.append("</style></head><body>");
-    html.append("<div id=\"c1\" class=\"card active\"><span class=\"title\">T</span><span class=\"dyn\">D</span></div>");
-    html.append("<div id=\"dark-box\"><div id=\"c2\" class=\"card\"><span class=\"title\">D</span></div></div>");
-    html.append("<div id=\"wide-wrap\"><div id=\"inner-anon\"><div id=\"w_tgt\" class=\"target\"></div><div id=\"w_named\" class=\"named\"></div></div></div>");
-    html.append("<div id=\"narrow-wrap\"><div id=\"n_tgt\" class=\"target\"></div><div id=\"n_named\" class=\"named\"></div></div>");
-    html.append("<div id=\"plain-wrap\"><div id=\"p_tgt\" class=\"target\"></div></div>");
-    html.append("</body></html>");
+    engine.html.append("<!DOCTYPE html><html><head><style>");
+    engine.html.append(":root { --accent: 210; }");
+    engine.html.append(".card { color: light-dark(#111111, #eeeeee); ");
+    engine.html.append("  &.active { border-top-color: oklch(0.628 0.258 29.234deg); } ");
+    engine.html.append("  .title { background-color: color-mix(in srgb, #ff0000 50%, #0000ff); } ");
+    engine.html.append("  .dyn { color: oklch(0.7 0.1 var(--accent)); } ");
+    engine.html.append("} ");
+    engine.html.append("#dark-box { color-scheme: dark; } ");
+    engine.html.append("#wide-wrap { container: card / inline-size; width: 400px; } ");
+    engine.html.append("#narrow-wrap { container: card / inline-size; width: 200px; } ");
+    engine.html.append("#inner-anon { container-type: inline-size; width: 150px; } ");
+    engine.html.append(".target { width: 100px; } ");
+    engine.html.append("@container (min-width: 300px) { .target { width: 250px; } } ");
+    engine.html.append("@container card (inline-size >= 300px) { .named { color: #00aa00; } }");
+    engine.html.append("</style></head><body>");
+    engine.html.append("<div id=\"c1\" class=\"card active\"><span class=\"title\">T</span><span class=\"dyn\">D</span></div>");
+    engine.html.append("<div id=\"dark-box\"><div id=\"c2\" class=\"card\"><span class=\"title\">D</span></div></div>");
+    engine.html.append("<div id=\"wide-wrap\"><div id=\"inner-anon\"><div id=\"w_tgt\" class=\"target\"></div><div id=\"w_named\" class=\"named\"></div></div></div>");
+    engine.html.append("<div id=\"narrow-wrap\"><div id=\"n_tgt\" class=\"target\"></div><div id=\"n_named\" class=\"named\"></div></div>");
+    engine.html.append("<div id=\"plain-wrap\"><div id=\"p_tgt\" class=\"target\"></div></div>");
+    engine.html.append("</body></html>");
 
     var doc = anser::Document { .. };
     parse_html_doc(html[..], doc);

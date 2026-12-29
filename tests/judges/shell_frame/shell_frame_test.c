@@ -18,7 +18,7 @@
 //     title inert, and map clicks to the expected allowlisted commands only;
 //   - the bottom command bar (closed and open, empty and with a query) maps
 //     its pill and flyout rows to COMMAND / COMMAND_ROW exactly as
-//     src/operating_systems/linux/main.c lx_run_chrome_command consumes them, and the
+//     src/platform/linux/main.c lx_run_chrome_command consumes them, and the
 //     copy-rows round trip: page selection text and the current URL are
 //     what lx_copy_selection / lx_copy_to_clipboard hand the clipboard.
 //
@@ -40,8 +40,8 @@
 #include "hokka_core.h"
 #include "browser/ui/ui_shell.h"
 #include "browser/ui/page_menu.h"
-#include "localization/localization.h"
-#include "localization/tables.h"
+#include "base/localization/localization.h"
+#include "base/localization/tables.h"
 
 static int g_fail = 0;
 
@@ -120,7 +120,7 @@ static void check_theme(void) {
     check(colors.close_hover == 0xFFC42B1Cu, "close hover is the Windows red");
 }
 
-// 3. A frame filled like src/operating_systems/linux/main.c lx_fill_shell.
+// 3. A frame filled like src/platform/linux/main.c lx_fill_shell.
 static void check_linux_frame(void) {
     reset_view(1280.0f, 800.0f);
     hokka_ui_shell_theme(0, &g_view.colors);
@@ -154,7 +154,7 @@ static void check_linux_frame(void) {
     check(command_points(HOKKA_BROWSER_UI_CMD_MENU, -1) == 0, "Linux frame: the separator runs nothing");
 }
 
-// 4. A frame filled like src/operating_systems/cocoa/main.m syncShell: the mark moves past the traffic lights.
+// 4. A frame filled like src/platform/cocoa/main.m syncShell: the mark moves past the traffic lights.
 static void check_macos_frame(void) {
     reset_view(1280.0f, 800.0f);
     hokka_ui_shell_theme(1, &g_view.colors);
@@ -207,7 +207,7 @@ static void check_language_switch(void) {
     hokka_ui_shell_show(&g_view);
 }
 
-// 6. The bottom command bar, filled exactly as src/operating_systems/linux/main.c
+// 6. The bottom command bar, filled exactly as src/platform/linux/main.c
 //    lx_fill_shell fills it: closed (the screenshot pill), open-empty
 //    (Suggestions header + static rows), and open with a query
 //    (navigate + search + static rows). Each state must route the pill to

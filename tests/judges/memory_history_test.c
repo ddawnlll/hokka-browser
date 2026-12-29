@@ -24,7 +24,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "operating_systems/cocoa/HokkaMemoryHistory.h"
+#include "platform/cocoa/HokkaMemoryHistory.h"
 
 static const uint64_t kSec = 1000000000ULL;
 static const uint64_t kMiB = 1024ULL * 1024ULL;

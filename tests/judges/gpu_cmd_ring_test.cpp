@@ -28,8 +28,8 @@
 #include <cstring>
 #include <string>
 
-#include "operating_systems/win32/gpu_cmd_ring.h"
-#include "operating_systems/win32/gpu_canvas_ring.h"
+#include "platform/win32/gpu_cmd_ring.h"
+#include "platform/win32/gpu_canvas_ring.h"
 
 struct HokkaPmcEx2 {
     DWORD  cb;

@@ -1,0 +1,104 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 282,
+  "title": "[0.10.0][F6] Move engine, rendering and service code in buildable batches",
+  "change_kind": "nonvisual",
+  "base_sha": "4340b3a1689bc7eb8b2ccfbe373dce3f0731bc53",
+  "head_sha": "6957f863f1075cba14ea12d97f8d96b715e23240",
+  "author": "antigravity",
+  "platform": {
+    "os": "Windows 11 build 10.0.26300",
+    "arch": "x86_64",
+    "runtime": "native",
+    "device": "AMD Ryzen 5 5600X 6-Core Processor"
+  },
+  "commands": [
+    "pwsh -NoProfile -ExecutionPolicy Bypass -File src/platform/win32/build-windows-app.ps1",
+    "uv run --no-project python tools/check_module_boundaries.py",
+    "uv run --no-project python tools/foundation_baseline.py capture --out build/f6b9-candidate/baseline-windows-x86_64.json --runs 20 --shots 5",
+    "uv run --no-project python tools/foundation_baseline.py compare docs/evidence/issue-277/baseline-windows-x86_64.json build/f6b9-candidate/baseline-windows-x86_64.json",
+    "uv run --no-project python tests/judges/evidence_contract.py docs/evidence/issue-282/manifest.json"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "tools/check_module_boundaries.py",
+        "sha256": "ed27112c6a9fce29350364eb26d8793fd4171b830ed7906044a46a5ce9d130d8"
+      },
+      {
+        "path": "tools/foundation_baseline.py",
+        "sha256": "b9dacdf51ef85e9f078fd852d1c603f4dac1ae20ad62e6b55adc76f5687191ed"
+      },
+      {
+        "path": "tests/judges/evidence_contract.py",
+        "sha256": "6009e1725159d8490fc12c8d7a038c65d51bf49fb34ddc01cd37fd8ea16f7bb5"
+      },
+      {
+        "path": "Makefile",
+        "sha256": "c940b2ad06ed0b9e457bba134781af11a982176a8203d97f2791996329dd1860"
+      },
+      {
+        "path": "src/platform/win32/build-windows-app.ps1",
+        "sha256": "a9ec9bfe0551ce7892deb5138f11b9e2b93283d9980d24a36efaed8c945032d4"
+      },
+      {
+        "path": "docs/v010_move_map.md",
+        "sha256": "dabfc33a7411c7ec335bb8dcc59d88d3b374981d570c76cc44de620948fb0782"
+      }
+    ],
+    "hash": "a65588a7e5da875e7be4089b1867cb847987b3d2874c2f0c384e062e6b8e928d"
+  },
+  "artifacts": [
+    {
+      "path": "RESULTS.md",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "8dcaf9346f76f8e3c41eb56dc52c2234baaec1a87b49d8c81ce466f354fa7c73",
+      "bytes": 4386
+    },
+    {
+      "path": "raw/final-tree.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "bc25d2c3b395a6b8c698043c926c118a6d7000f13ad4e3272406dcb378ee1f71",
+      "bytes": 620
+    },
+    {
+      "path": "raw/final-boundaries.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "4bbb23bdaf9336047f015339cab6ae055342cf08172a18dea89e09f0f8473298",
+      "bytes": 3680
+    },
+    {
+      "path": "raw/f1-compare-final.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "92aafd408b76fcd1a2103a036373df9b248d1997853c98357f6e95b8c6d2ddee",
+      "bytes": 61
+    }
+  ],
+  "tests": {
+    "changed": true,
+    "reviewed": true,
+    "reviewer": "muse-ember-independent-reviewer",
+    "note": "judges path-updated (devtools/security component joins); reviewer updated after independent review"
+  },
+  "review": {
+    "verdict": "PASS",
+    "reviewer": "muse-ember-independent-reviewer",
+    "reviewer_session": "f6-282-muse-ember-1.1-readonly-6957f86",
+    "independent_of_author": true,
+    "permissions": "read-only",
+    "base_sha": "4340b3a1689bc7eb8b2ccfbe373dce3f0731bc53",
+    "head_sha": "6957f863f1075cba14ea12d97f8d96b715e23240",
+    "gate_hash": "a65588a7e5da875e7be4089b1867cb847987b3d2874c2f0c384e062e6b8e928d",
+    "evidence_sha256": "417a89e507e689d82ef613536820f66b84e9490cf1e32d378e53a4c8162857cd",
+    "vision_read": [],
+    "reviewed_at": "2026-12-29T12:54:05Z"
+  }
+}
