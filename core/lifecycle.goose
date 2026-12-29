@@ -3413,6 +3413,35 @@ fn id_natural_natural_image_bytes(eng: Engine&) -> u64 {
     }
     b
 }
+// Background-image (ownerless) image-record COUNT: every record
+// whose `dom_dense` is NONE_U32 (4294967295) — the word the
+// per-record read reports under op 118, stamped at style
+// resolution by `css_compute_styles` (core/css.goose)
+// for CSS background-image resources, which no `<img>` node
+// owns — NO failed term, NO img_id term, NO nat terms, NO dec
+// terms, charging 1 per record. The ownerless-gate twin of
+// `total_image_count` op 284 inside the ungated family: this
+// count and the owned records (dom_dense != NONE_U32, counted
+// by op-118 scan in the judge) partition op 284 itself —
+// pinned equality of the partition on every stamp (1+2==3 on
+// the page fixture, 1+1==2 in chrome). The ownerless
+// separation from op 243 (an adopted background record counts
+// under op 243 while this count stands at 1 — the img_id
+// stamps move nothing here); NO failed term separates it from
+// op 211 (a failed background record still counts here at 1
+// while op 211 climbs — the failed separation, inverted); NO
+// nat/dec terms separate it from op 252/op 251 (a background
+// record restamped at nat_w 0 or dec_w 0 still counts here in
+// full — the dims separations).
+fn background_image_count(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        if eng.images[i].dom_dense == NONE_U32 {
+            b += 1;
+        }
+    }
+    b
+}
 // Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
 // into the fused total for the selected engine (batch 91, #206).
 fn tab_gpu_bytes_total(eng: Engine&) -> u64 {

@@ -10491,3 +10491,81 @@ raw/judges-batch165-wpt.html, raw/cmp-batch165.py/.log,
 raw/probe-batch165.c/log, raw/run-batch165.py,
 raw/impl-batch165.py, raw/gh-comment165.py.
 raw/judges-batch165-<family>.log (73 prior-family re-runs).
+
+## Batch 166 (#206): op 288 — background-image ownerless count
+
+Numeric op 288 on `hokka_doc_state_op` counts records with
+`dom_dense == NONE_U32` (4294967295) — CSS background-image
+resources `css_compute_styles` (core/css.goose) registers with
+no owning `<img>` node — charge 1, NO failed term, NO img_id
+term, NO nat terms, NO dec terms (the ownerless-gate twin of
+`total_image_count` op 284 inside the ungated family; this
+count and the owned records partition op 284 itself).
+Until op 288 a host auditing image adoption could count every
+record (op 284 — the same stamps count 3 here while counting
+1 background record), count the with-img_id records (op 243 —
+an adopted background record counts there while standing here
+at 1), weigh every record by natural pixels (op 249 — the
+same stamps weigh 936 there while counting 1 here), and read
+one record's raw `dom_dense` word (op 118 — the per-record
+parent) yet never how many OWNERLESS records stand in the
+document.
+This count resolves op 288 + owned(op-118 scan) == op 284 ==
+op 5 on EVERY stamp (pinned 1+2==3 on a fresh page load,
+1+1==2 in chrome, held at 1+2==3 with the owned idx0 adopted,
+the owned idx1 failed, the background record itself
+stamp-failed at img_id 0 nat 9x1 dec 2x3 — the failed/img_id
+separations: the failed background record still counts here
+while op 256 falls to 1 and op 243 stands at 2 — beside
+op 274 + op 242 == 0+900 == op 287 == 900 at the same stamps,
+and at 1/1 after idx0 restamped failed and the chrome owned
+record stamped failed).
+Probe-verified (probe-batch166.c/.log): fresh page 3 records
+(idx0/idx1 owned dom_dense 11/12, idx2 ownerless NONE_U32),
+chrome 2 records (idx0 owned 11, idx1 ownerless); op 288
+answers 1/1 on the pre-fix build as 0 (fallback); companion
+ops pinned per record (112-118) and in aggregate (284=3/2,
+249=0/800/900/936, 243=0/1/2, 211=0/1/2/3, 256=3/2/1/0);
+reset answers 0 with op 118 at-length 0 (never NONE_U32);
+reload re-registers the background record at load.
+Fresh cores with the bg288 titles: page 1589 / chrome 1494
+(probe-batch166).
+Note: the fix is built on RED `e30927f`. The 72-cell
+failed/img/nat/dec aggregate matrix was verified complete
+after batch 165 (enum-batch165 + hand audit of
+lifecycle.goose gates) — op 288 opens the ownerless axis,
+not a duplicate ungated cell.
+Ops 0-287 untouched. No `__hk_*` prim (#19, grep-verified: 0
+matches for hokka_doc_state_op in host/js_prims.c). Wired into
+multidoc-test (RED judge e30927f).
+
+Verified (Linux, base e30927f RED): RED pre-fix
+RESULT FAIL exit 1 (10 legs, judges-batch166a-red.log);
+bgimgcnt RESULT PASS (targeted + final bytes);
+multidoc-test PASS (151 RESULT PASS legs incl.
+bgimgcnt + core_snapshot, 0 FAIL);
+prior image-family judges re-run PASS (74, incl. idnatb3);
+v8-judge ALL V0 REAL-V8 JUDGES PASSED (deps reused from
+build/cargo127; core changed, V8 deps unchanged);
+page-click exit 0; form-input ALL PASS; pointer-selection
+RESULT: all checks passed; citations PASS (2272 verified);
+regression_gate --help exit 0 + --self-test PASS;
+WPT url (--hokka-only) 912/915, 3 failed, 0 crashed/timed_out
+(identical to batch165 modulo duration/time).
+Full regression_gate not re-run (pre-existing m2_net denial
+failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch166*.log. #206 stays OPEN.
+Not pushed to main.
+
+Raw logs: raw/judges-batch166a-red.log,
+raw/judges-batch166-bgimgcnt.log,
+raw/judges-batch166-multidoc.log,
+raw/judges-batch166-v8.log,
+raw/judges-batch166-pageclick.log, raw/judges-batch166-forminput.log,
+raw/judges-batch166-pointersel.log, raw/judges-batch166-citations.log,
+raw/judges-batch166-rg-help.log, raw/judges-batch166-rg-selftest.log,
+raw/judges-batch166-wpt.log, raw/judges-batch166-wpt.json,
+raw/judges-batch166-wpt.html, raw/run-batch166.log,
+raw/probe-batch166.c/log, raw/run-batch166.py,
+raw/gen-batch166.py.
+raw/judges-batch166-<family>.log (74 prior-family re-runs).

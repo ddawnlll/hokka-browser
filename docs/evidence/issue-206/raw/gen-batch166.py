@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 """Batch166 RED judge generation (derived from batch165 idnatb3 judge).
+NOTE: the from-idnatb3 derivation below was ABANDONED mid-batch — the
+4128-line judge's companion pins all shift on a 3-record bg fixture, so
+bgimgcnt_route_doc_test.c was written directly (compact, probe-verified)
+instead. This script is preserved only as the abandoned derivation record.
 Op288 = background-image (ownerless) record COUNT: dom_dense == NONE_U32,
 charge 1 (NO failed term, NO img_id term, NO nat terms, NO dec terms).
 Fixtures gain a CSS body background-image record per document:

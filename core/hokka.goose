@@ -10092,6 +10092,47 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     // keep their gates — pinned, with the legacy ledger).
     // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
     if op == 287 { return id_natural_natural_image_bytes(eng); }
+// Background-image record COUNT (batch 166, #206): the
+    // per-document ownerless image-record count, keyed by nothing
+    // (arg1/arg2/arg_bytes unused — the op-92/op-190 precedent).
+    // Op 288 counts records with `dom_dense == NONE_U32` — the
+    // CSS background-image resources `css_compute_styles`
+    // (core/css.goose) registers with no owning `<img>` node —
+    // NO failed term, NO img_id term, NO nat terms, NO dec
+    // terms: the ownerless-gate twin of `total_image_count`
+    // op 284 inside the ungated family. This count and the
+    // owned records partition op 284 on every stamp (pinned
+    // 1+2==3 on the page fixture, 1+1==2 in chrome).
+    // Until op 288 a host auditing image adoption could count
+    // every record (op 284 — the same stamps count 3 here while
+    // counting 1 background record), count the with-img_id
+    // records (op 243 — an adopted background record counts
+    // there while standing here at 1), weigh every record by
+    // natural pixels (op 249 — the same stamps weigh 936 there
+    // while counting 1 here), and read one record's raw
+    // `dom_dense` word (op 118 — the per-record parent) yet
+    // never how many OWNERLESS records stand in the document.
+    // The read is PURE (never a decode, restamp, format, or
+    // dirty stamp — op 288 counts the `dom_dense` word op 118
+    // reports per record; values probe-verified,
+    // probe-batch166.c/.log): a fresh background record counts
+    // here at once (page 1 / chrome 1 at load), a failed
+    // background record still counts here in full while op 256
+    // drops it (the failed separation pinned below), and an
+    // adopted background record counts here unchanged beside
+    // op 243 climbing (the img_id separation pinned below).
+    // Lifecycle (probe-verified): a routed
+    // `hokka_image_set_meta_decoded` stamp (image op 4) moves
+    // op 288 nothing in any document — the ownerless gate reads
+    // the parse-time `dom_dense` stamp only; `dom_reset` clears
+    // `images` outright, so a closed document answers gated 0
+    // (with op 118 answering 0 at the at-length index, never
+    // NONE_U32) and only an explicit reload re-registers the
+    // background record in that document.
+    // Ops 0-287 keep exact semantics (op 284 keeps its gate —
+    // pinned, with the legacy ledger).
+    // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
+    if op == 288 { return background_image_count(eng); }
     0
 }
 
