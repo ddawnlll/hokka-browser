@@ -2,7 +2,11 @@
 """Batch193: transpose fbgbothc judge (op 312 failed ownerless both count)
 -> fownbothc (op 315 FAILED owned both count). Probe-verified
 (probe-batch193.log, 0 MISMATCH): op315+unfailedOwnedBoth==op309 and
-op315+op312==op232 on every stamp. Run once; kept as record."""
+op315+op312==op232 on every stamp. Run once; kept as record.
+NOTE(record): judge pins at the two idx0 failed re-stamp legs
+(dec_w 0, nat_w 0) were corrected 2 -> 1 after the GREEN run
+showed the probe values (dec/nat gate drops the re-stamp);
+the implementation was already correct. See fix commit."""
 import pathlib
 
 src = pathlib.Path("judges/multidoc/fbgbothc_route_doc_test.c")

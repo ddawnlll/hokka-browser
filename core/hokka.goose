@@ -11688,6 +11688,67 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     // charge — pinned, with the legacy ledger).
     // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
     if op == 314 { return failed_background_both_decoded_image_bytes(eng); }
+// Failed owned-image BOTH-GATED COUNT (batch 193, #206):
+    // the per-document failed owned count at both dims,
+    // keyed by nothing (arg1/arg2/arg_bytes unused — the
+    // op-92/op-190 precedent). Op 315 counts records with
+    // `failed != 0` AND `dom_dense != NONE_U32` AND
+    // `nat_w != 0` AND `nat_h != 0` AND `dec_w != 0` AND
+    // `dec_h != 0` — the failed owned records behind the both
+    // gate — NO img_id term: the failed twin of
+    // `owned_both_image_count` op 309 on the failed word,
+    // exactly as `failed_background_both_image_count` op 312
+    // twins `background_both_image_count` op 306 on the failed
+    // word and this count twins
+    // `failed_background_both_image_count` op 312 on the owned
+    // gate — the failed-owned twin of op 309. This count and
+    // the unfailed owned records at both dims (counted by
+    // op-113/114/115/116/117/118 scan in the judge) partition
+    // op 309 on every stamp (pinned 1+1==2 with the owned
+    // record itself stamp-failed at img_id 9 nat 5x5 dec 3x7,
+    // 2+0==2 with the second owned record re-stamped failed at
+    // dec_w 0 — the dec gate drops it there — 1+0==1 in chrome
+    // with the owned record stamp-failed), and this count and
+    // op 312 partition op 232 on every stamp (pinned 1+0==1
+    // at the owned-failed stamp, 1+1==2 at the background
+    // stamp, 1+0==1 in chrome).
+    // Until op 315 a host auditing failed element resources
+    // could count the owned records at both dims (op 309 — the
+    // same stamps count 2 there while counting 1 here at the
+    // owned-failed stamp), count the failed ownerless records
+    // at both dims (op 312 — the same stamps count 0 there
+    // while counting 1 here at the owned-failed stamp), count
+    // the failed records at both dims (op 232 — the same
+    // stamps count 2 there while counting 1 here), count the
+    // failed records (op 211), count every record at both dims
+    // (op 253), and read one record's raw `failed`/`dom_dense`
+    // words (ops 117/118 — the per-record parents) yet never
+    // how many FAILED owned records stand AT BOTH DIMS in the
+    // document without an op-117/118 scan.
+    // The read is PURE (never a decode, restamp, format, or
+    // dirty stamp — op 315 counts the records whose `failed`
+    // word op 117 reports as nonzero, whose `dom_dense` word
+    // op 118 reports as not NONE_U32, and whose nat/dec words
+    // ops 113/114/115/116 report as nonzero; values
+    // probe-verified, probe-batch193.c/.log): a fresh owned
+    // record counts 0 here (page 0 / chrome 0 at load, behind
+    // zero dims and the unfailed word), a failed ownerless
+    // record never counts here (the owned gate — pinned at the
+    // background stamp below), and an adopted owned record
+    // counts here only while its failed stamp stands (the
+    // failed separation pinned below).
+    // Lifecycle (probe-verified): a routed
+    // `hokka_image_set_meta_decoded` stamp (image op 4) moves
+    // op 315 in the stamped document only when the restamped
+    // record stands failed, owned, and at both dims;
+    // `dom_reset` clears `images` outright, so a closed
+    // document answers gated 0 (with op 118 answering 0 at the
+    // at-length index, never NONE_U32) and only an explicit
+    // reload re-registers the owned records in that document.
+    // Ops 0-314 keep exact semantics (op 314 keeps its decoded
+    // charge — pinned, with the legacy ledger).
+    // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
+    if op == 315 { return failed_owned_both_image_count(eng); }
     0
 }
 
