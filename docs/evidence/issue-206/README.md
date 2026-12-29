@@ -15392,3 +15392,32 @@ Evidence: raw/judges-batch218{,a-red}.log, -ownidbothnb.log PASS,
 217), -v8-judge.log PASS (all V0). Judge-leg corrections in the fix commit
 (4 companion pins transposed with the charge: op334 values 900/64 at the
 failed-owned stamps; core behavior unchanged).
+
+## Batch 219 — owned img_id+both-gated decoded bytes (op 341, #206)
+
+Op 341 sums dec_w*dec_h*4 over owned (dom_dense!=NONE_U32) records with
+img_id!=0 and nat/dec all nonzero, NO failed term — the decoded-bytes twin
+of owned_id_both_natural_image_bytes op 340 (batch 218) on the charge,
+exactly as owned_both_decoded_image_bytes op 311 twins
+owned_both_natural_image_bytes op 310 on the charge and this sum twins
+op 311 on the img_id term; twins op 329/op 335 on the failed gate.
+Completes the plain owned img_id+both family (339 count / 340 natural /
+341 decoded; the owned mirror of the plain background family 336/337/338).
+Partitions ops 329+335 on every stamp (0==0+0 fresh, 160==160+0 at the
+owned adopted stamp, 244==160+84 with the owned record itself stamp-failed
+at img 9, 244==160+84 with the background record failed at img 0 / adopted
+at img 77 / adopted at img 0 / failed at img 77 / failed at img 0 — the
+owner gate holds the bg record out — 84==0+84 at the owned zero-dims
+stamps beside the surviving failed owned record, 244==160+84 at the owned
+restored stamps, 244==0+244 with the second owned record stamp-failed at
+img 7, 84==0+84 with it re-stamped failed at img_id 0 — the img_id gate
+drops it here while op 311 still weighs 244 — 48==0+48 in chrome) and sits
+inside op 311 (160<=160, 244<=244, 84<=244, 0<=0 fresh, 48<=48 chrome).
+Probe-derived from probe-batch211 per-record words
+(derive-batch219-decoded.py; 70 rows 0 bad; op311 column cross-checked).
+#206 stays OPEN.
+Evidence: raw/judges-batch219{,a-red}.log, -ownidbothdb.log PASS,
+-multidoc.log (202 RESULT PASS, exit 0), -family.log (14 PASS),
+-page-click/form-input/pointer PASS, -citations.log (2629),
+-rg-help/-rg-selftest.log PASS, -wpt.log (url 912/915, identical to batch
+218), -v8-judge.log PASS (all V0).
