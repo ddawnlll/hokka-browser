@@ -11552,3 +11552,109 @@ raw/judges-batch176-wpt.html, raw/run-batch176.log,
 raw/probe-batch176.c/log, raw/run-batch176.py,
 raw/gen-batch176.py, raw/gen-batch176-main.py.
 raw/judges-batch176-<family>.log (13 prior-family re-runs).
+
+
+## Batch 177 (#206): op 299 — owned decoded-gated decoded bytes
+
+Numeric op 299 on `hokka_doc_state_op` sums dec_w*dec_h*4 over
+records with `dom_dense != NONE_U32` (4294967295) AND
+`dec_w != 0` AND `dec_h != 0` — the `<img>`-owned records at
+decoded dims (`css_compute_styles` in core/css.goose stamps
+NONE_U32 only on CSS background-image resources) — NO failed
+term, NO img_id term, NO nat-nonzero terms (the decoded-charge
+twin of `owned_decoded_natural_image_bytes` op 298 inside the
+owned decoded-gated family, partitioning op 281 with op 296).
+Until op 299 a host auditing owned resources could count the
+owned records at decoded dims (op 297 — the same stamps count
+2 there while weighing 244 here), weigh the owned records by
+natural pixels at decoded dims (op 298 — the same stamps
+weigh 900 there while weighing 244 here), weigh the owned
+records without the dec gate (op 293 — the same stamps weigh
+244 there while weighing 84 here at dec_w 0), weigh every
+record at decoded dims by decoded pixels (op 281 — the same
+stamps weigh 268 there while weighing 244 here), weigh the
+ownerless records at decoded dims by decoded pixels (op 296
+— the same stamps weigh 24 there while weighing 244 here),
+count the failed records (op 211 — a failed owned record
+raises it while this sum stands at 244 with no failed term),
+and read one record's raw `dom_dense` word (op 118 — the
+per-record parent) yet never how many DECODED BYTES the
+OWNED records hold AT DECODED DIMS in the document without
+an op-118 scan. This sum resolves op 299 + op 296 == op 281
+on EVERY stamp (pinned 160+0==160 with one owned record
+adopted img 7 nat 20x10 dec 5x8; 244+24==268 with the
+background record itself stamp-failed at img_id 0 nat 9x1
+dec 2x3 (ops 289/290/294/295/296 climb beside it), restamped
+img 0, adopted img 77 not-failed, at dec_w 0 / dec_h 0 /
+nat_w 0 (op 299 holds at 244 while op 296 falls to 0 and
+returns beside it); 244+24==268 with an owned record
+restamped at nat_w 0 (op 298 falls to 100 beside it, op 299
+holds at 244); 84+24==108 with an owned record restamped at
+dec_w 0 or dec_h 0 (op 293 falls to 84 beside it); and
+48+8==56 in chrome with the owned record failed img 11
+nat 4x4 dec 2x6 and the background record at nat 6x3 dec
+2x1; the failed separation — a failed owned record still
+weighs here in full at 244 while op 211 climbs to 1; the
+img_id separation — restamping img 0 / adopting img 77
+moves nothing here; the nat separation — an owned record at
+nat_w 0 still weighs here in full at 244 while op 298 falls
+to 100).
+Probe-verified (probe-batch177.c/.log): fresh page 3 records
+(idx0/idx1 owned dom_dense 11/12, idx2 ownerless NONE_U32),
+chrome 2 records (idx0 owned 11, idx1 ownerless); op 299
+answers 0 (fallback) pre-fix and would answer 0/0 fresh,
+160/244/244/244/244 page and 48 chrome on the pinned stamps;
+companion ops pinned per record (112-118) and in aggregate
+(288=1/1, 291=2/1, 297=2/1, 298=0/800/900/936/900/136/136/64,
+289=0/36/36/0/72, 290=0/24/0/8, 292=0/800/900/100/64,
+293=0/160/244/84/48, 294=0/1/0/1, 295=0/36/0/72, 296=0/24/0/8,
+280=0/800/900/936/900/136/136, 281=0/160/244/268/244/108/56,
+251=0/1/2/3/2/2, 211=0/1/2/1, 256=3/2/1/2); reset answers 0
+with op 118 at-length 0 (never NONE_U32); reload
+re-registers the owned records unstamped at load. Fresh
+cores with the own299 titles: page 1590 / chrome 1495
+(probe-batch177).
+Note: the fix is built on RED `2489584`. Op 299 is the
+decoded-charge twin continuing the owned decoded-gated axis
+after batch 176's natural bytes (op 298) — this sum
+partitioning op 281 with op 296, the count as the next
+twin; it is not a duplicate ungated cell.
+Ops 0-298 untouched. No `__hk_*` prim (#19, grep-verified: 0
+matches for hokka_doc_state_op in host/js_prims.c). Wired into
+multidoc-test (RED judge 2489584).
+
+Verified (Linux, base 2489584 RED): RED pre-fix
+RESULT FAIL exit 1 (18 legs, judges-batch177a-red.log);
+owndecdec RESULT PASS (targeted);
+multidoc-test PASS (162 RESULT PASS legs incl.
+owndecdec + core_snapshot, 0 FAIL;
+dom `afd8f0618564a522`, scene `4ca1509b333d7406`, sem
+`efd68a939062bed7` unchanged);
+prior family re-runs PASS (owndecnat/owndecc/bgdecdec/
+bgdecnat/bgdecc/owndecb/ownnatb/ownimgcnt/bgdecb/bgnatb/
+bgimgcnt/totaldecc/totaldecb/totaldecnatb);
+v8-judge ALL V0 REAL-V8 JUDGES PASSED (worktree-local
+CARGO_TARGET_DIR=build/cargo-local rebuild);
+page-click exit 0 (CLICKED OK); form-input ALL PASS;
+pointer-selection RESULT: all checks passed;
+citations PASS (2349 verified);
+regression_gate --help exit 0 + --self-test PASS;
+WPT url (--hokka-only) 912/915, 3 failed, 0 crashed/timed_out
+(identical to batch176 modulo duration/time).
+Full regression_gate not re-run (pre-existing m2_net denial
+failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch177*.log. #206 stays OPEN.
+Not pushed to main.
+
+Raw logs: raw/judges-batch177a-red.log,
+raw/judges-batch177-owndecdec.log,
+raw/judges-batch177-multidoc.log,
+raw/judges-batch177-v8.log,
+raw/judges-batch177-pageclick.log, raw/judges-batch177-forminput.log,
+raw/judges-batch177-pointersel.log, raw/judges-batch177-citations.log,
+raw/judges-batch177-rg-help.log, raw/judges-batch177-rg-selftest.log,
+raw/judges-batch177-wpt.log, raw/judges-batch177-wpt.json,
+raw/judges-batch177-wpt.html, raw/run-batch177.log,
+raw/probe-batch177.c/log, raw/run-batch177.py,
+raw/gen-batch177.py, raw/gen-batch177-main.py.
+raw/judges-batch177-<family>.log (14 prior-family re-runs).
