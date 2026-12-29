@@ -1,0 +1,2 @@
+python3 scripts/check-citations.py
+citation check passed: 2475 citations verified against docs/monograph.md

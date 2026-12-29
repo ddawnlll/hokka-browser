@@ -11942,6 +11942,70 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     // charge — pinned, with the legacy ledger).
     // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
     if op == 318 { return unfailed_owned_both_image_count(eng); }
+// Unfailed owned-image BOTH-GATED NATURAL BYTES (batch 197, #206):
+    // the per-document unfailed owned natural bytes at both
+    // dims, keyed by nothing (arg1/arg2/arg_bytes unused — the
+    // op-92/op-190 precedent). Op 319 sums nat_w*nat_h*4 over
+    // records with `failed == 0` AND `dom_dense != NONE_U32`
+    // AND `nat_w != 0` AND `nat_h != 0` AND `dec_w != 0` AND
+    // `dec_h != 0` — the unfailed owned records behind the
+    // both gate weighed by natural pixels — NO img_id term:
+    // the natural-bytes twin of `unfailed_owned_both_image_count`
+    // op 318 on the charge, exactly as
+    // `failed_owned_both_natural_image_bytes` op 316 twins
+    // `failed_owned_both_image_count` op 315 on the charge
+    // and this sum twins op 316 on the failed word — the
+    // unfailed-owned twin of op 310. This sum and op 316
+    // partition op 310 on every stamp (pinned 800+100==900
+    // with the owned record itself stamp-failed at img_id 9
+    // nat 5x5 dec 3x7, 0+100==100 with the unfailed owned
+    // record re-stamped failed at dec_w 0 — the dec gate
+    // drops it there — 0+64==64 in chrome with the owned
+    // record stamp-failed), and this sum and the unfailed
+    // ownerless records at both dims partition op 262 on
+    // every stamp (pinned 800+0==800 at the owned-failed
+    // stamp, 800+36==836 at the background-adopted stamp,
+    // 0+72==72 in chrome).
+    // Until op 319 a host auditing live element resources
+    // could weigh the owned records at both dims by natural
+    // bytes (op 310 — the same stamps weigh 900 there while
+    // weighing 800 here at the owned-failed stamp), weigh
+    // the failed owned records at both dims by natural bytes
+    // (op 316 — the same stamps weigh 100 there), weigh the
+    // unfailed records at both dims by natural bytes (op 262
+    // — the same stamps weigh 836 there while weighing 800
+    // here at the background-adopted stamp), weigh the failed
+    // records (op 233), weigh every record at both dims by
+    // natural bytes (op 254), count the unfailed owned
+    // records at both dims (op 318), and read one record's
+    // raw `failed`/`dom_dense` words (ops 117/118 — the
+    // per-record parents) yet never how many NATURAL BYTES
+    // the UNFAILED owned records stand AT BOTH DIMS in the
+    // document without an op-117/118 scan.
+    // The read is PURE (never a decode, restamp, format, or
+    // dirty stamp — op 319 sums the records whose `failed`
+    // word op 117 reports as zero, whose `dom_dense` word
+    // op 118 reports as not NONE_U32, and whose nat/dec words
+    // ops 113/114/115/116 report as nonzero; values
+    // probe-verified, probe-batch197.c/.log): a fresh owned
+    // record weighs 0 here (page 0 / chrome 0 at load, behind
+    // zero dims), a failed owned record never weighs here
+    // (the failed gate — pinned at the owned-failed stamp
+    // below), and an adopted owned record weighs here only
+    // while its unfailed stamp stands (the failed separation
+    // pinned below).
+    // Lifecycle (probe-verified): a routed
+    // `hokka_image_set_meta_decoded` stamp (image op 4) moves
+    // op 319 in the stamped document only when the restamped
+    // record stands unfailed, owned, and at both dims;
+    // `dom_reset` clears `images` outright, so a closed
+    // document answers gated 0 (with op 118 answering 0 at the
+    // at-length index, never NONE_U32) and only an explicit
+    // reload re-registers the owned records in that document.
+    // Ops 0-318 keep exact semantics (op 318 keeps its count —
+    // pinned, with the legacy ledger).
+    // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
+    if op == 319 { return unfailed_owned_both_natural_image_bytes(eng); }
     0
 }
 
