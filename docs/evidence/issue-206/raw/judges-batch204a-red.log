@@ -1,0 +1,8 @@
+FAIL page idx2 bg adopted img77 not-failed: op 326 page 24 (unfailed bg record with img_id weighs here; op 312 falls to 0, op 323 weighs 24, op 325 weighs 36), partition 24+160==184
+FAIL page idx2 bg adopted img77 again: op 326 page 24 (img_id restored weighs here again; op 323 24, op 325 36, op 324 1), partition 24+160==184
+FAIL chrome idx0 failed img11 nat4x4 dec2x6 + idx1 bg not-failed img5 nat6x3 dec2x1: op 326 chrome 8 (unfailed bg record with img_id weighs here; op 276 chrome 8 owned-side 0, op 323 chrome 8, op 325 chrome 72), op 326 page 0 still, partition 8+0==8 chrome
+FAIL chrome stamps: op 253 pinned 2, op 118 NONE_U32 on chrome idx1 still
+FAIL out-of-range stamp moves nothing; op 326 ignores arg1/arg2/arg_bytes (0/8); unknown doc answers 0
+FAIL page reset: op 326 page 0 (records cleared outright), chrome 8 still; closed-document op 118 answers 0 not NONE_U32
+FAIL page reload: op 326 page 0 restored (records re-registered unstamped at load), partition 0+0==0
+RESULT FAIL
