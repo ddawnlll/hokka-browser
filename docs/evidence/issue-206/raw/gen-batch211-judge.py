@@ -520,6 +520,11 @@ assert pidx < midx
 s = s[:pidx] + s[pidx:].replace(pat_c, f"{HEAD}, DOC_CHROME, 0, 0, 0) == 1", 1)
 msg_only("page reload: op 330 page 0 restored (records re-registered unstamped at load), partition 0+0==0",
          "page reload: op 333 page 0 restored (records re-registered unstamped at load), partition 0+0==0")
+# reload leg: chrome op333 stays 1 (chrome records never reset; probe-batch211 reload pred chrome=1)
+_seg = s[s.index("(void)legacy_load(kPageHtml, 800.0f);", s.index("page reset:")):]
+_idx = _seg.index(f"{HEAD}, DOC_CHROME, 0, 0, 0) == 0")
+_abs = len(s) - len(_seg) + _idx
+s = s[:_abs] + s[_abs:].replace(f"{HEAD}, DOC_CHROME, 0, 0, 0) == 0", f"{HEAD}, DOC_CHROME, 0, 0, 0) == 1", 1)
 msg_only("fresh (op 330 page 0 -> 0 -> 0).", "fresh (op 333 page 0 -> 0 -> 0).")
 
 # --- sec3/sec4/sec5 comments + sec10 ---

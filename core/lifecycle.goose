@@ -5851,6 +5851,82 @@ fn failed_background_id_both_decoded_image_bytes(eng: Engine&) -> u64 {
     }
     b
 }
+// Failed owned-image IMG_ID+BOTH-GATED COUNT: every record
+// whose host decode stamp failed (`failed != 0`, the word
+// op 117 reports) AND whose `dom_dense` is NOT NONE_U32
+// (4294967295) — the parse-time owner word for `<img>`-owned
+// records (`css_compute_styles` in core/css.goose stamps
+// NONE_U32 only on CSS background resources, which no
+// `<img>` node owns) — AND which carries a nonzero `img_id`
+// (the identity word op 112 reports) — AND whose natural AND
+// decoded dims are ALL nonzero (`nat_w != 0` AND `nat_h != 0`
+// AND `dec_w != 0` AND `dec_h != 0`, the words ops
+// 113/114/115/116 report) — each counting 1. The count twin
+// of `failed_owned_both_image_count` op 315 (batch 193,
+// #206) on the img_id term, exactly as
+// `failed_background_id_both_image_count` op 330 (batch 208,
+// #206) twins `failed_background_both_image_count` op 312
+// (batch 190, #206) on the img_id term and this count twins
+// op 330 on the owner gate — opening the failed owned
+// img_id+both family on the both gate (count op 333, then
+// natural and decoded charges; the failed mirror of the
+// unfailed owned family 327/328/329). This count twins
+// `failed_id_nat_dec_image_count` op 227 (batch 106) on the
+// owner gate and `unfailed_owned_id_both_image_count` op 327
+// (batch 205) on the failed gate. This count and op 330
+// partition op 227 itself — pinned equality on every stamp
+// (0+0==0 fresh, 0+0==0 at the owned adopted stamp, 1+0==1
+// with the owned record itself stamp-failed at img 9, 1+0==1
+// with the background record failed at img 0 — the owner
+// gate holds it out here while op 330 still holds at 0 and
+// op 312 counts it — 1+0==1 with the background record
+// adopted not-failed at img 77 — the owner gate holds it out
+// here while op 324 counts it — 1+0==1 with the background
+// record adopted not-failed at img 0 — 1+1==2 with the
+// background record failed at img 77 — 1+0==1 with the
+// background record failed at img 0 again — 2+0==2 with the
+// second owned record stamp-failed at img 7 beside the
+// surviving failed owned record — 1+0==1 with that record
+// re-stamped failed at img_id 0 — the img_id gate drops it
+// here while op 315 still counts 2 — 1+1==2 in chrome with
+// the background record failed at img 5 beside the failed
+// owned record — 1+0==1 in chrome with the background record
+// adopted not-failed at img 5).
+// The img_id separation from op 315 (an owned record
+// restamped failed at img_id 0 drops here to 1 while op 315
+// holds at 2 — the img_id separation rides the owned gate);
+// the owner separation from op 330 (a failed background
+// adopted record counts there at 1 while this count stands
+// at 1 pinned beside it at the background-failed stamp —
+// the owner word drops it here and the img_id stamps on
+// background records move nothing here); the failed
+// separation from op 327's unfailed owned img_id+both count
+// (an unfailed owned adopted record counts there at 1 while
+// this count stands at 1 from the surviving failed owned
+// record at the restored stamps — the failed word drops the
+// unfailed record here); the dec terms separate it from op
+// 303's owned natural-gated count (an owned record restamped
+// at dec_w 0 or dec_h 0 drops here to 0 while the
+// natural-gated parent holds — the dec separation rides the
+// both gate); the nat terms separate it from op 297's owned
+// decoded-gated count (an owned record restamped at nat_w 0
+// or nat_h 0 drops here to 0 while the decoded-gated parent
+// holds — the nat separation); this count sits inside op
+// 315 (every counted record is a failed owned both-gated
+// record — pinned 1<=1 at the owned-failed stamps, 2<=2 at
+// the second-failed-owned stamp, 1<=2 at the owned img_id-0
+// stamp, 0<=0 at the owned zero-dims stamps, 1<=1 in chrome).
+fn failed_owned_id_both_image_count(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        let im .= eng.images[i];
+        if im.failed != 0 && im.dom_dense != NONE_U32 && im.img_id != 0 &&
+           im.nat_w != 0 && im.nat_h != 0 && im.dec_w != 0 && im.dec_h != 0 {
+            b += 1;
+        }
+    }
+    b
+}
 // Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
 // into the fused total for the selected engine (batch 91, #206).
 fn tab_gpu_bytes_total(eng: Engine&) -> u64 {
