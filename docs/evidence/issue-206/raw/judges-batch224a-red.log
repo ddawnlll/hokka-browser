@@ -1,0 +1,14 @@
+FAIL page idx2 bg adopted img77 not-failed: op 346 page 36 (owner gate weighs the bg record here while op 324 counts 1, op 314 falls to 0, op 326 weighs 24, op 330 holds at 0), partition 36==36+0
+FAIL page idx2 bg adopted img77 again: op 346 page 36 still (owner gate weighs the bg record here; op 326 weighs 24, op 314 falls to 0, op 330 holds at 0), partition 36==36+0
+FAIL page idx2 bg failed img77: op 346 page 36 still (no failed term - the failed bg record with img_id weighs here while op 330 climbs to 1, op 324 falls to 0, op 314 weighs 24, op 229 weighs 108), partition 36==0+36
+FAIL chrome idx0 failed img11 nat4x4 dec2x6 + idx1 bg failed img5 nat6x3 dec2x1: op 346 chrome 72 (failed background record with img_id weighs here with no failed/dims term; op 336 counts 1, op 331 chrome 72 beside it, op 229 chrome 56), op 346 page 0 still, partition 72==0+72 chrome
+FAIL chrome stamps: op 253 pinned 2, op 118 NONE_U32 on chrome idx1 still
+FAIL chrome idx1 bg adopted img5 nat6x3 dec2x1: op 346 chrome 72 still (no failed term - the failed bg record with img_id still weighs here; op 324 counts 1, op 326 weighs 8, op 314 falls to 0), partition 72==72+0 chrome
+FAIL out-of-range stamp moves nothing; op 346 ignores arg1/arg2/arg_bytes (0/72); unknown doc answers 0
+FAIL page idx2 bg adopted img77 dec0x3: op 346 page 36 still (no dec dims term here while op 337 falls to 0; op 244 weighs 936 = op 346 + owned scan)
+FAIL page idx2 bg adopted img77 restored dec2x3: op 346 page 36 still (op 337 back to 36)
+FAIL page idx0 owned adopted img7 dec0x8: op 346 page 36 still (no dec dims term here while op 339 falls to 1), partition 36==36+0
+FAIL page idx0 owned restored dec5x8 + bg restored: op 346 page 36 still (op 339 back to 2, op 337 back to 36)
+FAIL page reset: op 346 page 0 (records cleared outright), chrome 72 still; closed-document op 118 answers 0 not NONE_U32
+FAIL page reload: op 346 page 0 restored (records re-registered unstamped at load), partition 0==0+0
+RESULT FAIL
