@@ -20,7 +20,7 @@ The intended native GPU mapping is:
 | macOS | Metal |
 | Linux | Vulkan |
 
-The CPU renderer remains a tested fallback for headless semantic sessions, unsupported hosts, GPU initialization failure, device loss, and features not yet implemented by the GPU path. The GPU path must not be promoted to the default merely because it draws a triangle or because it is faster in a synthetic scene. Promotion is gated by real browser fixtures, pixel correctness, memory accounting, and native validation on all three hosts.
+Semantic-only sessions skip rendering. The CPU renderer remains a tested fallback for unsupported hosts, GPU initialization failure, device loss, and features not yet implemented by the GPU path. The GPU path must not be promoted to the default merely because it draws a triangle or because it is faster in a synthetic scene. Promotion is gated by real browser fixtures, pixel correctness, memory accounting, and native validation on all three hosts.
 
 ## Why revisit the 0.9.1 decision?
 
@@ -114,13 +114,18 @@ The initial implementation must not enable GPU scroll-copy reuse. First establis
 
 Invalidate retained contents on resize, device loss/recreation, scale/DPR change, navigation or scene reset, color-space change, resource-generation mismatch, failed present, and any unsupported operation. Uncertainty must fail closed to a full repaint.
 
-### 6. Pixel and compositing contract
+### 6. Pixel comparisons by stage
 
-The GPU renderer must preserve Hokka's canonical paint order and the 0.9.1 pixel contract. The formal damage model explicitly covers non-associative rounded RGBA8 blending; the renderer must not reorder contributors or silently reassociate blend operations.
+**Stages 2–5 may use native GPU blending and rasterization.** CPU/GPU byte equality and identical output across GPU backends are diagnostic goals during prototyping. The first geometry and text slices can proceed without custom integer compositing. Keep the CPU reference, existing goldens and damage judge unchanged.
 
-Do not rely on unspecified or backend-dependent fixed-function blend rounding for byte-exact output. The PoC must compare explicit shader/integer compositing against the canonical CPU reference. Any optimization that changes output bytes is rejected unless a separately reviewed pixel-contract revision proves it safe.
+Run two independent comparisons.
 
-The same Scene IR and bundled font fixtures must produce matching golden output on Windows, macOS, and Linux. If cross-backend byte parity cannot be achieved for a primitive or text path, that primitive remains on the CPU fallback; do not weaken the cross-platform correctness requirement to make the GPU milestone appear complete.
+- **GPU against CPU.** Use identical Scene IR, viewport, DPR, fonts and color space. Save both images, a diff heatmap, changed-pixel count and maximum absolute error per RGBA channel. Review differences on each fixture. Document any accepted rounding or antialiasing difference with its affected region and cause. Unexplained differences block the stage. Missing content, incorrect paint order, clipping, glyph placement or opacity groups always fail. A small global error can hide a missing thin border.
+- **Partial against full GPU repaint (Stage 4 onward).** After each transition, compare the retained result with a fresh full redraw on the same backend and device using the same settings. Require zero differing bytes, including after scroll reuse. Test readback is confined to the validation harness. Disable reuse and force a full repaint for any failing case until fixed.
+
+Preserve canonical contributor order and group boundaries throughout. The existing damage proof concerns rounded RGBA8 operations. Record where native blending differs and verify any optimization that depends on those assumptions before enabling it.
+
+**Stage 6 retains the 0.9.1 pixel contract.** Resolve prototype differences before promotion, or obtain a separate reviewed contract change with fixture-specific limits and updated evidence. A prototype exception never changes a release golden.
 
 ### 7. Text and images
 
@@ -135,6 +140,12 @@ The glyph atlas must have:
 
 Image decoding remains separate from GPU texture storage. Upload only the required display-size resource, account decoded and GPU copies separately, and evict by explicit policy. No unbounded image or glyph cache is allowed.
 
+### 8. Whole-frame CPU fallback
+
+For the first implementation, preflight the visible scene for unsupported operations. If any contributor is unsupported, render the entire frame on the CPU in canonical order. If acquisition, allocation, encoding or presentation fails, invalidate the retained texture and damage history, discard unsubmitted work and schedule a full CPU repaint from Scene IR. Never combine a partially rendered GPU frame with CPU patches.
+
+Allocate the CPU framebuffer only on switching to CPU mode. Report the cause, affected feature, fallback frame count and transition memory peak. Stay on CPU after device loss until explicit recovery or a new session. On GPU re-entry, rebuild resources and complete a full successful frame before reusing damage history. If CPU presentation also fails, report the failure and leave history invalid.
+
 ## Memory and process policy
 
 The GPU device must be lazy. Semantic-only/headless agent sessions must not initialize SDL video, create a GPU device, allocate a scene texture, or retain glyph/image GPU resources. A screenshot request may start a GPU session only when the requested output requires it.
@@ -143,7 +154,7 @@ The process boundary remains an experiment for 0.10. Measure both:
 - an in-process SDL3 GPU device; and
 - a killable GPU/render helper process using bounded IPC/shared-memory command and resource channels.
 
-Do not decide in advance that SDL3 makes an in-process device cheap. The Windows 0.9.1 measurements show why the ability to terminate the GPU owner can matter. Conversely, do not add a helper-process protocol without measuring its IPC, startup, and frame latency costs. Pick the simpler model that passes the memory and lifecycle gates.
+Do not decide in advance that SDL3 makes an in-process device cheap. The Windows 0.9.1 measurements show why the ability to terminate the GPU owner can matter. Conversely, do not add a helper-process protocol without measuring its IPC, startup, and frame latency costs. Measure crash recovery and retained memory after repeated create/destroy cycles for both models. For the helper, terminate it mid-frame and verify that the browser survives and repaints on CPU. Prefer isolation when both models meet the budgets and it demonstrably improves recovery.
 
 Initial resource policy:
 
@@ -171,6 +182,12 @@ Before adding SDL3, capture reproducible baselines on:
 
 Record blank idle, first frame, static text page, image-heavy page, long-document scrolling, resize, tab close, device shutdown, and post-shutdown memory. Record PWS/commit on Windows, phys_footprint on macOS, and PSS/USS/RSS on Linux separately. Do not combine unlike memory metrics.
 
+Include 1920×1080 and 3840×2160 physical viewports where supported. Record DPR and visible window count. A single BGRA8 scene surface costs about 7.9 and 31.6 MiB respectively before alignment. Report scene, swapchain, transient targets, atlases and staging allocations separately from process memory. Mark unavailable driver counters as unknown and avoid double-counting shared memory. If surface cost dominates, benchmark bounded tiles before adding a tile cache.
+
+Before collecting GPU results, commit the fixture set, hardware, refresh rate, warm-up, sample count and pass criteria. Replay identical input traces on CPU and GPU with the same presentation settings. Report first paint separately from steady-state scrolling, and record missed refreshes, fallback frequency and CPU time per scroll trace. Keep fallback frames in end-to-end results.
+
+Proposed starting targets for the reference machines are p95 frame production time (frame start through submission, excluding refresh wait) ≤ 16.67 ms at 60 Hz and ≤ 8.33 ms when targeting 120 Hz, plus 30% less process-tree CPU time during scrolling versus CPU rendering. Report presentation latency separately. Freeze applicable targets and first-paint, p99 and memory regression limits per host in Stage 0. Missing limits or missed budgets block promotion pending review.
+
 ### Stage 1 — SDL3 GPU admission and lifecycle probe
 
 Add a standalone probe, not yet the browser renderer. It must:
@@ -194,7 +211,7 @@ Implement the narrow Hokka GPU HAL and one SDL_GPU backend. Consume a small, det
 - clipping/scissors;
 - opacity groups.
 
-Do not add a second scene representation. Compare output against the CPU reference and profile device/allocator overhead.
+Do not add a second scene representation. Run the prototype CPU comparison in §6, including overlapping translucent shapes and thin clipped borders. Profile device and allocator overhead. Measure the cost of an exact compositing path separately if needed.
 
 ### Stage 3 — Images and text
 
@@ -222,18 +239,18 @@ A green build or a fast synthetic rectangle is insufficient. Every gate needs a 
 |---|---|
 | Dependency | Pinned SDL3 source/version, checksum, licence, offline build, minimal enabled subsystems, no unreviewed patches |
 | Native support | Native build and window/GPU smoke on Windows D3D12, macOS Metal, and Linux Vulkan |
-| Correctness | CPU-reference differential tests for all implemented primitives; zero mismatches on deterministic fixtures; damage transitions include adversarial invalidation cases |
-| Text | Same bundled fonts and Scene IR produce the required cross-platform glyph geometry and golden pixels |
-| Damage | Partial repaint equals full repaint; full fallback is correct; invalid swapchain/device state never reuses stale pixels |
+| Correctness | Stage 6 pixel contract in §6 met for every implemented primitive on each host, with CPU diffs and reviewed evidence |
+| Text | Identical glyph placement and bounds with bundled fonts, plus release goldens under the Stage 6 contract |
+| Damage | Partial repaint matches a fresh full GPU redraw byte for byte on the same backend; full fallback is correct; invalid swapchain/device state never reuses stale pixels |
 | Memory | Before/after idle and peak process memory plus GPU allocation reporting; compare the SDL3 path to the 0.9.1 CPU baseline on the same machine |
-| Lifecycle | Tab close and GPU shutdown release bounded resources; helper teardown returns its process to baseline; in-process path is evaluated for retained driver memory |
-| Latency | First paint, p50/p95/p99 frame time, scroll, resize, and present latency on realistic text/image fixtures |
+| Lifecycle | Tab close and GPU shutdown release bounded resources; helper exit releases its resources and returns the parent to its measured baseline; in-process path is evaluated for retained driver memory |
+| Latency | Meet the frozen Stage 0 budgets and report first paint, p50/p95/p99 frame times, scroll CPU time, resize, missed refreshes and present latency |
 | Idle work | No submitted frames when the scene is unchanged; no GPU startup for semantic-only sessions |
 | Failure | Missing device, unsupported feature, device loss, failed acquire/present, and allocation failure all fail closed to CPU or a documented unsupported state |
 
 **Memory decision rule:** the GPU path must show its complete incremental cost, not just SDL's own heap. The existing 0.9.1 40 MiB GPU-helper gate is the initial comparison target for an idle, initialized GPU owner, not a claim that SDL3 will meet it. If SDL3 exceeds that target, the PR must record the attribution and choose among (a) helper isolation, (b) a tighter resource profile, or (c) keeping GPU rendering opt-in. No unexplained allocation is waived.
 
-**Default-promotion rule:** all three modern desktop hosts must pass native correctness, memory, and lifecycle gates. A platform not run is BLOCKED, never PASS. Portable/legacy hosts may continue using the CPU renderer.
+**Default-promotion rule:** all three modern desktop hosts must pass every applicable gate, including the frozen performance budgets. A platform not run is BLOCKED, never PASS. Portable/legacy hosts may continue using the CPU renderer.
 
 ## Explicit non-goals
 
