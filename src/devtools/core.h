@@ -1,5 +1,5 @@
 // ============================================================================
-// src/developer_tools/core.h — Portable DevTools data model, live collector & text IR
+// src/devtools/core.h — Portable DevTools data model, live collector & text IR
 // ============================================================================
 //
 // WHY

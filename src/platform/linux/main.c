@@ -33,7 +33,7 @@
 // WHERE
 //   src/platform/linux/main.c ──calls──▶ hokka_* (Goose core)
 //                       ──calls──▶ host/net_broker.c, src/render/rasterization/cpu/scene_painter.c
-//                       ──calls──▶ src/developer_tools/core.c, src/developer_tools/ui.c
+//                       ──calls──▶ src/devtools/core.c, src/devtools/ui.c
 //                       ──calls──▶ host/devtools_html.c, src/browser/ui/ui_shell.c
 //                       ──calls──▶ host/hokka_js_abi.h (libhokka_v8.a; none with --no-js)
 //
@@ -65,11 +65,11 @@
 #include <time.h>
 #include <unistd.h>
 
-#include "developer_tools/core.h"
-#include "developer_tools/host.h"
+#include "devtools/core.h"
+#include "devtools/host.h"
 #include "browser/input/page_pointer.h"
-#include "developer_tools/ui.h"
-#include "developer_tools/html_view.h"
+#include "devtools/ui.h"
+#include "devtools/html_view.h"
 #include "browser/ui/ui_shell.h"
 #include "browser/ui/page_menu.h"
 #include "hokka_core.h"

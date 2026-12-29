@@ -38,8 +38,8 @@
 #include <dwrite.h>
 #include <wincodec.h>
 
-#include "developer_tools/core.h"
-#include "developer_tools/ui.h"
+#include "devtools/core.h"
+#include "devtools/ui.h"
 
 struct HokkaDevToolsWin;
 

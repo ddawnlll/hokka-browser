@@ -26,7 +26,7 @@
 
 #include <stddef.h>
 
-#include "developer_tools/core.h"
+#include "devtools/core.h"
 
 #ifdef __cplusplus
 extern "C" {

@@ -1,5 +1,5 @@
 // ============================================================================
-// src/cli.c — Headless CLI driving Hokka's Goose core directly
+// src/apps/cli.c — Headless CLI driving Hokka's Goose core directly
 // ============================================================================
 //
 // WHY
@@ -65,7 +65,7 @@
 #include "hokka_version.h"  // generated from VERSION by tools/gen_version.py (#278)
 #include "services/networking/broker.h"
 #include "render/rasterization/cpu/scene_painter.h"
-#include "developer_tools/core.h"
+#include "devtools/core.h"
 #include "engine/images/decoder.h"
 #include "engine/text/shaper.h"
 #ifdef HOKKA_WITH_V8

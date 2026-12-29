@@ -50,12 +50,12 @@
 #include "services/networking/broker.h"
 #include "services/javascript/js_abi.h"
 #include "browser/input/page_pointer.h"
-#include "developer_tools/host.h"
+#include "devtools/host.h"
 #include "engine/text/shaper.h"
 #include "engine/images/decoder.h"
 #include "render/rasterization/cpu/scene_painter.h"
-#include "developer_tools/core.h"
-#include "developer_tools/ui.h"
+#include "devtools/core.h"
+#include "devtools/ui.h"
 #include "browser/ui/page_menu.h"
 #include "wgpu_renderer.h"
 
@@ -75,7 +75,7 @@ static int g_no_js = 0;
 #include "base/localization/tables.h"
 #include "base/localization/settings.h"
 #include "platform/posix/locale_detect.h"
-#include "developer_tools/html_view.h"
+#include "devtools/html_view.h"
 
 static const uint64_t kHokkaBudgetBytes = 1024ULL * 1024ULL * 1024ULL;
 // Room left of the Hokka mark for the traffic lights (positionTrafficLights).

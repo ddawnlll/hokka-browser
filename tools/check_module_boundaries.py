@@ -61,11 +61,11 @@ DIRECTORY_CLASSES = {
     "browser": "browser",
     "platform": "platform",
     "services": "services",
-    "developer_tools": "devtools",
+    "devtools": "devtools",
+    "apps": "apps",
 }
 ROOT_FILE_CLASSES = {
     "app.goose": "apps",
-    "cli.c": "apps",
 }
 PLATFORM_INTERFACE_HEADERS = {"platform/platform_abi.h"}
 EXTERNAL_GOOSE_MODULES = {"std", "os", "dictionary"}

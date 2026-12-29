@@ -1,5 +1,5 @@
 // ============================================================================
-// src/developer_tools/html_view.c — DevTools drawn as Hokka UI markup
+// src/devtools/html_view.c — DevTools drawn as Hokka UI markup
 // ============================================================================
 //
 // WHY / WHAT / WHERE / INVARIANTS: see host/devtools_html.h.
@@ -25,7 +25,7 @@
 //
 // MONOGRAPH   [M:HOKKA_UI] [M:Y5] [M:Y8]
 // ============================================================================
-#include "developer_tools/html_view.h"
+#include "devtools/html_view.h"
 
 #include <math.h>
 #include <stdarg.h>

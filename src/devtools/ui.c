@@ -1,5 +1,5 @@
 // ============================================================================
-// src/developer_tools/ui.c — Portable native DevTools UI renderer & input engine
+// src/devtools/ui.c — Portable native DevTools UI renderer & input engine
 // ============================================================================
 //
 // WHY
@@ -50,7 +50,7 @@
 // MONOGRAPH   [M:Y5] [M:Y8] [M:0.5.2§10b]
 // ============================================================================
 
-#include "developer_tools/ui.h"
+#include "devtools/ui.h"
 
 #include "base/localization/localization.h"
 #include "base/localization/tables.h"

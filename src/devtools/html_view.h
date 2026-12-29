@@ -1,5 +1,5 @@
 // ============================================================================
-// src/developer_tools/html_view.h — DevTools drawn as Hokka UI markup
+// src/devtools/html_view.h — DevTools drawn as Hokka UI markup
 // ============================================================================
 //
 // WHY
@@ -36,7 +36,7 @@
 // ============================================================================
 #pragma once
 #include <stddef.h>
-#include "developer_tools/ui.h"
+#include "devtools/ui.h"
 
 #ifdef __cplusplus
 extern "C" {

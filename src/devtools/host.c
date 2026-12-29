@@ -23,7 +23,7 @@
 // MONOGRAPH   [M:Y8]
 // ============================================================================
 
-#include "developer_tools/host.h"
+#include "devtools/host.h"
 
 #include "base/localization/localization.h"
 #include "base/localization/tables.h"
@@ -40,7 +40,7 @@
 #include <sys/stat.h>
 #endif
 
-#include "developer_tools/ui.h"
+#include "devtools/ui.h"
 #include "hokka_core.h"
 #include "services/networking/broker.h"
 

@@ -186,7 +186,7 @@ cli: $(BUILD_DIR)/hokka
 CLI_OBJS := $(addprefix $(BUILD_DIR)/cli/,cli.o net_broker.o scene_painter.o devtools_core.o devtools_ui.o)
 
 # Every CLI object waits for the generated header, which some of them include.
-$(BUILD_DIR)/cli/cli.o: src/cli.c $(BUILD_DIR)/hokka_core.h $(BUILD_DIR)/hokka_version.h
+$(BUILD_DIR)/cli/cli.o: src/apps/cli.c $(BUILD_DIR)/hokka_core.h $(BUILD_DIR)/hokka_version.h
 	@mkdir -p $(BUILD_DIR)/cli
 	$(CC) $(CFLAGS) -MMD -MP $(SHAPER_CFLAGS) -DHOKKA_WITH_V8 -c $< -o $@
 $(BUILD_DIR)/cli/net_broker.o: src/services/networking/broker.c $(BUILD_DIR)/hokka_core.h $(BUILD_DIR)/hokka_version.h
@@ -195,10 +195,10 @@ $(BUILD_DIR)/cli/net_broker.o: src/services/networking/broker.c $(BUILD_DIR)/hok
 $(BUILD_DIR)/cli/scene_painter.o: src/render/rasterization/cpu/scene_painter.c $(BUILD_DIR)/hokka_core.h
 	@mkdir -p $(BUILD_DIR)/cli
 	$(CC) $(CFLAGS) -MMD -MP $(SHAPER_CFLAGS) -DHOKKA_WITH_V8 -c $< -o $@
-$(BUILD_DIR)/cli/devtools_core.o: src/developer_tools/core.c $(BUILD_DIR)/hokka_core.h
+$(BUILD_DIR)/cli/devtools_core.o: src/devtools/core.c $(BUILD_DIR)/hokka_core.h
 	@mkdir -p $(BUILD_DIR)/cli
 	$(CC) $(CFLAGS) -MMD -MP $(SHAPER_CFLAGS) -DHOKKA_WITH_V8 -c $< -o $@
-$(BUILD_DIR)/cli/devtools_ui.o: src/developer_tools/ui.c $(BUILD_DIR)/hokka_core.h
+$(BUILD_DIR)/cli/devtools_ui.o: src/devtools/ui.c $(BUILD_DIR)/hokka_core.h
 	@mkdir -p $(BUILD_DIR)/cli
 	$(CC) $(CFLAGS) -MMD -MP $(SHAPER_CFLAGS) -DHOKKA_WITH_V8 -c $< -o $@
 

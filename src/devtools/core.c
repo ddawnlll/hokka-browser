@@ -1,5 +1,5 @@
 // ============================================================================
-// src/developer_tools/core.c — Portable DevTools data model, live collector & text IR
+// src/devtools/core.c — Portable DevTools data model, live collector & text IR
 // ============================================================================
 //
 // WHY
@@ -30,7 +30,7 @@
 // MONOGRAPH   [M:Y8] [M:I1] [M:I3] [M:I6] [M:I9] [M:HOKKA_LEDGER] [M:0.5.2§10b] [M:0.5.2§10d]
 // ============================================================================
 
-#include "developer_tools/core.h"
+#include "devtools/core.h"
 
 #include "base/localization/localization.h"
 #include "base/localization/tables.h"

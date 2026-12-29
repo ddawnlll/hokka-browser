@@ -77,12 +77,12 @@ xcrun clang -isysroot "$SDK_PATH" -fobjc-arc -O2 -Wall -Wextra \
     "$ROOT_DIR/src/render/gpu/wgpu_present.c" \
     "$ROOT_DIR/src/render/gpu/backend.c" \
     "$ROOT_DIR/src/render/rasterization/cpu/scene_painter.c" \
-    "$ROOT_DIR/src/developer_tools/core.c" \
-    "$ROOT_DIR/src/developer_tools/ui.c" \
-    "$ROOT_DIR/src/developer_tools/html_view.c" \
+    "$ROOT_DIR/src/devtools/core.c" \
+    "$ROOT_DIR/src/devtools/ui.c" \
+    "$ROOT_DIR/src/devtools/html_view.c" \
     "$ROOT_DIR/src/browser/ui/ui_document.c" \
     "$ROOT_DIR/src/browser/ui/ui_shell.c" \
-    "$ROOT_DIR/src/developer_tools/host.c" \
+    "$ROOT_DIR/src/devtools/host.c" \
     "$ROOT_DIR/src/browser/ui/page_menu.c" \
     "$ROOT_DIR/src/render/compositing/ar_scc.c" \
     "$ROOT_DIR/src/render/compositing/damage.c" \

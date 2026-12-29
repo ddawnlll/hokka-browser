@@ -30,8 +30,8 @@
 #pragma once
 
 #import "HokkaTheme.h"
-#include "developer_tools/core.h"
-#include "developer_tools/ui.h"
+#include "devtools/core.h"
+#include "devtools/ui.h"
 
 @interface HokkaDevToolsView : NSView
 @property (nonatomic, assign) HokkaDevTools *devTools;

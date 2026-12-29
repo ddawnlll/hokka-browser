@@ -11,7 +11,7 @@
 #   1. Verifies Linux host and `pkg-config --exists x11 cairo`.
 #   2. Ensures build/libhokka_core.a and build/libhokka_v8.a are built.
 #   3. Compiles src/platform/linux/main.c + src/{networking/broker,rasterization/cpu/scene_painter,
-#      developer_tools/{core,ui,html_view},browser/ui/{ui_document,ui_shell}}.c
+#      devtools/{core,ui,html_view},browser/ui/{ui_document,ui_shell}}.c
 #      into build/hokka-linux.
 #   4. Runs build/hokka-linux --smoke-check tests/fixtures/welcome.html, with and
 #      without --no-js (no JS engine created [M:JS_ABI]).
@@ -58,12 +58,12 @@ CC="${CC:-cc}"
     "$ROOT_DIR/src/platform/linux/main.c" \
     "$ROOT_DIR/src/services/networking/broker.c" \
     "$ROOT_DIR/src/render/rasterization/cpu/scene_painter.c" \
-    "$ROOT_DIR/src/developer_tools/core.c" \
-    "$ROOT_DIR/src/developer_tools/ui.c" \
-    "$ROOT_DIR/src/developer_tools/html_view.c" \
+    "$ROOT_DIR/src/devtools/core.c" \
+    "$ROOT_DIR/src/devtools/ui.c" \
+    "$ROOT_DIR/src/devtools/html_view.c" \
     "$ROOT_DIR/src/browser/ui/ui_document.c" \
     "$ROOT_DIR/src/browser/ui/ui_shell.c" \
-    "$ROOT_DIR/src/developer_tools/host.c" \
+    "$ROOT_DIR/src/devtools/host.c" \
     "$ROOT_DIR/src/browser/ui/page_menu.c" \
     "$ROOT_DIR/src/browser/input/page_pointer.c" \
     "$ROOT_DIR/src/base/localization/settings.c" \

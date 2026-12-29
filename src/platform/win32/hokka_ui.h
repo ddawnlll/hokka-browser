@@ -35,8 +35,8 @@
 #include <windows.h>
 #include <d2d1.h>
 #include <dwrite.h>
-#include "developer_tools/core.h"
-#include "developer_tools/ui.h"
+#include "devtools/core.h"
+#include "devtools/ui.h"
 #include "browser/ui/page_menu.h"
 
 struct HokkaDevToolsWin;
