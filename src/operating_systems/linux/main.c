@@ -10,11 +10,11 @@
 //
 // WHAT
 //   - Scene IR -> Cairo rasterizer (rectangles, rounded borders, text, images).
-//   - The window frame is Hokka UI (#148): src/browser_interface/chrome_shell.c builds the
+//   - The window frame is Hokka UI (#148): src/browser/ui/ui_shell.c builds the
 //     chrome document (titlebar, memory chip, sidebar, card, flyouts, page
 //     menu, docked DevTools markup from host/devtools_html.c) and this file
 //     paints it below and above the page, as windows/main.cpp does. Clicks
-//     run its allowlisted data-hokka-cmd commands. The window manager keeps
+//     run its allowlisted data-hokka-command commands. The window manager keeps
 //     its own caption buttons; the Cairo HokkaDevToolsPainter draws only the
 //     detached (Pencere) DevTools window.
 //   - NOT BUILT OR RUN on Linux since the Hokka UI frame landed: must be
@@ -34,7 +34,7 @@
 //   src/operating_systems/linux/main.c ──calls──▶ hokka_* (Goose core)
 //                       ──calls──▶ host/net_broker.c, src/rasterization/cpu/scene_painter.c
 //                       ──calls──▶ src/developer_tools/core.c, src/developer_tools/ui.c
-//                       ──calls──▶ host/devtools_html.c, src/browser_interface/chrome_shell.c
+//                       ──calls──▶ host/devtools_html.c, src/browser/ui/ui_shell.c
 //                       ──calls──▶ host/hokka_js_abi.h (libhokka_v8.a; none with --no-js)
 //
 // INVARIANTS
@@ -70,8 +70,8 @@
 #include "input/page_pointer.h"
 #include "developer_tools/ui.h"
 #include "developer_tools/html_view.h"
-#include "browser_interface/chrome_shell.h"
-#include "browser_interface/page_menu.h"
+#include "browser/ui/ui_shell.h"
+#include "browser/ui/page_menu.h"
 #include "hokka_core.h"
 #include "javascript/js_abi.h"
 #include "images/decoder.h"
@@ -672,7 +672,7 @@ static void lx_layout_shell(const LxApp *app) {
     // The shared UI owns the side width (it follows the user's drag of the edge).
     float available = g_shell.width - (app->sidebar_visible ? 272.0f : 0.0f);
     float side_width = hokka_devtools_ui_side_width((HokkaDevToolsUI *)&app->dt_ui, available);
-    hokka_chrome_shell_place(&g_shell, devtools, side_width);
+    hokka_ui_shell_place(&g_shell, devtools, side_width);
 }
 
 // Returns the page viewport width: the card interior of the frame.
@@ -696,7 +696,7 @@ static int lx_on_page(float x, float y) {
 // True when window point (x, y) is on the closed bottom command pill's own
 // geometry (#255). The pill floats over the page card, so page dispatch must
 // win everywhere else: only the pill rect itself routes to chrome.
-// Rect mirrors src/browser_interface/chrome_shell.c command_bar_rect (CMD_BAR_* constants).
+// Rect mirrors src/browser/ui/ui_shell.c command_bar_rect (CMD_BAR_* constants).
 static int lx_on_command_pill(float x, float y) {
     float page_x = g_shell.sidebar_visible ? 272.0f : 0.0f;
     float page_r = g_shell.page_x + g_shell.page_w;
@@ -769,7 +769,7 @@ static void lx_fill_shell(LxApp *app) {
     g_shell.js_enabled = app->js_enabled ? 1 : 0;
     g_shell.theme_choice = (int8_t)app->theme_choice;
     g_shell.dark = app->dt_ui.dark ? 1 : 0;
-    hokka_chrome_shell_theme(g_shell.dark, &g_shell.colors);
+    hokka_ui_shell_theme(g_shell.dark, &g_shell.colors);
 
     // 2. The one tab, cut at a whole UTF-8 character, and the memory chip.
     uint64_t resident_bytes = lx_rss_bytes();
@@ -1055,8 +1055,8 @@ static void lx_render_into_surface(LxApp *app, cairo_surface_t *surf, int W, int
 
     // 1. The frame below the page: titlebar, sidebar, card.
     lx_fill_shell(app);
-    hokka_chrome_shell_show(&g_shell);
-    uint32_t over_first = hokka_chrome_shell_over_first();
+    hokka_ui_shell_show(&g_shell);
+    uint32_t over_first = hokka_ui_shell_over_first();
     uint32_t previous_document = hokka_doc_select(1);
     uint32_t mica = hokka_canvas_bg_color();
     lx_scene_clear(&scene_context, (mica >> 24) ? mica : 0xFFFFFFFFu, (float)W, (float)H);
@@ -1619,13 +1619,13 @@ static void lx_run_page_menu(LxApp *app, int cmd) {
 // one tab, no history and the window manager's caption buttons.
 // SKIP: back/forward, new tab, the IR view, the JS switch
 //       and the caption commands do nothing here yet — DEBT.md.
-static void lx_run_chrome_command(LxApp *app, HokkaChromeCmd command, int32_t arg) {
+static void lx_run_chrome_command(LxApp *app, HokkaBrowserUiCmd command, int32_t arg) {
     switch (command) {
-    case HOKKA_CHROME_CMD_COMMAND:
+    case HOKKA_BROWSER_UI_CMD_COMMAND:
         if (app->overlay == HOKKA_SHELL_OVERLAY_COMMAND) lx_close_overlay(app);
         else lx_open_command_bar(app);
         return;
-    case HOKKA_CHROME_CMD_COMMAND_ROW: {
+    case HOKKA_BROWSER_UI_CMD_COMMAND_ROW: {
         if (app->overlay != HOKKA_SHELL_OVERLAY_COMMAND) return;
         char query[768];
         snprintf(query, sizeof(query), "%s", app->command_text);
@@ -1634,17 +1634,17 @@ static void lx_run_chrome_command(LxApp *app, HokkaChromeCmd command, int32_t ar
         lx_redraw_all(app);
         return;
     }
-    case HOKKA_CHROME_CMD_RELOAD:
+    case HOKKA_BROWSER_UI_CMD_RELOAD:
         lx_close_overlay(app);
         lx_open_url(app, app->current_url);
         break;
-    case HOKKA_CHROME_CMD_HOME:
+    case HOKKA_BROWSER_UI_CMD_HOME:
         lx_close_overlay(app);
         lx_open_url(app, "tests/fixtures/welcome.html");
         break;
-    case HOKKA_CHROME_CMD_MEMORY:   lx_toggle_overlay(app, HOKKA_SHELL_OVERLAY_MEMORY); break;
-    case HOKKA_CHROME_CMD_SETTINGS: lx_toggle_overlay(app, HOKKA_SHELL_OVERLAY_SETTINGS); break;
-    case HOKKA_CHROME_CMD_LANGUAGE: {
+    case HOKKA_BROWSER_UI_CMD_MEMORY:   lx_toggle_overlay(app, HOKKA_SHELL_OVERLAY_MEMORY); break;
+    case HOKKA_BROWSER_UI_CMD_SETTINGS: lx_toggle_overlay(app, HOKKA_SHELL_OVERLAY_SETTINGS); break;
+    case HOKKA_BROWSER_UI_CMD_LANGUAGE: {
         // Runtime switch (#238): cycle en -> tr -> de, persist, rebuild
         // the chrome document from the new catalog. The page document,
         // URL, scroll and JS state are untouched.
@@ -1652,24 +1652,24 @@ static void lx_run_chrome_command(LxApp *app, HokkaChromeCmd command, int32_t ar
         hokka_ui_locale_set((sl_u8){ (uint8_t *)hokka_l10n_tag_for_locale(next_locale),
                                      (int64_t)strlen(hokka_l10n_tag_for_locale(next_locale)) });
         hokka_l10n_settings_save(NULL);
-        hokka_chrome_shell_reset();
+        hokka_ui_shell_reset();
         break;
     }
-    case HOKKA_CHROME_CMD_THEME:
+    case HOKKA_BROWSER_UI_CMD_THEME:
         app->theme_choice = arg < 0 ? -1 : (arg > 0 ? 1 : 0);
         app->dt_ui.dark = app->theme_choice == 1;
         break;
-    case HOKKA_CHROME_CMD_DEVTOOLS:
+    case HOKKA_BROWSER_UI_CMD_DEVTOOLS:
         lx_close_overlay(app);
         lx_toggle_devtools(app);
         return;
-    case HOKKA_CHROME_CMD_MENU:
+    case HOKKA_BROWSER_UI_CMD_MENU:
         lx_close_overlay(app);
         lx_run_page_menu(app, arg);
         return;
-    case HOKKA_CHROME_CMD_TAB:
-    case HOKKA_CHROME_CMD_SLEEP_BACKGROUND:    // no background tabs to put to sleep
-    case HOKKA_CHROME_CMD_INFO_CLOSE:
+    case HOKKA_BROWSER_UI_CMD_TAB:
+    case HOKKA_BROWSER_UI_CMD_SLEEP_BACKGROUND:    // no background tabs to put to sleep
+    case HOKKA_BROWSER_UI_CMD_INFO_CLOSE:
         lx_close_overlay(app);
         break;
     default:
@@ -2175,8 +2175,8 @@ int main(int argc, char **argv) {
             // 1. The frame's :hover, then whatever is on top under the pointer.
             //    Mid page-drag the frame hover is irrelevant and costly.
             int page_dragging = app.page_pt.dragging && (ev.xmotion.state & Button1Mask);
-            int repaint = page_dragging ? 0 : hokka_chrome_shell_hover(mx, my);
-            if (lx_flyout_open(&app) && hokka_chrome_shell_over_hit(mx, my)) {
+            int repaint = page_dragging ? 0 : hokka_ui_shell_hover(mx, my);
+            if (lx_flyout_open(&app) && hokka_ui_shell_over_hit(mx, my)) {
                 XDefineCursor(app.dpy, app.main_win, app.cursors[HOKKA_CURSOR_ARROW]);
                 if (repaint) lx_redraw_all(&app);
                 break;
@@ -2222,14 +2222,14 @@ int main(int argc, char **argv) {
                 // fall through to page dispatch below
             } else if (!is_dt_win && ev.xbutton.button == Button1) {
                 int32_t command_arg = -1;
-                HokkaChromeCmd command = hokka_chrome_shell_command_at(bx, by, &command_arg);
-                if (command != HOKKA_CHROME_CMD_NONE) {
+                HokkaBrowserUiCmd command = hokka_ui_shell_command_at(bx, by, &command_arg);
+                if (command != HOKKA_BROWSER_UI_CMD_NONE) {
                     lx_run_chrome_command(&app, command, command_arg);
                     break;
                 }
             }
             if (!is_dt_win && lx_flyout_open(&app)) {
-                if (!hokka_chrome_shell_over_hit(bx, by)) {
+                if (!hokka_ui_shell_over_hit(bx, by)) {
                     lx_close_overlay(&app);
                     lx_redraw_all(&app);
                 }

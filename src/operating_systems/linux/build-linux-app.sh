@@ -11,7 +11,7 @@
 #   1. Verifies Linux host and `pkg-config --exists x11 cairo`.
 #   2. Ensures build/libhokka_core.a and build/libhokka_v8.a are built.
 #   3. Compiles src/operating_systems/linux/main.c + src/{networking/broker,rasterization/cpu/scene_painter,
-#      developer_tools/{core,ui,html_view},browser_interface/{chrome_document,chrome_shell}}.c
+#      developer_tools/{core,ui,html_view},browser/ui/{ui_document,ui_shell}}.c
 #      into build/hokka-linux.
 #   4. Runs build/hokka-linux --smoke-check tests/fixtures/welcome.html, with and
 #      without --no-js (no JS engine created [M:JS_ABI]).
@@ -61,10 +61,10 @@ CC="${CC:-cc}"
     "$ROOT_DIR/src/developer_tools/core.c" \
     "$ROOT_DIR/src/developer_tools/ui.c" \
     "$ROOT_DIR/src/developer_tools/html_view.c" \
-    "$ROOT_DIR/src/browser_interface/chrome_document.c" \
-    "$ROOT_DIR/src/browser_interface/chrome_shell.c" \
+    "$ROOT_DIR/src/browser/ui/ui_document.c" \
+    "$ROOT_DIR/src/browser/ui/ui_shell.c" \
     "$ROOT_DIR/src/developer_tools/host.c" \
-    "$ROOT_DIR/src/browser_interface/page_menu.c" \
+    "$ROOT_DIR/src/browser/ui/page_menu.c" \
     "$ROOT_DIR/src/input/page_pointer.c" \
     "$ROOT_DIR/src/localization/settings.c" \
     "$ROOT_DIR/src/operating_systems/posix/locale_detect.c" \

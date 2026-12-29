@@ -1,0 +1,187 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 281,
+  "title": "[0.10.0][F5] Separate browser UI ownership from native shell adapters",
+  "change_kind": "nonvisual",
+  "base_sha": "92c58360d927c8385398f3b54c78c43f46aba978",
+  "head_sha": "b24265f4abc91f0f9352a72e44de255820f1962d",
+  "author": "antigravity",
+  "platform": {
+    "os": "Windows 11 build 10.0.26300",
+    "arch": "x86_64",
+    "runtime": "native",
+    "device": "AMD Ryzen 5 5600X 6-Core Processor"
+  },
+  "commands": [
+    "./build/Hokka.exe --screenshot docs/evidence/issue-281/raw/before-welcome.png --url tests/fixtures/welcome.html",
+    "pwsh -NoProfile -ExecutionPolicy Bypass -File src/operating_systems/win32/build-windows-app.ps1",
+    "./build/Hokka.exe --screenshot docs/evidence/issue-281/raw/after-welcome.png --url tests/fixtures/welcome.html",
+    "./build/Hokka.exe --smoke-check tests/fixtures/welcome.html",
+    "uv run --no-project python tools/check_module_boundaries.py",
+    "uv run --no-project python tools/foundation_baseline.py compare docs/evidence/issue-277/baseline-windows-x86_64.json build/f5-candidate/baseline-windows-x86_64.json",
+    "uv run --no-project python tests/judges/evidence_contract.py docs/evidence/issue-281/manifest.json"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "tools/check_module_boundaries.py",
+        "sha256": "43451de99b22a0b999f0f07220b83420c0bb57c29864839a046f96005bef5894"
+      },
+      {
+        "path": "tools/foundation_baseline.py",
+        "sha256": "7a1305658627d400c62945a6496799d2c84a723f4dbd4fca8e3fcb7181afc518"
+      },
+      {
+        "path": "tests/judges/evidence_contract.py",
+        "sha256": "6009e1725159d8490fc12c8d7a038c65d51bf49fb34ddc01cd37fd8ea16f7bb5"
+      },
+      {
+        "path": "Makefile",
+        "sha256": "64367444a9e187a817827394d7b18861127bf322d3394e0b15985ae83c5bef9d"
+      },
+      {
+        "path": "src/operating_systems/win32/build-windows-app.ps1",
+        "sha256": "9330a2578b3f68c98db9e987a644fcb2d14b61a0d38d5269fbd72d86b10e212a"
+      }
+    ],
+    "hash": "58a217d9262861d5f6cfdaf9f992fcf70b29cde718928223a74d145fe569716a"
+  },
+  "artifacts": [
+    {
+      "path": "raw/before-welcome.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "before",
+      "sha256": "9e85750f87cc2e9b336aa739cdf615afec0f5923724c67efa3def6cdd115aa50",
+      "bytes": 69590,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "92c58360d927c8385398f3b54c78c43f46aba978"
+    },
+    {
+      "path": "raw/after-welcome.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "candidate",
+      "sha256": "9e85750f87cc2e9b336aa739cdf615afec0f5923724c67efa3def6cdd115aa50",
+      "bytes": 69590,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "b24265f4abc91f0f9352a72e44de255820f1962d"
+    },
+    {
+      "path": "raw/crop-before-welcome.png",
+      "kind": "image",
+      "role": "crop",
+      "stage": "before",
+      "sha256": "dd9584f93cf50ee323a698c66057e8c0777681aae561deefa86dd59ee48b7a31",
+      "bytes": 5600,
+      "width": 1280,
+      "height": 120,
+      "source": "raw/before-welcome.png",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 1280,
+        "h": 120
+      }
+    },
+    {
+      "path": "raw/crop-after-welcome.png",
+      "kind": "image",
+      "role": "crop",
+      "stage": "candidate",
+      "sha256": "dd9584f93cf50ee323a698c66057e8c0777681aae561deefa86dd59ee48b7a31",
+      "bytes": 5600,
+      "width": 1280,
+      "height": 120,
+      "source": "raw/after-welcome.png",
+      "crop": {
+        "x": 0,
+        "y": 0,
+        "w": 1280,
+        "h": 120
+      }
+    },
+    {
+      "path": "raw/before-layout_box_model.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "before",
+      "sha256": "81802706457675f2270494b566513728eb9e0ca3c976b5f30dc67a240fd9d41e",
+      "bytes": 38036,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "92c58360d927c8385398f3b54c78c43f46aba978"
+    },
+    {
+      "path": "raw/after-layout_box_model.png",
+      "kind": "image",
+      "role": "full",
+      "stage": "candidate",
+      "sha256": "81802706457675f2270494b566513728eb9e0ca3c976b5f30dc67a240fd9d41e",
+      "bytes": 38036,
+      "width": 1280,
+      "height": 800,
+      "source_sha": "b24265f4abc91f0f9352a72e44de255820f1962d"
+    },
+    {
+      "path": "RESULTS.md",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "d1156e0da885aac3b804595c299a70c43336bf5d44f416a26995d2eff2903465",
+      "bytes": 4611
+    },
+    {
+      "path": "raw/smoke-traces.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "2a32e5539a21d5568cab6c2d65bab49779ea33386dcc6c8b7df1b2825ecd2841",
+      "bytes": 878
+    },
+    {
+      "path": "raw/boundaries.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "21440bf0a1896a6e7b179da1d73e86c1bb968f64d3d3049b10302d3c48d897a0",
+      "bytes": 3523
+    },
+    {
+      "path": "raw/f1-compare.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "92aafd408b76fcd1a2103a036373df9b248d1997853c98357f6e95b8c6d2ddee",
+      "bytes": 61
+    }
+  ],
+  "tests": {
+    "changed": true,
+    "reviewed": true,
+    "reviewer": "muse-ember-independent-reviewer",
+    "note": "judge renamed/edited (chrome_doc -> browser_ui); reviewer updated after independent review"
+  },
+  "review": {
+    "verdict": "PASS",
+    "reviewer": "muse-ember-independent-reviewer",
+    "reviewer_session": "f5-281-muse-ember-1.1-readonly-b24265f",
+    "independent_of_author": true,
+    "permissions": "read-only",
+    "base_sha": "92c58360d927c8385398f3b54c78c43f46aba978",
+    "head_sha": "b24265f4abc91f0f9352a72e44de255820f1962d",
+    "gate_hash": "58a217d9262861d5f6cfdaf9f992fcf70b29cde718928223a74d145fe569716a",
+    "evidence_sha256": "db313d233322e100f9ad2fe69d06fcab78b9222feafd9d1f8f29b0574f9feee3",
+    "vision_read": [
+      "raw/before-welcome.png",
+      "raw/after-welcome.png",
+      "raw/crop-before-welcome.png",
+      "raw/crop-after-welcome.png",
+      "raw/before-layout_box_model.png",
+      "raw/after-layout_box_model.png"
+    ],
+    "reviewed_at": "2026-12-29T12:32:31Z"
+  }
+}

@@ -9,7 +9,7 @@
 //
 // WHAT
 //   - Full-size content window (1280x800), transparent titlebar, hidden title
-//   - Window frame drawn by Hokka UI (#148): host/chrome_shell.c builds the
+//   - Window frame drawn by Hokka UI (#148): host/ui_shell.c builds the
 //     chrome document (titlebar, memory chip, sidebar, card, memory and
 //     settings flyouts, docked DevTools markup) and two HokkaShellLayerViews
 //     paint it below and above the Metal page canvas, as on Windows. The ⌘L
@@ -56,7 +56,7 @@
 #include "rasterization/cpu/scene_painter.h"
 #include "developer_tools/core.h"
 #include "developer_tools/ui.h"
-#include "browser_interface/page_menu.h"
+#include "browser/ui/page_menu.h"
 #include "wgpu_renderer.h"
 
 // --backend <auto|gpu|gl|cpu>: forced presentation tier for tests [M:HOKKA_BACKEND].
@@ -70,7 +70,7 @@ static int g_no_js = 0;
 #import "HokkaMemoryPanel.h"
 #import "HokkaDevToolsView.h"
 #import "HokkaShellLayer.h"
-#include "browser_interface/chrome_shell.h"
+#include "browser/ui/ui_shell.h"
 #include "localization/localization.h"
 #include "localization/tables.h"
 #include "localization/settings.h"
@@ -80,7 +80,7 @@ static int g_no_js = 0;
 static const uint64_t kHokkaBudgetBytes = 1024ULL * 1024ULL * 1024ULL;
 // Room left of the Hokka mark for the traffic lights (positionTrafficLights).
 static const float    kTrafficLightsWidth = 72.0f;
-// The Hokka UI sidebar width (host/chrome_shell.c SIDEBAR_W).
+// The Hokka UI sidebar width (host/ui_shell.c SIDEBAR_W).
 static const float    kShellSidebarWidth  = 272.0f;
 
 // Bridges V8 ES module / fetch() requests to the central net_broker in Hokka.app [M:M2] [M:M3].
@@ -1018,7 +1018,7 @@ static void HKFillShellTab(HokkaTab *tab, HokkaShellTab *entry) {
         view->js_enabled = (self.jsEnabled && !g_no_js) ? 1 : 0;
         view->theme_choice = (int8_t)self.themeChoice;
         view->dark = HKIsDarkAppearance(self.window.effectiveAppearance) ? 1 : 0;
-        hokka_chrome_shell_theme(view->dark, &view->colors);
+        hokka_ui_shell_theme(view->dark, &view->colors);
 
         // 2. Tabs and memory.
         view->tab_count = (int)MIN(self.tabs.count, (NSUInteger)HOKKA_SHELL_MAX_TABS);
@@ -1032,12 +1032,12 @@ static void HKFillShellTab(HokkaTab *tab, HokkaShellTab *entry) {
         if (self.devToolsOpen && self.devToolsUI.window_mode == HOKKA_DT_WIN_SIDE) devtools = HOKKA_SHELL_DEVTOOLS_SIDE;
         if (self.devToolsOpen && self.devToolsUI.window_mode == HOKKA_DT_WIN_MAX) devtools = HOKKA_SHELL_DEVTOOLS_MAX;
         float available = view->width - (view->sidebar_visible ? kShellSidebarWidth : 0.0f);
-        hokka_chrome_shell_place(view, devtools, hokka_devtools_ui_side_width(&_devToolsUI, available));
+        hokka_ui_shell_place(view, devtools, hokka_devtools_ui_side_width(&_devToolsUI, available));
         if (view->devtools_w > 0.0f && self.devTools) {
             view->devtools_html = hokka_devtools_html(&_devToolsUI, self.devTools, view->devtools_w, view->devtools_h,
                                                       [self devToolsDark], &view->devtools_len);
         }
-        hokka_chrome_shell_show(view);
+        hokka_ui_shell_show(view);
 
         // 4. Views in AppKit coordinates (y up) over the frame's DIPs (y down).
         CGFloat height = root.bounds.size.height;
@@ -1058,45 +1058,45 @@ static void HKFillShellTab(HokkaTab *tab, HokkaShellTab *entry) {
 // Runs a command of the Hokka UI frame (#148).
 // SKIP: command-flyout rows and the page menu never reach here — the ⌘L bar
 //       and NSMenu stay native on macOS (DEBT.md).
-- (void)runChromeCommand:(HokkaChromeCmd)command arg:(int32_t)arg {
+- (void)runChromeCommand:(HokkaBrowserUiCmd)command arg:(int32_t)arg {
     switch (command) {
-    case HOKKA_CHROME_CMD_BACK:             [self backAction:nil]; break;
-    case HOKKA_CHROME_CMD_FORWARD:          [self forwardAction:nil]; break;
-    case HOKKA_CHROME_CMD_RELOAD:           [self reloadAction:nil]; break;
-    case HOKKA_CHROME_CMD_HOME:             [self openWelcomeAction:nil]; break;
-    case HOKKA_CHROME_CMD_MEMORY:           [self toggleMemoryPanelAction:nil]; break;
-    case HOKKA_CHROME_CMD_SLEEP_BACKGROUND: [self sleepBackgroundTabsAction:nil]; break;
-    case HOKKA_CHROME_CMD_NEW_TAB:          [self newTabAction:nil]; break;
-    case HOKKA_CHROME_CMD_COMMAND:          [self focusLocationAction:nil]; break;
-    case HOKKA_CHROME_CMD_SHOW_IR:          [self showSemanticIRAction:nil]; break;
-    case HOKKA_CHROME_CMD_JS_TOGGLE:        [self toggleJSAction:nil]; break;
-    case HOKKA_CHROME_CMD_DEVTOOLS:         [self toggleDevToolsAction:nil]; break;
-    case HOKKA_CHROME_CMD_INFO_CLOSE:       [self closeShellFlyouts]; break;
-    case HOKKA_CHROME_CMD_MINIMIZE:         [self.window miniaturize:nil]; break;
-    case HOKKA_CHROME_CMD_MAXIMIZE:         [self.window zoom:nil]; break;
-    case HOKKA_CHROME_CMD_CLOSE:            [self.window performClose:nil]; break;
-    case HOKKA_CHROME_CMD_LANGUAGE: {
+    case HOKKA_BROWSER_UI_CMD_BACK:             [self backAction:nil]; break;
+    case HOKKA_BROWSER_UI_CMD_FORWARD:          [self forwardAction:nil]; break;
+    case HOKKA_BROWSER_UI_CMD_RELOAD:           [self reloadAction:nil]; break;
+    case HOKKA_BROWSER_UI_CMD_HOME:             [self openWelcomeAction:nil]; break;
+    case HOKKA_BROWSER_UI_CMD_MEMORY:           [self toggleMemoryPanelAction:nil]; break;
+    case HOKKA_BROWSER_UI_CMD_SLEEP_BACKGROUND: [self sleepBackgroundTabsAction:nil]; break;
+    case HOKKA_BROWSER_UI_CMD_NEW_TAB:          [self newTabAction:nil]; break;
+    case HOKKA_BROWSER_UI_CMD_COMMAND:          [self focusLocationAction:nil]; break;
+    case HOKKA_BROWSER_UI_CMD_SHOW_IR:          [self showSemanticIRAction:nil]; break;
+    case HOKKA_BROWSER_UI_CMD_JS_TOGGLE:        [self toggleJSAction:nil]; break;
+    case HOKKA_BROWSER_UI_CMD_DEVTOOLS:         [self toggleDevToolsAction:nil]; break;
+    case HOKKA_BROWSER_UI_CMD_INFO_CLOSE:       [self closeShellFlyouts]; break;
+    case HOKKA_BROWSER_UI_CMD_MINIMIZE:         [self.window miniaturize:nil]; break;
+    case HOKKA_BROWSER_UI_CMD_MAXIMIZE:         [self.window zoom:nil]; break;
+    case HOKKA_BROWSER_UI_CMD_CLOSE:            [self.window performClose:nil]; break;
+    case HOKKA_BROWSER_UI_CMD_LANGUAGE: {
         // Runtime switch (#238): cycle en -> tr -> de, persist; syncShell
         // rebuilds the chrome document. Page/tab state is untouched.
         int nextLocale = (hokka_l10n_current_locale() + 1) % HOKKA_L10N_LOCALE_COUNT;
         hokka_ui_locale_set((sl_u8){ (uint8_t *)hokka_l10n_tag_for_locale(nextLocale),
                                      (int64_t)strlen(hokka_l10n_tag_for_locale(nextLocale)) });
         hokka_l10n_settings_save(NULL);
-        hokka_chrome_shell_reset();
+        hokka_ui_shell_reset();
         break;
     }
-    case HOKKA_CHROME_CMD_TAB:
+    case HOKKA_BROWSER_UI_CMD_TAB:
         self.memoryPanelOpen = NO;
         self.settingsOpen = NO;
         [self selectTabAtIndex:arg];
         break;
-    case HOKKA_CHROME_CMD_SETTINGS: {
+    case HOKKA_BROWSER_UI_CMD_SETTINGS: {
         BOOL open = !self.settingsOpen;
         self.memoryPanelOpen = NO;
         self.settingsOpen = open;
         break;
     }
-    case HOKKA_CHROME_CMD_THEME:
+    case HOKKA_BROWSER_UI_CMD_THEME:
         self.themeChoice = arg < 0 ? -1 : (arg > 0 ? 1 : 0);
         NSApp.appearance = self.themeChoice < 0 ? nil
                          : [NSAppearance appearanceNamed:(self.themeChoice ? NSAppearanceNameDarkAqua
@@ -2439,7 +2439,7 @@ static void HKFillShellTab(HokkaTab *tab, HokkaShellTab *entry) {
     };
     [root addSubview:self.canvasView];
 
-    // 2. The sidebar is part of the Hokka UI frame (chrome_shell.c put_sidebar).
+    // 2. The sidebar is part of the Hokka UI frame (ui_shell.c put_sidebar).
 
     // 3. Floating ⌘L command line + palette over bottom-centre of page.
     self.commandLine = [[HokkaCommandLineController alloc] initWithParent:root];
@@ -2518,7 +2518,7 @@ static void HKFillShellTab(HokkaTab *tab, HokkaShellTab *entry) {
     self.shellFront = [[HokkaShellLayerView alloc] initWithFrame:root.bounds front:YES];
     [root addSubview:self.shellFront];
     for (HokkaShellLayerView *layer in @[ self.shellBack, self.shellFront ]) {
-        layer.onCommand = ^(HokkaChromeCmd command, int32_t arg) { [weakSelf runChromeCommand:command arg:arg]; };
+        layer.onCommand = ^(HokkaBrowserUiCmd command, int32_t arg) { [weakSelf runChromeCommand:command arg:arg]; };
         layer.flyoutOpen = ^BOOL { return [weakSelf shellFlyoutOpen]; };
         layer.onDismiss = ^{ [weakSelf closeShellFlyouts]; };
         layer.onHoverChange = ^{

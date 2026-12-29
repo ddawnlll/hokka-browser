@@ -70,7 +70,7 @@ DIRECTORY_CLASSES = {
     "rasterization": "render",
     "compositing": "render",
     "gpu": "render",
-    "browser_interface": "browser",
+    "browser": "browser",
     "input": "browser",
     "operating_systems": "platform",
     "networking": "services",

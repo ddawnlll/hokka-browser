@@ -1,5 +1,5 @@
 // ============================================================================
-// src/browser_interface/page_menu.h — The page's right-click menu, shared by every shell
+// src/browser/ui/page_menu.h — The page's right-click menu, shared by every shell
 // ============================================================================
 //
 // WHY

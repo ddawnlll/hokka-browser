@@ -358,10 +358,10 @@ $PresentObj  = Join-Path $BuildDir 'wgpu_present.obj'
 $UiObj       = Join-Path $BuildDir 'hokka_ui.obj'
 $MainObj     = Join-Path $BuildDir 'main.obj'
 $MainCpp     = Join-Path $WinDir 'main.cpp'
-$ChromeDocObj = Join-Path $BuildDir 'chrome_doc.obj'
-$ChromeShellObj = Join-Path $BuildDir 'chrome_shell.obj'
+$BrowserUiDocObj = Join-Path $BuildDir 'browser_ui_doc.obj'
+$BrowserUiShellObj = Join-Path $BuildDir 'ui_shell.obj'
 $DtHtmlObj = Join-Path $BuildDir 'devtools_html.obj'
-$ChromeUiaObj = Join-Path $BuildDir 'chrome_uia.obj'
+$BrowserUiUiaObj = Join-Path $BuildDir 'browser_uia.obj'
 $L10nSettingsObj = Join-Path $BuildDir 'l10n_settings.obj'
 $L10nDetectWinObj = Join-Path $BuildDir 'l10n_detect_win.obj'
 
@@ -371,15 +371,15 @@ Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'developer_tools\core.c'), "/Fo$DtCoreObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'developer_tools\ui.c'), "/Fo$DtUiObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'developer_tools\host.c'), "/Fo$DtHostObj"))
-Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'browser_interface\page_menu.c'), "/Fo$PageMenuObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'browser/ui\page_menu.c'), "/Fo$PageMenuObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'localization\settings.c'), "/Fo$L10nSettingsObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8', '/D_WIN32_WINNT=0x0600') + $IncludeFlags + @('/c', (Join-Path $WinDir 'l10n_detect_win.cpp'), "/Fo$L10nDetectWinObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'gpu\backend.c'), "/Fo$BackendObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'gpu\wgpu_present.c'), "/Fo$PresentObj"))
-Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'browser_interface\chrome_document.c'), "/Fo$ChromeDocObj"))
-Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'browser_interface\chrome_shell.c'), "/Fo$ChromeShellObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'browser/ui\ui_document.c'), "/Fo$BrowserUiDocObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'browser/ui\ui_shell.c'), "/Fo$BrowserUiShellObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'developer_tools\html_view.c'), "/Fo$DtHtmlObj"))
-Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'chrome_uia.cpp'), "/Fo$ChromeUiaObj"))
+Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'browser_uia.cpp'), "/Fo$BrowserUiUiaObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'input_win.c'), "/Fo$InputWinObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $SrcDir 'input\shell_input.c'), "/Fo$ShellInObj"))
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/EHsc', '/std:c++17', '/utf-8') + $IncludeFlags + @('/c', (Join-Path $WinDir 'devtools_win.cpp'), "/Fo$DtWinObj"))
@@ -440,7 +440,7 @@ $LinkArgs = @(
     $DtUiObj,
     $DtHostObj, $PageMenuObj,
     $DtWinObj,
-    $RendererObj, $GpuHostObj, $GpuRingObj, $BackendObj, $PresentObj, $InputWinObj, $ShellInObj, $ChromeDocObj, $ChromeShellObj, $DtHtmlObj, $ChromeUiaObj, $L10nSettingsObj, $L10nDetectWinObj,
+    $RendererObj, $GpuHostObj, $GpuRingObj, $BackendObj, $PresentObj, $InputWinObj, $ShellInObj, $BrowserUiDocObj, $BrowserUiShellObj, $DtHtmlObj, $BrowserUiUiaObj, $L10nSettingsObj, $L10nDetectWinObj,
     $UiObj,
     $MainObj,
     $VersionRes,
@@ -462,30 +462,30 @@ Copy-Item -LiteralPath $WgpuDll -Destination $OutDll -Force
 Copy-Item -LiteralPath (Join-Path $RootDir 'tests\fixtures\welcome.html') -Destination $OutWelcome -Force
 
 # Chrome document judge (#197): pages cannot reach chrome or hokka: resources.
-$ChromeDocTestExe = Join-Path $BuildDir 'chrome_doc_test.exe'
+$BrowserUiDocTestExe = Join-Path $BuildDir 'browser_ui_test.exe'
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @(
-    (Join-Path $RootDir 'tests\judges\chrome_doc\chrome_doc_test.c'), $ChromeDocObj, $NetObj, $CoreLib,
-    "/Fe$ChromeDocTestExe", "/Fo$BuildDir\") + $WinSdkLibs)
-Invoke-Native $ChromeDocTestExe @((Join-Path $RootDir 'resources\chrome\chrome.html'))
+    (Join-Path $RootDir 'tests\judges\browser_ui\browser_ui_test.c'), $BrowserUiDocObj, $NetObj, $CoreLib,
+    "/Fe$BrowserUiDocTestExe", "/Fo$BuildDir\") + $WinSdkLibs)
+Invoke-Native $BrowserUiDocTestExe @((Join-Path $RootDir 'resources\browser\ui\browser.html'))
 
 # Memory panel judge (#198): Hokka UI panel shows the native numbers (E23 cost).
 $MemPanelExe = Join-Path $BuildDir 'memory_panel_test.exe'
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @(
-    (Join-Path $RootDir 'tests\judges\memory_panel\memory_panel_test.c'), $ChromeDocObj, $CoreLib,
+    (Join-Path $RootDir 'tests\judges\memory_panel\memory_panel_test.c'), $BrowserUiDocObj, $CoreLib,
     "/Fe$MemPanelExe", "/Fo$BuildDir\") + $WinSdkLibs + @('psapi.lib'))
-Invoke-Native $MemPanelExe @((Join-Path $RootDir 'resources\chrome\chrome.html'))
+Invoke-Native $MemPanelExe @((Join-Path $RootDir 'resources\browser\ui\browser.html'))
 
 # DevTools markup judge (#201): page text in DevTools never becomes chrome markup.
 $DtHtmlExe = Join-Path $BuildDir 'devtools_html_test.exe'
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @(
-    (Join-Path $RootDir 'tests\judges\devtools_html\devtools_html_test.c'), $DtHtmlObj, $ChromeShellObj, $ChromeDocObj,
+    (Join-Path $RootDir 'tests\judges\devtools_html\devtools_html_test.c'), $DtHtmlObj, $BrowserUiShellObj, $BrowserUiDocObj,
     $DtUiObj, $DtCoreObj, $PainterObj, $NetObj, $CoreLib, "/Fe$DtHtmlExe", "/Fo$BuildDir\") + $WinSdkLibs + @('psapi.lib'))
 Invoke-Native $DtHtmlExe
 
 # Shell frame judge (#148): the frame Linux and macOS draw, checked here.
 $ShellFrameExe = Join-Path $BuildDir 'shell_frame_test.exe'
 Invoke-Native 'cl.exe' (@('/nologo', '/O2', '/MT', '/std:c11', '/utf-8') + $IncludeFlags + @(
-    (Join-Path $RootDir 'tests\judges\shell_frame\shell_frame_test.c'), $ChromeShellObj, $ChromeDocObj, $NetObj, $CoreLib,
+    (Join-Path $RootDir 'tests\judges\shell_frame\shell_frame_test.c'), $BrowserUiShellObj, $BrowserUiDocObj, $NetObj, $CoreLib,
     "/Fe$ShellFrameExe", "/Fo$BuildDir\") + $WinSdkLibs)
 Invoke-Native $ShellFrameExe
 

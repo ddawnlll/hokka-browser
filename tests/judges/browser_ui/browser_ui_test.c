@@ -1,5 +1,5 @@
 // ============================================================================
-// judges/chrome_doc/chrome_doc_test.c — the chrome document stays privileged
+// judges/browser_ui/browser_ui_test.c — the chrome document stays privileged
 // ============================================================================
 //
 // WHY
@@ -9,8 +9,8 @@
 //   charged to the ledger.
 //
 // WHAT
-//   Loads resources/chrome/chrome.html into the chrome engine and a hostile page
-//   (which fakes data-hokka-cmd everywhere) into the page engine, then
+//   Loads resources/browser/ui/browser.html into the chrome engine and a hostile page
+//   (which fakes data-hokka-command everywhere) into the page engine, then
 //   checks: the strip exposes exactly the allowlisted commands; a page
 //   attribute never becomes a command; unknown names map to nothing; the
 //   broker refuses fetches and overrides of hokka: URLs; the ledger reports
@@ -18,7 +18,7 @@
 //
 // WHERE
 //   windows/build-windows-app.ps1 ──builds/runs──▶ this test
-//   ──calls──▶ src/browser_interface/chrome_document.c, host/net_broker.c, core exports
+//   ──calls──▶ src/browser/ui/ui_document.c, host/net_broker.c, core exports
 //
 // INVARIANTS
 //   - Judge and implementation change in separate commits [M:I10].
@@ -32,7 +32,7 @@
 #include <string.h>
 
 #include "hokka_core.h"
-#include "browser_interface/chrome_document.h"
+#include "browser/ui/ui_document.h"
 #include "networking/broker.h"
 
 static int g_fail = 0;
@@ -70,13 +70,13 @@ static long long ledger_chrome_bytes(void) {
 
 static const char kHostilePage[] =
     "<!doctype html><html><body style='margin:0'>"
-    "<div data-hokka-cmd='home' style='width:2000px;height:2000px'>"
-    "<span data-hokka-cmd='back'>click me</span>"
+    "<div data-hokka-command='home' style='width:2000px;height:2000px'>"
+    "<span data-hokka-command='back'>click me</span>"
     "<a href='hokka://chrome/chrome.html'>chrome</a></div></body></html>";
 
 int main(int argc, char **argv) {
     goose_init(argc, argv);
-    const char *chrome_path = (argc > 1) ? argv[1] : "resources/chrome/chrome.html";
+    const char *chrome_path = (argc > 1) ? argv[1] : "resources/browser/ui/browser.html";
     size_t clen = 0;
     uint8_t *chrome = slurp(chrome_path, &clen);
     if (!chrome) { fprintf(stderr, "missing %s\n", chrome_path); return 2; }
@@ -87,28 +87,28 @@ int main(int argc, char **argv) {
     check(ledger_chrome_bytes() == 0, "ledger has no chrome bytes before chrome loads");
 
     // 2. The chrome strip loads and exposes exactly the allowlisted commands.
-    float band = hokka_chrome_doc_load(chrome, clen, 1024.0f);
+    float band = hokka_browser_ui_doc_load(chrome, clen, 1024.0f);
     check(band > 0.0f && band < 200.0f, "chrome strip renders with a strip height");
     int seen[8] = { 0 };
     for (float y = 0.5f; y < band; y += 2.0f) {
         for (float x = 0.5f; x < 1024.0f; x += 2.0f) {
-            HokkaChromeCmd c = hokka_chrome_doc_command_at(x, y);
+            HokkaBrowserUiCmd c = hokka_browser_ui_doc_command_at(x, y);
             if ((int)c >= 0 && (int)c < 8) seen[c] = 1;
         }
     }
-    check(seen[HOKKA_CHROME_CMD_BACK] && seen[HOKKA_CHROME_CMD_FORWARD] &&
-          seen[HOKKA_CHROME_CMD_RELOAD] && seen[HOKKA_CHROME_CMD_HOME], "strip exposes back/forward/reload/home");
+    check(seen[HOKKA_BROWSER_UI_CMD_BACK] && seen[HOKKA_BROWSER_UI_CMD_FORWARD] &&
+          seen[HOKKA_BROWSER_UI_CMD_RELOAD] && seen[HOKKA_BROWSER_UI_CMD_HOME], "strip exposes back/forward/reload/home");
     check(hokka_doc_current() == 0, "chrome helpers restore the page selection");
 
     // 3. Page attributes never become commands; the far right of the strip has
-    //    no command even though the page claims data-hokka-cmd everywhere.
-    check(hokka_chrome_doc_command_at(1020.0f, band * 0.5f) == HOKKA_CHROME_CMD_NONE,
-          "page data-hokka-cmd is not read as a chrome command");
-    check(hokka_chrome_doc_command_at(500.0f, band + 300.0f) == HOKKA_CHROME_CMD_NONE,
+    //    no command even though the page claims data-hokka-command everywhere.
+    check(hokka_browser_ui_doc_command_at(1020.0f, band * 0.5f) == HOKKA_BROWSER_UI_CMD_NONE,
+          "page data-hokka-command is not read as a chrome command");
+    check(hokka_browser_ui_doc_command_at(500.0f, band + 300.0f) == HOKKA_BROWSER_UI_CMD_NONE,
           "points outside the strip carry no command");
-    check(hokka_chrome_cmd_from_name((const uint8_t *)"eval", 4) == HOKKA_CHROME_CMD_NONE,
+    check(hokka_browser_ui_cmd_from_name((const uint8_t *)"eval", 4) == HOKKA_BROWSER_UI_CMD_NONE,
           "unknown command names are refused");
-    check(hokka_chrome_cmd_from_name((const uint8_t *)"BACK", 4) == HOKKA_CHROME_CMD_NONE,
+    check(hokka_browser_ui_cmd_from_name((const uint8_t *)"BACK", 4) == HOKKA_BROWSER_UI_CMD_NONE,
           "command names are exact, not case-folded");
 
     // 4. No fetch path serves hokka: resources.
@@ -135,7 +135,7 @@ int main(int argc, char **argv) {
 
     free(chrome);
     if (g_fail) return 1;
-    printf("chrome_doc (#197) PASS: strip %.1f px, 4 allowlisted commands, hokka: refused, ledger %lld bytes\n",
+    printf("browser_ui (#197) PASS: strip %.1f px, 4 allowlisted commands, hokka: refused, ledger %lld bytes\n",
            band, loaded);
     return 0;
 }

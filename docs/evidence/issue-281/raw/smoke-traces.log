@@ -1,0 +1,11 @@
+=== BEFORE (base 92c5836 binary) ===
+Hokka Win32 smoke-check PASS: title="Hokka v0.7.3 — Developer Preview" nodes=220 scene=100 semantic=53 content_h=2399.9
+Hokka Win32 integrated V8 DOM smoke-check PASS: js_engine=v8 working_set_kib=25036
+Hokka Win32 smoke-check PASS: title="Hokka v0.7.3 — Developer Preview" nodes=220 scene=100 semantic=53 content_h=2399.9
+Hokka Win32 --no-js smoke-check PASS: js_engine=none working_set_kib=15852
+
+=== AFTER (head b24265f binary) ===
+Hokka Win32 smoke-check PASS: title="Hokka v0.7.3 — Developer Preview" nodes=220 scene=100 semantic=53 content_h=2399.9
+Hokka Win32 integrated V8 DOM smoke-check PASS: js_engine=v8 working_set_kib=24668
+Hokka Win32 smoke-check PASS: title="Hokka v0.7.3 — Developer Preview" nodes=220 scene=100 semantic=53 content_h=2399.9
+Hokka Win32 --no-js smoke-check PASS: js_engine=none working_set_kib=15848

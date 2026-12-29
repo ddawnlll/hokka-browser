@@ -327,7 +327,7 @@ def _run_c11_unit_test_fallback() -> None:
 #include "developer_tools/core.h"
 #include "developer_tools/ui.h"
 #include "developer_tools/host.h"
-#include "browser_interface/page_menu.h"
+#include "browser/ui/page_menu.h"
 #include "net_broker.h"
 #include <stdlib.h>
 
@@ -1112,7 +1112,7 @@ int main(void) {
                 f'@echo off\r\n'
                 f'call "{vcvars}" >nul || exit /b 1\r\n'
                 f'cl.exe /nologo /O2 /MT /W3 /std:c11 /I"{inc_dir}" /I"{ROOT / "src"}" /I"{ROOT / "src"}" '
-                f'"{test_c}" "{ROOT / "src" / "developer_tools" / "core.c"}" "{ROOT / "src" / "developer_tools" / "host.c"}" "{ROOT / "src" / "developer_tools" / "ui.c"}" "{ROOT / "src" / "rasterization" / "cpu" / "scene_painter.c"}" "{ROOT / "src" / "browser_interface" / "page_menu.c"}" "{ROOT / "src" / "localization" / "localization.c"}" '
+                f'"{test_c}" "{ROOT / "src" / "developer_tools" / "core.c"}" "{ROOT / "src" / "developer_tools" / "host.c"}" "{ROOT / "src" / "developer_tools" / "ui.c"}" "{ROOT / "src" / "rasterization" / "cpu" / "scene_painter.c"}" "{ROOT / "src" / "browser/ui" / "page_menu.c"}" "{ROOT / "src" / "localization" / "localization.c"}" '
                 f'/Fe:"{exe}" /Fo:"{tdp}\\\\" || exit /b 1\r\n'
                 f'"{exe}" || exit /b 1\r\n',
                 encoding="utf-8",
@@ -1133,7 +1133,7 @@ int main(void) {
                 str(ROOT / "src" / "developer_tools" / "host.c"),
                 str(ROOT / "src" / "developer_tools" / "ui.c"),
                 str(ROOT / "src" / "rasterization" / "cpu" / "scene_painter.c"),
-                str(ROOT / "src" / "browser_interface" / "page_menu.c"),
+                str(ROOT / "src" / "browser/ui" / "page_menu.c"),
                 str(ROOT / "src" / "localization" / "localization.c"),
                 "-lm", "-o", str(exe),
             ]

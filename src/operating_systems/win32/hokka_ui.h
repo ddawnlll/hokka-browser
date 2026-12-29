@@ -3,7 +3,7 @@
 // ============================================================================
 //
 // WHY
-//   The Hokka UI chrome document (host/chrome_shell.c) draws the window
+//   The Hokka UI chrome document (host/ui_shell.c) draws the window
 //   (#148). The Win32 shell still needs the Windows-only chrome logic that is
 //   not drawing: Mica, frame hit-testing, page and DevTools layout, the
 //   command palette's rows and keys, and Narrator cues.
@@ -37,7 +37,7 @@
 #include <dwrite.h>
 #include "developer_tools/core.h"
 #include "developer_tools/ui.h"
-#include "browser_interface/page_menu.h"
+#include "browser/ui/page_menu.h"
 
 struct HokkaDevToolsWin;
 
@@ -130,7 +130,7 @@ struct HokkaUiAction {
 
 struct HokkaWinUi;
 
-// Icons of command rows and menu entries; same order as host/chrome_shell.h
+// Icons of command rows and menu entries; same order as host/ui_shell.h
 // HOKKA_SHELL_ICON_*, so the Hokka UI shell shows what this chrome shows (#148).
 enum HokkaUiIcon {
     HOKKA_UI_ICON_NONE = 0, HOKKA_UI_ICON_TAB, HOKKA_UI_ICON_LINK, HOKKA_UI_ICON_SEARCH,

@@ -13,7 +13,7 @@
 #     Turkish-specific characters or multi-word English sentences.
 #   - Markup/identifiers are exempt by construction: the rule needs either
 #     a Turkish letter or at least two words with a lowercase letter, and
-#     URLs, CSS, and data-hokka-cmd values do not match. The few legitimate
+#     URLs, CSS, and data-hokka-command values do not match. The few legitimate
 #     hits (format units like "MB", log prefixes) are allowlisted by exact
 #     file+literal pair with a reason in ALLOWLIST below.
 #
@@ -37,13 +37,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 MIGRATED_FILES = [
-    "src/browser_interface/chrome_shell.c",
-    "src/browser_interface/chrome_document.c",
-    "src/browser_interface/page_menu.c",
+    "src/browser/ui/ui_shell.c",
+    "src/browser/ui/ui_document.c",
+    "src/browser/ui/page_menu.c",
     "src/document/lifecycle.goose",
     "src/localization/bridge.goose",
     "src/operating_systems/linux/main.c",
-    "resources/chrome/chrome.html",
+    "resources/browser/ui/browser.html",
 ]
 
 TURKISH_CHARS = set("çÇğĞıİöÖşŞüÜ")
@@ -51,11 +51,11 @@ TURKISH_CHARS = set("çÇğĞıİöÖşŞüÜ")
 # Legitimate literals that match the heuristic but are not translatable UI
 # text: (file, literal) -> why it is allowed.
 ALLOWLIST = {
-    ("src/browser_interface/chrome_shell.c", "%u MB"): "size unit, locale-invariant",
-    ("src/browser_interface/chrome_document.c", "%u MB"): "size unit, locale-invariant",
-    ("src/browser_interface/chrome_shell.c", "width: %.1f%%"): "CSS declaration",
-    ("src/browser_interface/chrome_document.c", "width: %.1f%%"): "CSS declaration",
-    ("src/browser_interface/chrome_document.c", "fill on"): "CSS class pair, not prose",
+    ("src/browser/ui/ui_shell.c", "%u MB"): "size unit, locale-invariant",
+    ("src/browser/ui/ui_document.c", "%u MB"): "size unit, locale-invariant",
+    ("src/browser/ui/ui_shell.c", "width: %.1f%%"): "CSS declaration",
+    ("src/browser/ui/ui_document.c", "width: %.1f%%"): "CSS declaration",
+    ("src/browser/ui/ui_document.c", "fill on"): "CSS class pair, not prose",
     ("src/operating_systems/linux/main.c", "xclip -selection clipboard -i >/dev/null 2>&1"): "shell command line",
     ("src/operating_systems/linux/main.c", "V8 DevTools unavailable"): "developer diagnostic, not UI text",
     ("src/operating_systems/linux/main.c", "Monospace"): "Cairo font family identifier",
@@ -215,7 +215,7 @@ def is_offence(literal: str) -> bool:
         return False
     if "smoke-check" in literal or "eval failed" in literal:
         return False
-    if "data-hokka-cmd" in literal or "aria-label" in literal:
+    if "data-hokka-command" in literal or "aria-label" in literal:
         return False
     if "{" in decoded and ":" in decoded:
         return False
