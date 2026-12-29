@@ -5571,6 +5571,77 @@ fn unfailed_owned_id_both_natural_image_bytes(eng: Engine&) -> u64 {
     }
     b
 }
+// Unfailed owned-image IMG_ID+BOTH-GATED DECODED BYTES
+// (RGBA8 per decoded pixel): every record whose host decode
+// stamp did not fail (`failed == 0`, the word op 117 reports)
+// AND whose `dom_dense` is NOT NONE_U32 (4294967295) — the
+// parse-time owner word for `<img>`-owned records
+// (`css_compute_styles` in core/css.goose stamps NONE_U32
+// only on CSS background-image resources, which no `<img>`
+// node owns) — AND which carries a nonzero `img_id` (the
+// identity word op 112 reports) — AND whose natural AND
+// decoded dims are ALL nonzero (`nat_w != 0` AND `nat_h != 0`
+// AND `dec_w != 0` AND `dec_h != 0`, the words ops
+// 113/114/115/116 report) — each charging dec_w*dec_h*4. The
+// decoded-bytes twin of
+// `unfailed_owned_id_both_natural_image_bytes` op 328
+// (batch 206, #206) on the charge, exactly as
+// `unfailed_background_id_both_decoded_image_bytes` op 326
+// (batch 204) twins `unfailed_background_id_both_natural_
+// image_bytes` op 325 (batch 203) on the charge and this sum
+// twins op 328 on the charge — the decoded-bytes twin of
+// op 328, completing the unfailed owned img_id+both family
+// (327 count / 328 natural / this decoded sum). This sum
+// twins `unfailed_owned_both_decoded_image_bytes` op 320
+// (batch 198) on the img_id term and
+// `unfailed_id_nat_dec_decoded_image_bytes` op 276
+// (batch 154) on the owner gate. This sum twins op 326 on
+// the owner gate. This sum and op 326 partition op 276
+// itself — pinned equality of the partition on every stamp
+// (0+0==0 fresh, 160+0==160 at the owned stamps, 160+24==184
+// with the background record adopted not-failed at img 77,
+// 160+0==160 with the background record adopted not-failed
+// at img 0 — the img_id gate drops the background record
+// from op 326 while op 323 still weighs it at 24 and this
+// sum holds at 160 — 0+8==8 in chrome with the background
+// record adopted not-failed at img 5 and no owned record at
+// both dims). The img_id separation from op 320 (an owned
+// record restamped at img_id 0 drops here to 0 while op 320
+// holds at 160 — the img_id separation rides the owned
+// gate); the owner separation from op 326 (an unfailed
+// background adopted record weighs there at 24 while this
+// sum stands at 160 pinned beside it at the
+// background-adopted stamp — the owner word drops it here
+// and the img_id stamps on background records move nothing
+// here); the failed separation from op 317's failed owned
+// both-gated decoded bytes (a failed owned record weighs
+// there at 84 while this sum stands at 160 from the
+// surviving unfailed owned record — the failed word drops
+// the failed record here); the dec terms separate it from
+// op 305's owned natural-gated decoded bytes (an owned
+// record restamped at dec_w 0 or dec_h 0 drops here to 0
+// while op 305 holds — the dec separation rides the both
+// gate); the nat terms separate it from op 311's owned
+// decoded-gated decoded bytes (an owned record restamped
+// at nat_w 0 or nat_h 0 drops here to 0 while op 311 holds
+// — the nat separation); the charge separation from op
+// 328's natural bytes on the same gate (the pinned stamps
+// weigh 160 here while weighing 800 there — the
+// count/charge separation); this sum sits inside op 320
+// (every weighed record is an unfailed owned both-gated
+// record — pinned 160<=160 at the owned stamps, 0<=0 in
+// chrome).
+fn unfailed_owned_id_both_decoded_image_bytes(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        let im .= eng.images[i];
+        if im.failed == 0 && im.dom_dense != NONE_U32 && im.img_id != 0 &&
+           im.nat_w != 0 && im.nat_h != 0 && im.dec_w != 0 && im.dec_h != 0 {
+            b += ((im.dec_w as u64) * (im.dec_h as u64)) * 4;
+        }
+    }
+    b
+}
 // Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
 // into the fused total for the selected engine (batch 91, #206).
 fn tab_gpu_bytes_total(eng: Engine&) -> u64 {
