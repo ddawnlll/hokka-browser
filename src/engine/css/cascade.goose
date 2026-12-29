@@ -1,5 +1,5 @@
 // ============================================================================
-// src/css/cascade.goose — CSS parser, selector matcher, cascade, and shared styles
+// src/engine/css/cascade.goose — CSS parser, selector matcher, cascade, and shared styles
 // ============================================================================
 //
 // WHY
@@ -34,13 +34,13 @@
 
 import engine.document.types;
 import engine.dom.tree;
-import css.tokenizer;
-import css.values;
-import css.color;
-import css.shorthands;
-import css.style_types;
-import css.selector_parser;
-import css.selector_matcher;
+import engine.css.tokenizer;
+import engine.css.values;
+import engine.css.color;
+import engine.css.shorthands;
+import engine.css.style_types;
+import engine.css.selector_parser;
+import engine.css.selector_matcher;
 import engine.html.parser;
 
 // Trims leading and trailing ASCII whitespace from a byte slice.

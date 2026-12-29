@@ -35,7 +35,7 @@
 
 import engine.document.types;
 import engine.dom.tree;
-import layout.engine;
+import engine.layout.engine;
 
 // Cursor kinds returned to the host by hokka_pointer_move.
 const CURSOR_ARROW:   u32 = 0;

@@ -7,12 +7,12 @@ import std;
 import base.character_encoding.utf8;
 import base.limits;
 import engine.document.atoms;
-import css.tokenizer;
-import css.values;
-import css.color;
-import css.length;
-import css.keywords;
-import css.style_types;
+import engine.css.tokenizer;
+import engine.css.values;
+import engine.css.color;
+import engine.css.length;
+import engine.css.keywords;
+import engine.css.style_types;
 
 // Splits `raw` into top-level whitespace-separated tokens, keeping parenthesized
 // functions (`calc(...)`, `rgb(...)`) and quoted strings intact.

@@ -5,7 +5,7 @@
 
 import std;
 import base.limits;
-import css.values;
+import engine.css.values;
 
 struct ComputedStyle {
     display:                       CssDisplay        = CssDisplay.Inline,

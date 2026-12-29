@@ -7,16 +7,16 @@
 
 import std;
 import base.character_encoding.utf8;
-import css.tokenizer;
+import engine.css.tokenizer;
 import base.limits;
 import engine.document.types;
 import engine.html.tags;
 import engine.document.atoms;
 import engine.dom.tree;
 import engine.html.dom;
-import css.values;
-import css.style;
-import accessibility.roles;
+import engine.css.values;
+import engine.css.style;
+import engine.accessibility.roles;
 
 const MAX_LABELLEDBY_REFS:  i64 = 64;
 const A11Y_WORK_SKIP_LABEL: u8  = 1 << 0;

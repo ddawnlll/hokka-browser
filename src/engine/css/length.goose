@@ -6,8 +6,8 @@
 import std;
 import base.character_encoding.utf8;
 import base.limits;
-import css.tokenizer;
-import css.values;
+import engine.css.tokenizer;
+import engine.css.values;
 
 fn css_is_container_pct_unit(unit: const u8[:]) -> bool {
     return ascii_eq_ignore_case(unit, "cqw")

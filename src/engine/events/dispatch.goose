@@ -1,5 +1,5 @@
 // ============================================================================
-// src/events/dispatch.goose — Y8 resumable event dispatch state machine & trampoline
+// src/engine/events/dispatch.goose — Y8 resumable event dispatch state machine & trampoline
 // ============================================================================
 //
 // WHY

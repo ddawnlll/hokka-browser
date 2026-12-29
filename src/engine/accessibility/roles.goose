@@ -7,15 +7,15 @@
 // MONOGRAPH [M:0.5.2§10d]
 
 import base.character_encoding.utf8;
-import css.tokenizer;
+import engine.css.tokenizer;
 import base.limits;
 import engine.document.types;
 import engine.html.tags;
 import engine.document.atoms;
 import engine.dom.tree;
 import engine.html.dom;
-import css.values;
-import css.style;
+import engine.css.values;
+import engine.css.style;
 
 // Reads well-known attributes on parsed and dynamically mutated elements.
 fn semantic_attr(doc: const Engine&, node_id: u32, atom: u32) -> const u8[:], bool {

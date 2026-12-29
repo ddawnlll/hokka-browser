@@ -6,8 +6,8 @@
 import std;
 import base.character_encoding.utf8;
 import base.limits;
-import css.tokenizer;
-import css.values;
+import engine.css.tokenizer;
+import engine.css.values;
 
 // All 148 CSS Color 4 named colors in strictly sorted ASCII order.
 const CSS_COLOR_COUNT: i64 = 148;

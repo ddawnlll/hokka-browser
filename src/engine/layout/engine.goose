@@ -1,5 +1,5 @@
 // ============================================================================
-// src/layout/engine.goose — Block and inline layout writing directly into Scene IR
+// src/engine/layout/engine.goose — Block and inline layout writing directly into Scene IR
 // ============================================================================
 //
 // WHY
@@ -39,10 +39,10 @@
 import engine.document.types;
 import engine.dom.tree;
 import engine.html.parser;
-import css.values;
-import css.length;
-import css.shorthands;
-import css.style_types;
+import engine.css.values;
+import engine.css.length;
+import engine.css.shorthands;
+import engine.css.style_types;
 
 // Leaf C text shaper (HarfBuzz+FreeType on Linux, CoreText on macOS).
 // Guaranteed never to call back into Goose [M:Y8].

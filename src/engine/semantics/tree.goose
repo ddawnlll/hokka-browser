@@ -1,5 +1,5 @@
 // ============================================================================
-// src/semantics/tree.goose — On-demand Semantic IR and diagnostic JSON/DOM dumps
+// src/engine/semantics/tree.goose — On-demand Semantic IR and diagnostic JSON/DOM dumps
 // ============================================================================
 //
 // WHY
@@ -29,12 +29,12 @@
 import engine.document.types;
 import engine.dom.tree;
 import engine.html.parser;
-import accessibility.roles;
-import css.cascade;
-import css.values;
+import engine.accessibility.roles;
+import engine.css.cascade;
+import engine.css.values;
 import engine.html.dom;
-import semantics.names;
-import css.selector_matcher;
+import engine.semantics.names;
+import engine.css.selector_matcher;
 import engine.html.tags;
 
 // Appends a JSON-escaped string (including surrounding quotes) into `out`.

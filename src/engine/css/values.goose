@@ -8,7 +8,7 @@ import std;
 import base.character_encoding.utf8;
 import base.limits;
 import engine.document.atoms;
-import css.tokenizer;
+import engine.css.tokenizer;
 
 const CUSTOM_PROP_NONE:   u32 = 0xFFFFFFFF;
 const MAX_VAR_DEPTH:      i64 = 16;

@@ -12,7 +12,7 @@ import engine.html.tags;
 import engine.document.atoms;
 import engine.dom.tree;
 import engine.html.dom;
-import css.selector_parser;
+import engine.css.selector_parser;
 
 fn sel_eq_str(a: const u8[:], b: const u8[:], ci: bool) -> bool {
     if ci { return ascii_eq_ignore_case(a, b); }

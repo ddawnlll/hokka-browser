@@ -51,8 +51,8 @@ import engine.document.types;
 import engine.dom.tree;
 import input.pointer;
 import base.url;
-import layout.engine;
-import css.cascade;
+import engine.layout.engine;
+import engine.css.cascade;
 
 // Max single-line value bytes, bounding a hostile paste [M:0.5.2§12.1].
 const FORM_MAX_VALUE: u32 = 4096;

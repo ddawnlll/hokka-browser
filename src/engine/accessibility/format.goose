@@ -5,14 +5,14 @@
 
 import std;
 import base.character_encoding.utf8;
-import css.tokenizer;
+import engine.css.tokenizer;
 import base.limits;
 import engine.document.types;
 import engine.document.atoms;
 import engine.dom.tree;
 import engine.html.dom;
-import accessibility.roles;
-import accessibility.tree;
+import engine.accessibility.roles;
+import engine.accessibility.tree;
 
 fn a11y_append_u32(out: u8[>..]&, val: u32) {
     if val == 0 {

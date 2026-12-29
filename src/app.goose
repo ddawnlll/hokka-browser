@@ -31,11 +31,11 @@
 
 import engine.document.types;
 import engine.dom.tree;
-import events.dispatch;
+import engine.events.dispatch;
 import engine.html.parser;
-import css.cascade;
-import layout.engine;
-import semantics.tree;
+import engine.css.cascade;
+import engine.layout.engine;
+import engine.semantics.tree;
 import base.url;
 import engine.document.lifecycle;
 import base.localization.bridge;
@@ -46,13 +46,13 @@ import base.character_encoding.decoding;
 import engine.html.dom;
 import engine.html.dump;
 import engine.html.tree_builder;
-import css.tokenizer;
-import css.values;
-import css.length;
-import css.color;
-import css.keywords;
-import css.style_types;
-import css.shorthands;
+import engine.css.tokenizer;
+import engine.css.values;
+import engine.css.length;
+import engine.css.color;
+import engine.css.keywords;
+import engine.css.style_types;
+import engine.css.shorthands;
 import engine.html.forms;
 import engine.html.tags;
 

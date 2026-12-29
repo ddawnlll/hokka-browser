@@ -57,11 +57,6 @@ ROOT = Path(__file__).resolve().parent.parent
 DIRECTORY_CLASSES = {
     "base": "base",
     "engine": "engine",
-    "css": "engine",
-    "layout": "engine",
-    "events": "engine",
-    "accessibility": "engine",
-    "semantics": "engine",
     "text": "engine",
     "images": "engine",
     "rasterization": "render",
@@ -516,7 +511,7 @@ def run_self_test() -> int:
         "engine C including windows.h unguarded rejected",
         {
             "src/app.goose": "// entry fixture\n",
-            "src/layout/evil.c": "#include <windows.h>\nint evil_anchor;\n",
+            "src/engine/layout/evil.c": "#include <windows.h>\nint evil_anchor;\n",
         },
         [],
         rejected=True,
@@ -525,7 +520,7 @@ def run_self_test() -> int:
         "guarded engine platform include without exception rejected",
         {
             "src/app.goose": "// entry fixture\n",
-            "src/layout/evil.c": "#ifdef _WIN32\n#include <windows.h>\n#endif\nint evil_anchor;\n",
+            "src/engine/layout/evil.c": "#ifdef _WIN32\n#include <windows.h>\n#endif\nint evil_anchor;\n",
         },
         [],
         rejected=True,
@@ -567,7 +562,7 @@ def run_self_test() -> int:
         "engine C importing windows.h via #import rejected",
         {
             "src/app.goose": "// entry fixture\n",
-            "src/layout/evil.c": "#import <windows.h>\nint evil_anchor;\n",
+            "src/engine/layout/evil.c": "#import <windows.h>\nint evil_anchor;\n",
         },
         [],
         rejected=True,

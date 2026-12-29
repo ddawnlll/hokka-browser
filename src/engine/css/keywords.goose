@@ -6,10 +6,10 @@
 import std;
 import base.character_encoding.utf8;
 import base.limits;
-import css.tokenizer;
-import css.values;
-import css.color;
-import css.length;
+import engine.css.tokenizer;
+import engine.css.values;
+import engine.css.color;
+import engine.css.length;
 
 // Typed keyword value parsers shared between `@supports` and cascade application.
 fn parse_css_display(raw: const u8[:]) -> CssDisplay, bool {

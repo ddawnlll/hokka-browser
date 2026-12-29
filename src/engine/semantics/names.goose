@@ -6,9 +6,9 @@
 // a11y/tree.goose at 85c13db8757725d0ff38fe6c52f4c09fa806e843.
 // Writes directly to Semantic IR's bounded text buffer [M:0.5.2§10d].
 
-import accessibility.roles;
+import engine.accessibility.roles;
 import engine.document.atoms;
-import css.values;
+import engine.css.values;
 import dictionary;
 import engine.dom.tree;
 import engine.html.dom;
