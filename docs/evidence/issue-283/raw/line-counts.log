@@ -1,0 +1,19 @@
+=== base 9565293 ===
+src/platform/win32/main.cpp 4858
+src/engine/layout/engine.goose 3942
+src/services/javascript/v8_host/src/dom_api.js 5806
+=== head 1659780 ===
+  4845 src/platform/win32/main.cpp
+  3843 src/engine/layout/engine.goose
+   128 src/engine/layout/box_helpers.goose
+    54 src/services/javascript/v8_host/src/dom_api_core.js
+  1586 src/services/javascript/v8_host/src/dom_api_cssom.js
+   555 src/services/javascript/v8_host/src/dom_api_document.js
+   855 src/services/javascript/v8_host/src/dom_api_element.js
+   292 src/services/javascript/v8_host/src/dom_api_exceptions_events.js
+   751 src/services/javascript/v8_host/src/dom_api_globals.js
+   459 src/services/javascript/v8_host/src/dom_api_nodes.js
+   254 src/services/javascript/v8_host/src/dom_api_observers.js
+   574 src/services/javascript/v8_host/src/dom_api_selection.js
+   426 src/services/javascript/v8_host/src/dom_api_tree.js
+ 14622 total
