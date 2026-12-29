@@ -64,6 +64,8 @@ The Linux binary is dynamically linked to system libraries. Older macOS previews
 
 ## Architecture
 
+See the [development roadmap](ROADMAP.md) for Foundation and the SDL3 GPU proposal.
+
 ```text
 HTML bytes -> Encoding -> Tokenizer -> Indexed DOM
                                          |
