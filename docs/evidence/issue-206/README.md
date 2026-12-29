@@ -13496,3 +13496,97 @@ and `host/v8-host/../v8_abi.c: No such file or directory`
 (Exit 101; judged build/libhokka_v8.a present but the cargo
 host build cannot find its C sources here). Unrelated to
 op 316 (no V8/host change); logged, not claimed PASS.
+
+
+## Batch 195 (#206): op 317 — failed owned both-gated decoded bytes
+
+Numeric op 317 on `hokka_doc_state_op` sums dec_w*dec_h*4 over
+records with `failed != 0` (op 117 word) AND
+`dom_dense != NONE_U32` (owned only, op 118 word) AND
+`nat_w != 0` AND `nat_h != 0` AND `dec_w != 0` AND
+`dec_h != 0` — the failed `<img>` records behind the both
+gate weighed by decoded pixels — NO img_id term (the
+decoded-bytes twin of `failed_owned_both_natural_image_bytes`
+op 316 on the charge, exactly as op 314 twins op 313 on the
+charge; this sum twins op 234 on the owned gate).
+Until op 317 a host auditing failed element resources could
+weigh the owned records at both dims by decoded bytes
+(op 311 — weigh 244 there while weighing 84 here at the
+owned-failed stamp), weigh the failed owned records at both
+dims by natural bytes (op 316 — weigh 100 there), weigh the
+failed ownerless records at both dims by decoded bytes
+(op 314 — weigh 0 there while weighing 84 here), weigh the
+failed records at both dims by decoded bytes (op 234 —
+weigh 108 there), weigh the failed records (op 211), weigh
+every record at both dims by decoded bytes (op 255), and
+read one record's raw `failed`/`dom_dense` words
+(ops 117/118 — the per-record parents) yet never how many
+DECODED BYTES the FAILED owned records stand at BOTH DIMS
+in the document without an op-117/118 scan. This sum
+resolves op 317 + unfailedOwnedBothDec == op 311 and
+op 317 + op 314 == op 234 on EVERY stamp (pinned
+84+160==244 / 84+0==84 at the owned-failed stamp img_id 9
+nat 5x5 dec 3x7, 84+160==244 / 84+24==108 at the bg stamp,
+84+160==244 / 84+0==84 at the bg adopted/dec/nat
+stamps, 84+0==84 / 84+24==108 at the owned idx0 dec_w 0 /
+nat_w 0 failed re-stamps — the gates drop the re-stamp,
+op 311 falling to 84 — 0+160==160 / 0+24==24 at the owned
+idx1 failed dec_w 0 / nat_w 0 re-stamps — the gates drop
+the record itself — 48+0==48 / 48+0==48 in chrome with the
+owned record failed img 11 nat 4x4 dec 2x6 and the
+background record not-failed at nat 6x3 dec 2x1 beside
+op 314 holding at 0; the owned separation — a failed
+ownerless record weighs under op 314 at 24 while this sum
+stands at 84, dropped by the owner word).
+Probe-verified (probe-batch195.c/.log, 0 MISMATCH): fresh
+page 3 records (idx0/idx1 owned dom_dense 11/12, idx2
+ownerless NONE_U32), chrome 2 records (idx0 owned 11,
+idx1 ownerless); op 317 answers 0 (fallback) pre-fix and
+would answer 0/0 fresh, 84 page / 48 chrome on the
+pinned stamps; companion ops pinned per record
+(112-118) and in aggregate (311=0/160/244..., 314, 315,
+316, 253, 254, 255, 232, 233, 234, 288-306, 211, 256);
+reset answers 0 with op 118 at-length 0 (never NONE_U32);
+reload re-registers the owned records unstamped at load.
+Fresh cores with the bg317 titles: page 1589 / chrome 1494
+(probe-batch195).
+Note: the fix is built on RED `32615d4`. Op 317 is the
+failed-owned both-gated decoded bytes after batch 194
+(op 316 failed owned both-gated natural bytes) — this sum
+partitioning op 311 with the unfailed-owned scan and
+op 234 with op 314; the both-gated owner-split family
+(ownerless 306/307/308, owned 309/310/311) is now cut by
+the failed word on both sides (ownerless 312 count, 313
+natural bytes, 314 decoded bytes; owned 315 count, 316
+natural bytes, 317 decoded bytes). The judge is the new
+`fownbothdb` binary and Makefile rule (batch 194 fixture
+pattern, transposed from `fownbothnb` on the charge) —
+`make multidoc-test` wiring included in the RED commit.
+Ops 0-316 untouched. No `__hk_*` prim (#19, grep-verified:
+0 matches for hokka_doc_state_op in host/js_prims.c).
+Wired into multidoc-test via the new rule (RED judge
+32615d4).
+
+Verified (Linux, base 32615d4 RED): RED pre-fix
+RESULT FAIL exit 1 (22 legs, judges-batch195a-red.log);
+fownbothdb RESULT PASS (targeted);
+multidoc-test PASS (178 RESULT PASS legs incl.
+fownbothdb + core_snapshot, 0 FAIL);
+prior family re-runs PASS (bgbothc/bgbothdb/bgbothnb/bgdecb/
+bgdecc/bgdecdec/bgdecnat/bgimgcnt/bgnatb/bgnatc/ownbothc/
+ownbothdb/ownbothnb/owndecb/owndecc/owndecdec/owndecnat/
+ownimgcnt/ownnatb/ownnatb2/ownnatc/ownnatdecb/totaldecb/
+totaldecc/totaldecnatb/totalnatnatb/fbgbothc/fbgbothnb/
+fbgbothdb/fownbothc/fownbothnb);
+page-click exit 0; form-input ALL PASS;
+pointer-selection RESULT: all checks passed;
+citations PASS (2461 verified);
+regression_gate --help exit 0 + --self-test PASS;
+WPT url (--hokka-only) 912/915, 3 failed, 0 crashed/timed_out
+(identical to batch194 modulo duration/time).
+v8-judge BLOCKED in this worktree (infra, pre-existing):
+`make v8-judge` fails in cargo/cc-rs with
+`host/v8-host/../primitives.c: No such file or directory`
+(Exit 101; judged build/libhokka_v8.a present but the cargo
+host build cannot find its C sources here). Unrelated to
+op 317 (no V8/host change); logged, not claimed PASS.
