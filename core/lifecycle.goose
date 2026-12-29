@@ -4763,6 +4763,70 @@ fn failed_owned_both_image_count(eng: Engine&) -> u64 {
     }
     b
 }
+// Failed owned-image BOTH-GATED NATURAL BYTES (RGBA8 per
+// natural pixel): every record whose host decode stamp
+// failed (`failed != 0`, the word op 117 reports) AND
+// whose `dom_dense` is NOT NONE_U32 (4294967295) — the
+// parse-time owner word for `<img>`-owned records
+// (`css_compute_styles` in core/css.goose stamps NONE_U32
+// only on CSS background-image resources, which no `<img>`
+// node owns) — AND whose natural AND decoded dims are ALL
+// nonzero (`nat_w != 0` AND `nat_h != 0` AND `dec_w != 0`
+// AND `dec_h != 0`, the words ops 113/114/115/116 report)
+// — NO img_id term, each charging nat_w*nat_h*4. The
+// natural-bytes twin of `failed_owned_both_image_count`
+// op 315 (batch 193, #206) on the charge, exactly as
+// `failed_background_both_natural_image_bytes` op 313
+// (batch 191) twins `failed_background_both_image_count`
+// op 312 on the charge and this sum twins
+// `failed_nat_dec_natural_image_bytes` op 233 on the owned
+// gate — the failed-owned twin of op 310. This sum and the
+// unfailed owned records at both dims (summed by
+// op-113/114/115/116/117/118 scan in the judge) partition
+// op 310 itself — pinned equality of the partition on
+// every stamp (100+800==900 with the owned record itself
+// stamp-failed at img_id 9 nat 5x5 dec 3x7, 0+800==800
+// with the failed owned record re-stamped at dec_w 0 —
+// the dec gate drops it there — 64+0==64 in chrome with
+// the owned record stamp-failed at nat 4x4) — and this sum
+// and op 313 partition op 233 itself (pinned 100+0==100 at
+// the owned-failed stamp, 100+36==136 at the background
+// stamp, 64+0==64 in chrome). The failed separation from
+// op 310 (an adopted not-failed owned record weighs there
+// at 800 while this sum stands at 0 — the failed word
+// drops it here); the owned separation from op 313 (a
+// failed background record weighs there at 36 while this
+// sum stands at 100 at the background stamp — the owner
+// word drops it here and the img_id stamps move nothing
+// here); the dec terms separate it from op 304's owned
+// natural-gated natural bytes (an owned record restamped
+// at dec_w 0 or dec_h 0 drops here to 0 while op 304 holds
+// at 900 — the dec separation rides the both gate); the
+// nat terms separate it from op 298's owned decoded-gated
+// natural bytes (an owned record restamped at nat_w 0 or
+// nat_h 0 drops here to 0 while op 298 holds at 100 on the
+// surviving record — the nat separation); the charge
+// separates it from op 315's record count on the same gate
+// (the pinned stamps weigh 100 here while counting 1
+// there — the charge separation); the owned gate separates
+// it from op 233's ungated failed charge (the pinned
+// stamps weigh 100 here while weighing 136 there — the
+// gate separation); the failed gate separates it from
+// op 310's ungated owned charge (the pinned stamps weigh
+// 100 here while weighing 900 there at the owned-failed
+// stamp, and 0 here while weighing 800 there at the
+// adopted stamp — the failed separation).
+fn failed_owned_both_natural_image_bytes(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        let im .= eng.images[i];
+        if im.failed != 0 && im.dom_dense != NONE_U32 && im.nat_w != 0 && im.nat_h != 0 &&
+           im.dec_w != 0 && im.dec_h != 0 {
+            b += ((im.nat_w as u64) * (im.nat_h as u64)) * 4;
+        }
+    }
+    b
+}
 // Tab GPU-byte TOTAL of one engine: the sum of `gpu_bytes` over
 // into the fused total for the selected engine (batch 91, #206).
 fn tab_gpu_bytes_total(eng: Engine&) -> u64 {

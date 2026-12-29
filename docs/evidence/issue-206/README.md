@@ -13401,3 +13401,98 @@ Evidence files: raw/probe-batch193.c/log, raw/run-family-batch193.py,
 raw/run-rest-batch193.py, raw/gen-batch193.py,
 raw/buildprobe-batch193.py, raw/fixpins-batch193.py.
 raw/judges-batch193-<family>.log (29 prior-family re-runs).
+
+
+## Batch 194 (#206): op 316 — failed owned both-gated natural bytes
+
+Numeric op 316 on `hokka_doc_state_op` sums nat_w*nat_h*4 over
+records with `failed != 0` (op 117 word) AND
+`dom_dense != NONE_U32` (owned only, op 118 word) AND
+`nat_w != 0` AND `nat_h != 0` AND `dec_w != 0` AND
+`dec_h != 0` — the failed `<img>` records behind the both
+gate weighed by natural pixels — NO img_id term (the
+natural-bytes twin of `failed_owned_both_image_count`
+op 315 on the charge, exactly as op 313 twins op 312 on the
+charge; this sum twins op 233 on the owned gate).
+Until op 316 a host auditing failed element resources could
+weigh the owned records at both dims by natural bytes
+(op 310 — weigh 900 there while weighing 100 here at the
+owned-failed stamp), count the failed owned records at both
+dims (op 315 — count 1 there), weigh the failed ownerless
+records at both dims by natural bytes (op 313 — weigh 0
+there while weighing 100 here), weigh the failed records at
+both dims by natural bytes (op 233 — weigh 136 there),
+weigh the failed records (op 211), weigh every record at
+both dims by natural bytes (op 254), and read one record's
+raw `failed`/`dom_dense` words (ops 117/118 — the
+per-record parents) yet never how many NATURAL BYTES the
+FAILED owned records stand at BOTH DIMS in the document
+without an op-117/118 scan. This sum resolves
+op 316 + unfailedOwnedBothNat == op 310 and op 316 +
+op 313 == op 233 on EVERY stamp (pinned 100+800==900 /
+100+0==100 at the owned-failed stamp img_id 9 nat 5x5
+dec 3x7, 100+800==900 / 100+36==136 at the bg stamp,
+100+800==900 / 100+0==100 at the bg adopted/dec/nat
+stamps, 100+0==100 / 100+36==136 at the owned idx0
+dec_w 0 / nat_w 0 failed re-stamps — the gates drop the
+re-stamp, op 310 falling to 100 — 0+800==800 / 0+36==36
+at the owned idx1 failed dec_w 0 / nat_w 0 re-stamps —
+the gates drop the record itself — 64+0==64 / 64+0==64
+in chrome with the owned record failed img 11 nat 4x4
+dec 2x6 and the background record not-failed at nat 6x3
+dec 2x1 beside op 313 holding at 0; the owned separation
+— a failed ownerless record weighs under op 313 at 36
+while this sum stands at 100, dropped by the owner word).
+Probe-verified (probe-batch194.c/.log, 0 MISMATCH): fresh
+page 3 records (idx0/idx1 owned dom_dense 11/12, idx2
+ownerless NONE_U32), chrome 2 records (idx0 owned 11,
+idx1 ownerless); op 316 answers 0 (fallback) pre-fix and
+would answer 0/0 fresh, 100 page / 64 chrome on the
+pinned stamps; companion ops pinned per record
+(112-118) and in aggregate (310=0/800/900..., 313, 314,
+315, 253, 254, 255, 232, 233, 234, 288-306, 211, 256);
+reset answers 0 with op 118 at-length 0 (never NONE_U32);
+reload re-registers the owned records unstamped at load.
+Fresh cores with the bg316 titles: page 1589 / chrome 1494
+(probe-batch194).
+Note: the fix is built on RED `5104564`. Op 316 is the
+failed-owned both-gated natural bytes after batch 193
+(op 315 failed owned both-gated count) — this sum
+partitioning op 310 with the unfailed-owned scan and
+op 233 with op 313; the both-gated owner-split family
+(ownerless 306/307/308, owned 309/310/311) is now cut by
+the failed word on both sides (ownerless 312 count, 313
+natural bytes, 314 decoded bytes; owned 315 count, 316
+natural bytes). The judge is the new `fownbothnb` binary
+and Makefile rule (batch 193 fixture pattern, transposed
+from `fownbothc` on the charge) — `make multidoc-test`
+wiring included in the RED commit.
+Ops 0-315 untouched. No `__hk_*` prim (#19, grep-verified:
+0 matches for hokka_doc_state_op in host/js_prims.c).
+Wired into multidoc-test via the new rule (RED judge
+5104564).
+
+Verified (Linux, base 5104564 RED): RED pre-fix
+RESULT FAIL exit 1 (22 legs, judges-batch194a-red.log);
+fownbothnb RESULT PASS (targeted);
+multidoc-test PASS (177 RESULT PASS legs incl.
+fownbothnb + core_snapshot, 0 FAIL);
+prior family re-runs PASS (bgbothc/bgbothdb/bgbothnb/bgdecb/
+bgdecc/bgdecdec/bgdecnat/bgimgcnt/bgnatb/bgnatc/ownbothc/
+ownbothdb/ownbothnb/owndecb/owndecc/owndecdec/owndecnat/
+ownimgcnt/ownnatb/ownnatb2/ownnatc/ownnatdecb/totaldecb/
+totaldecc/totaldecnatb/totalnatnatb/fbgbothc/fbgbothnb/
+fbgbothdb/fownbothc);
+page-click exit 0; form-input ALL PASS;
+pointer-selection RESULT: all checks passed;
+citations PASS (2454 verified);
+regression_gate --help exit 0 + --self-test PASS;
+WPT url (--hokka-only) 912/915, 3 failed, 0 crashed/timed_out
+(identical to batch193 modulo duration/time).
+v8-judge BLOCKED in this worktree (infra, pre-existing):
+`make v8-judge` fails in cargo/cc-rs with
+`host/v8-host/../primitives.c: No such file or directory`
+and `host/v8-host/../v8_abi.c: No such file or directory`
+(Exit 101; judged build/libhokka_v8.a present but the cargo
+host build cannot find its C sources here). Unrelated to
+op 316 (no V8/host change); logged, not claimed PASS.

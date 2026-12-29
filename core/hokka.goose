@@ -11749,6 +11749,71 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     // charge — pinned, with the legacy ledger).
     // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
     if op == 315 { return failed_owned_both_image_count(eng); }
+// Failed owned-image BOTH-GATED NATURAL BYTES (batch 194, #206):
+    // the per-document failed owned natural bytes at both
+    // dims, keyed by nothing (arg1/arg2/arg_bytes unused — the
+    // op-92/op-190 precedent). Op 316 sums nat_w*nat_h*4 over
+    // records with `failed != 0` AND `dom_dense != NONE_U32`
+    // AND `nat_w != 0` AND `nat_h != 0` AND `dec_w != 0` AND
+    // `dec_h != 0` — the failed owned records behind the both
+    // gate weighed by natural pixels — NO img_id term: the
+    // natural-bytes twin of `failed_owned_both_image_count`
+    // op 315 on the charge, exactly as
+    // `failed_background_both_natural_image_bytes` op 313
+    // twins `failed_background_both_image_count` op 312 on
+    // the charge and this sum twins
+    // `failed_nat_dec_natural_image_bytes` op 233 on the
+    // owned gate — the failed-owned twin of op 310. This sum
+    // and the unfailed owned records at both dims (summed by
+    // op-113/114/115/116/117/118 scan in the judge) partition
+    // op 310 on every stamp (pinned 100+800==900 with the
+    // owned record itself stamp-failed at img_id 9 nat 5x5
+    // dec 3x7, 0+800==800 with the failed owned record
+    // re-stamped at dec_w 0 — the dec gate drops it there —
+    // 64+0==64 in chrome with the owned record stamp-failed),
+    // and this sum and op 313 partition op 233 on every stamp
+    // (pinned 100+0==100 at the owned-failed stamp, 100+36==136
+    // at the background stamp, 64+0==64 in chrome).
+    // Until op 316 a host auditing failed element resources
+    // could weigh the owned records at both dims by natural
+    // bytes (op 310 — the same stamps weigh 900 there while
+    // weighing 100 here at the owned-failed stamp), count the
+    // failed owned records at both dims (op 315 — the same
+    // stamps count 1 there), weigh the failed ownerless
+    // records at both dims by natural bytes (op 313 — the
+    // same stamps weigh 0 there while weighing 100 here),
+    // weigh the failed records at both dims by natural bytes
+    // (op 233 — the same stamps weigh 136 there while weighing
+    // 100 here), weigh the failed records (op 211), weigh
+    // every record at both dims by natural bytes (op 254),
+    // and read one record's raw `failed`/`dom_dense` words
+    // (ops 117/118 — the per-record parents) yet never how
+    // many NATURAL BYTES the FAILED owned records stand AT
+    // BOTH DIMS in the document without an op-117/118 scan.
+    // The read is PURE (never a decode, restamp, format, or
+    // dirty stamp — op 316 sums the records whose `failed`
+    // word op 117 reports as nonzero, whose `dom_dense` word
+    // op 118 reports as not NONE_U32, and whose nat/dec words
+    // ops 113/114/115/116 report as nonzero; values
+    // probe-verified, probe-batch194.c/.log): a fresh owned
+    // record weighs 0 here (page 0 / chrome 0 at load, behind
+    // zero dims and the unfailed word), a failed ownerless
+    // record never weighs here (the owned gate — pinned at
+    // the background stamp below), and an adopted owned
+    // record weighs here only while its failed stamp stands
+    // (the failed separation pinned below).
+    // Lifecycle (probe-verified): a routed
+    // `hokka_image_set_meta_decoded` stamp (image op 4) moves
+    // op 316 in the stamped document only when the restamped
+    // record stands failed, owned, and at both dims;
+    // `dom_reset` clears `images` outright, so a closed
+    // document answers gated 0 (with op 118 answering 0 at the
+    // at-length index, never NONE_U32) and only an explicit
+    // reload re-registers the owned records in that document.
+    // Ops 0-315 keep exact semantics (op 315 keeps its record
+    // count — pinned, with the legacy ledger).
+    // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
+    if op == 316 { return failed_owned_both_natural_image_bytes(eng); }
     0
 }
 
