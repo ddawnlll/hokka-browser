@@ -15606,3 +15606,25 @@ Evidence: raw/judges-batch227{,a-red}.log, -fbgidnatb.log PASS,
 -page-click/form-input/pointer PASS, -citations.log (2685),
 -rg-help/-rg-selftest.log PASS, -wpt.log (url 912/915, identical to batch
 226 except duration), -v8-judge.log PASS (all V0).
+
+## Batch 228 — failed background img_id-gated decoded bytes (op 350, #206)
+
+Op 350 charges failed background (dom_dense==NONE_U32) records with img_id!=0
+at dec_w*dec_h*4, NO nat term and NO dims gate — the decoded-bytes twin of
+failed_background_id_natural_image_bytes op 349 (batch 227) on the charge,
+exactly as background_id_decoded_image_bytes op 347 (batch 225) twins
+background_id_natural_image_bytes op 346 (batch 224) on the charge and this
+charge twins op 347 on the failed term. Partitions op 347 (op347 == unfailed
+scan + op350; 0 fresh, 0 at the owned stamps, 0 with the background record
+failed at img 0 while op 314 charges 24, 24==24+0 at bg adopted img77,
+24==0+24 at bg failed img77, 0 at bg-img0 dec/nat zero-dims stamps, 8==0+8 in
+chrome failed img5, 8==8+0 in chrome adopted img5) and sits inside op 347
+(24<=24, 0<=24, 8<=8) and op 290 (24<=24, 0<=24, 8<=8). Probe-derived from
+probe-batch211 per-record words (derive-batch228-faileddec.py; 70 rows 0 bad;
+op347 computed from same words, op290/op332 columns cross-checked).
+fixgen-batch228.py reproduces the core diff. #206 stays OPEN.
+Evidence: raw/judges-batch228{,a-red}.log, -fbgiddecb.log PASS,
+-multidoc.log (211 RESULT PASS, exit 0), -family.log (41 PASS),
+-page-click/form-input/pointer PASS, -citations.log (2692),
+-rg-help/-rg-selftest.log PASS, -wpt.log (url 912/915, identical to batch
+227 except duration), -v8-judge.log PASS (all V0).
