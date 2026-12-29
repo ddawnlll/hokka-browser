@@ -1,0 +1,22 @@
+Running as unit: run-p55552-i121669609.scope; invocation ID: 430ed54a2d2b4019a8ad81bf8c1b9fdd
+FAIL page idx0 owned adopted img7 nat20x10 dec5x8: op 320 page 160 (unfailed owned record weighs here), op 253 pinned 1, partition 160+0==160
+FAIL page idx1 owned failed img9 nat5x5 dec3x7: op 320 page 160 still (failed owned record never weighs here; op 311 holds at 244, op 317 weighs 84), op 253 pinned 2, op 211 pinned 1, partitions 160+84==244 / 160+0==160
+FAIL page idx2 bg failed img0 nat9x1 dec2x3: op 320 page 160 still (ownerless record never weighs here), op 253 pinned 3, partitions 160+84==244 / 160+0==160
+FAIL page idx1 restamped img0: op 320 page 160 still (img_id stamps move nothing here), partition 160+84==244
+FAIL page idx2 bg adopted img77 not-failed: op 320 page 160 still (bg stamp moves nothing here; op 311 holds at 244), partitions 160+84==244 / 160+24==184
+FAIL page idx2 bg failed img0 nat9x1 dec0x3: op 320 page 160 still (ownerless record never weighs here; op 300 holds at 1 beside it, op 294 falls), partition 160+84==244
+FAIL page idx2 bg failed img0 nat9x1 dec2x0: op 320 page 160 still (ownerless record never weighs here; op 300 holds at 1)
+FAIL page idx2 bg failed img0 nat0x1 dec2x3: op 320 page 160 still (ownerless record never weighs here; op 288 holds at 1, op 294 holds at 1), partition 160+84==244
+FAIL page idx2 bg failed img0 nat9x0 dec2x3: op 320 page 160 still (ownerless record never weighs here)
+FAIL page idx2 bg restored nat9x1 dec2x3: op 320 page 160 still, op 289 pinned 36
+FAIL page idx0 owned restored nat20x10 dec5x8: op 320 page 160 restored (unfailed owned record weighs here)
+FAIL page idx0 owned restored2 nat20x10 dec5x8: op 320 page 160 restored, op 253 pinned 3
+FAIL page idx1 owned failed img9 nat5x5 dec0x7: op 320 page 160 still (dec gate drops the failed record itself, which never weighed here; op 304 holds at 900 beside it), partitions 160+0==160 / 160+0==160
+FAIL page idx1 owned failed img9 nat5x5 dec3x0: op 320 page 160 still (dec_h gate drops the failed record itself, which never weighed here; op 304 holds at 900)
+FAIL page idx1 owned failed restored nat5x5 dec3x7: op 320 page 160 still, partition 160+84==244
+FAIL page idx1 owned failed img9 nat0x5 dec3x7: op 320 page 160 still (nat gate drops the failed record itself, which never weighed here), partitions 160+0==160 / 160+0==160
+FAIL page idx1 owned failed img9 nat5x0 dec3x7: op 320 page 160 still (nat_h gate drops the failed record itself, which never weighed here)
+FAIL page idx1 owned failed restored2 nat5x5 dec3x7: op 320 page 160 still, partitions 160+84==244 / 160+0==160
+FAIL chrome idx0 failed img11 nat4x4 dec2x6 + idx1 bg not-failed img0 nat6x3 dec2x1: op 320 chrome 0 (failed owned record never weighs here; op 311 holds at 48, op 317 weighs 48) / page 160 still, partitions 0+48==48 / 0+8==8 chrome
+FAIL out-of-range stamp moves nothing; op 320 ignores arg1/arg2/arg_bytes (160/0); unknown doc answers 0
+RESULT FAIL
