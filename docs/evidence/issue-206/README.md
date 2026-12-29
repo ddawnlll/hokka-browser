@@ -14463,3 +14463,81 @@ execution_summary equal).
 v8-judge PASS in this worktree this run (all V0 judges
 passed).
 #206 stays OPEN.
+
+## Batch 206 — unfailed owned img_id+both-gated natural bytes (op 328)
+
+Op 328 sums nat_w*nat_h*4 over records with failed==0 AND
+dom_dense!=NONE_U32 AND img_id!=0 AND nat_w/nat_h AND
+dec_w/dec_h nonzero — the natural-bytes twin of
+unfailed_owned_id_both_image_count op 327 (batch 205) on
+the charge, exactly as
+unfailed_background_id_both_natural_image_bytes op 325
+(batch 203) twins op 324 on the charge and this sum twins
+op 327 on the charge. This sum twins
+unfailed_owned_both_natural_image_bytes op 319 (batch
+197) on the img_id term and
+unfailed_id_nat_dec_natural_image_bytes op 275 (batch
+154) on the owner gate, and twins op 325 on the owner
+gate. This sum and op 325 partition op 275 on every
+stamp (pinned 0+0==0 fresh, 800+0==800 at the owned
+stamps, 800+36==836 with the background record adopted
+not-failed at img 77, 800+0==800 with the background
+record adopted not-failed at img 0 — the img_id gate
+drops the background record from op 325 while op 322
+still weighs it at 36 and this sum holds at 800 —
+0+72==72 in chrome with the background record adopted
+not-failed at img 5 and no owned record at both dims).
+The sum also sits inside op 319 on every stamp (pinned
+800<=800 at the owned stamps, 0<=0 in chrome).
+Probe-verified (probe-batch206.c/.log, 0 MISMATCH):
+fresh page 3 records (idx0/idx1 owned dom_dense 11/12,
+idx2 ownerless NONE_U32), chrome 2 records (idx0 owned
+11, idx1 ownerless); op 328 answers 0 (fallback) pre-fix
+and would answer 800 page at the owned stamps / 0
+chrome on the pinned stamps; companion ops pinned per
+record (112-118) and in aggregate (306/312/313/314/318/
+319/320/321/322/323/324/325/326/327, 227/229/231, 275/
+276/277, 253/254/255, 261/263, 232/233/234, 211,
+288/289/290, 291); reset answers 0 with op 118
+at-length 0 (never NONE_U32); reload re-registers the
+records unstamped at load. Fresh cores with the bg328
+titles: page 1589 / chrome 1494 (probe-batch206).
+Note: the fix is built on RED `88b6a51`. Op 328 is the
+second cell of the unfailed owned img_id+both family on
+the both gate (327 count, this natural charge, then
+decoded) — this sum partitioning op 275 with op 325 and
+sitting inside op 319. The judge is the new
+`uownidbothnb` binary and Makefile rule (batch 203
+fixture pattern, transposed on the owner gate) —
+`make multidoc-test` wiring included in the RED commit.
+Ops 0-327 untouched. No `__hk_*` prim (#19,
+grep-verified: 0 matches for hokka_doc_state_op in
+host/js_prims.c).
+Wired into multidoc-test via the new rule (RED judge
+88b6a51).
+
+Verified (Linux, base 88b6a51 RED): RED pre-fix
+RESULT FAIL exit 1 (20 legs, judges-batch206a-red.log);
+uownidbothnb RESULT PASS (targeted);
+multidoc-test PASS (189 RESULT PASS legs incl.
+uownidbothnb + core_snapshot, 0 FAIL);
+prior family re-runs PASS (ubgbothdb/ubgbothnb/ubgbothc/
+uownbothdb/uownbothnb/uownbothc/fownbothdb/fownbothnb/
+fownbothc/fbgbothdb/fbgbothnb/fbgbothc/ownbothdb/
+ownbothnb/ownbothc/bgbothdb/bgbothnb/bgbothc/totalbothd/
+totalbothb/totalbothc/bothdecg/bothdec/bothnat/bothimg/
+unfailedbothdb/unfailedbothnb/unfailedbothc/
+unfailedbgidbothc/ubgidbothnb/ubgidbothdb/uownidbothc
+— 32 binaries);
+page-click exit 0; form-input ALL PASS;
+pointer-selection RESULT: all checks passed;
+citations PASS (2538 verified);
+regression_gate --help exit 0 + --self-test PASS;
+WPT url (--hokka-only) 912/915, 3 failed, 0 crashed/timed_out
+(identical to batch205 modulo duration/time;
+execution_summary equal).
+v8-judge PASS in this worktree this run (all V0 judges
+passed; initial stale-cargo-cache failure on removed
+host/primitives.c/v8_abi.c inputs resolved by touching
+host/v8-host/build.rs — no source change).
+#206 stays OPEN.
