@@ -1,0 +1,13 @@
+FAIL page idx2 bg failed img0 nat9x1 dec2x3: op 313 page 36 (failed record still weighs here; no failed term), op 312/op 253 pinned 1/3, partitions 36+0==36 / 36+100==136
+FAIL page idx1 restamped img0: op 313 page 36 still (img_id stamps move nothing here), partition 36+0==36
+FAIL page idx2 bg adopted img77 not-failed: op 313 page 0 (failed word drops the adopted bg record here; op 307 holds at 36), partitions 0+36==36 / 0+100==100
+FAIL page idx2 bg restored nat9x1 dec2x3: op 313 page 36 restored, op 289 pinned 36
+FAIL page idx0 owned img7 nat20x10 dec0x8: op 313 page 36 still (owned dec stamps move nothing here; op 254 falls to 136 beside it, partition 36+100==136)
+FAIL page idx0 owned img7 nat20x10 dec5x0: op 313 page 36 still (owned dec_h stamps move nothing here)
+FAIL page idx0 owned restored nat20x10 dec5x8: op 313 page 36 still
+FAIL page idx0 owned img7 nat0x10 dec5x8: op 313 page 36 still (bg both gate unaffected by owned stamps; op 254 falls to 136 beside it)
+FAIL page idx0 owned img7 nat20x0 dec5x8: op 313 page 36 still (owned nat_h stamps move nothing here)
+FAIL page idx0 owned restored2 nat20x10 dec5x8: op 313 page 36 still, op 253 pinned 3
+FAIL chrome idx0 failed img11 nat4x4 dec2x6 + idx1 bg not-failed img0 nat6x3 dec2x1: op 313 chrome 0 (chrome bg record not failed; op 307 holds at 72) / page 36 still, partitions 0+72==72 / 0+64==64 chrome
+FAIL out-of-range stamp moves nothing; op 313 ignores arg1/arg2/arg_bytes (36/0); unknown doc answers 0
+RESULT FAIL
