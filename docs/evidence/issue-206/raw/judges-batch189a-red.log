@@ -1,0 +1,22 @@
+FAIL page idx0 owned adopted img7 nat20x10 dec5x8: op 311 page 160 (adopted owned record weighs here; op 308 holds 0 beside it, op 310 weighs 800 there), op 255 pinned 160, partition 160+0==160
+FAIL page idx1 owned failed img9 nat5x5 dec3x7: op 311 page 244 (failed owned record still weighs here; no failed term), op 255 pinned 244, op 211 pinned 1, partition 244+0==244
+FAIL page idx2 bg failed img0 nat9x1 dec2x3: op 311 page 244 still (bg record never weighs here; op 308 climbs to 24 beside it), op 255 pinned 268, partition 244+24==268
+FAIL page idx1 restamped img0: op 311 page 244 still (img_id stamps move nothing here), partition 244+24==268
+FAIL page idx2 bg adopted img77 not-failed: op 311 page 244 still (adopted bg record never weighs here), partition 244+24==268
+FAIL page idx2 bg failed img0 nat9x1 dec0x3: op 311 page 244 still (bg dec stamps move nothing here; op 308 falls to 0 beside it, op 301 holds at 36), partition 244+0==244
+FAIL page idx2 bg failed img0 nat9x1 dec2x0: op 311 page 244 still (bg dec_h stamps move nothing here; op 301 holds at 36)
+FAIL page idx2 bg failed img0 nat0x1 dec2x3: op 311 page 244 still (bg nat stamps move nothing here; op 288 holds at 1, op 296 holds at 24), partition 244+0==244
+FAIL page idx2 bg failed img0 nat9x0 dec2x3: op 311 page 244 still (bg nat_h stamps move nothing here)
+FAIL page idx2 bg restored nat9x1 dec2x3: op 311 page 244 still, op 308 pinned 24 beside it, op 307 pinned 36
+FAIL page idx0 owned img7 nat20x10 dec0x8: op 311 page 84 (dec gate drops the owned record here; op 305 falls to 84 beside it, op 308 holds at 24, op 309 falls to 1), partition 84+24==108
+FAIL page idx0 owned img7 nat20x10 dec5x0: op 311 page 84 still (dec_h gate drops beside op 255; op 304 holds at 900)
+FAIL page idx0 owned restored nat20x10 dec5x8: op 311 page 244 restored
+FAIL page idx0 owned img7 nat0x10 dec5x8: op 311 page 84 (nat gate drops the owned record here; op 299 holds at 244 beside it), partition 84+24==108
+FAIL page idx0 owned img7 nat20x0 dec5x8: op 311 page 84 still (nat_h gate drops beside op 255; op 299 holds at 244)
+FAIL page idx0 owned restored2 nat20x10 dec5x8: op 311 page 244 still, op 255 pinned 268
+FAIL chrome idx0 failed img11 nat4x4 dec2x6 + idx1 bg not-failed img0 nat6x3 dec2x1: op 311 chrome 48 / page 244 still, partition 48+8==56 chrome / 244+24==268 page
+FAIL chrome stamps: op 255 pinned 56, op 118 NONE_U32 on chrome idx1 still
+FAIL out-of-range stamp moves nothing; op 311 ignores arg1/arg2/arg_bytes (244/48); unknown doc answers 0
+FAIL page reset: op 311 page 0 (records cleared outright), chrome 48 still; closed-document op 118 answers 0 not NONE_U32
+FAIL page reload: op 311 page 0 restored (records re-registered unstamped at load), partition 0+0==0
+RESULT FAIL
