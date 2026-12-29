@@ -1,0 +1,11 @@
+[PASS] boundaries self-test: engine Goose importing platform module rejected
+[PASS] boundaries self-test: engine C including windows.h unguarded rejected
+[PASS] boundaries self-test: guarded engine platform include without exception rejected
+[PASS] boundaries self-test: base Goose importing engine module rejected
+[PASS] boundaries self-test: indirect GPU link into semantic target rejected
+[PASS] boundaries self-test: valid platform adapter accepted
+[PASS] boundaries self-test: engine C importing windows.h via #import rejected
+[PASS] boundaries self-test: exception lookalike module document.types_evil rejected
+[PASS] boundaries self-test: second same-line Goose platform import rejected
+[PASS] boundaries self-test: unclassified new directory rejected
+[PASS] BOUNDARIES SELF-TEST: 10 expectations enforced
