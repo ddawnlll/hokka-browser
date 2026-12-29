@@ -1163,7 +1163,20 @@ fn cb_clear_timeout(scope: &mut v8::HandleScope, args: v8::FunctionCallbackArgum
     });
 }
 
-const DOM_API_JS: &str = include_str!("dom_api.js");
+// DOM bindings split by API family (#283 E3); concatenation in order is
+// byte-identical to the former single dom_api.js evaluated as one script.
+const DOM_API_JS: &str = concat!(
+    include_str!("dom_api_core.js"),
+    include_str!("dom_api_exceptions_events.js"),
+    include_str!("dom_api_observers.js"),
+    include_str!("dom_api_tree.js"),
+    include_str!("dom_api_nodes.js"),
+    include_str!("dom_api_element.js"),
+    include_str!("dom_api_selection.js"),
+    include_str!("dom_api_document.js"),
+    include_str!("dom_api_cssom.js"),
+    include_str!("dom_api_globals.js"),
+);
 
 fn install_dom_bindings(scope: &mut v8::HandleScope, global: v8::Local<v8::Object>) {
     macro_rules! bind {

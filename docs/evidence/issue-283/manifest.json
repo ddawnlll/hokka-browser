@@ -1,0 +1,105 @@
+{
+  "schema": "hokka.evidence/v1",
+  "issue": 283,
+  "title": "[0.10.0][F7] Extract shared command routing, DOM bindings and layout helpers",
+  "change_kind": "nonvisual",
+  "base_sha": "956529375063d16852b2eddc193fb0c14eb45fd0",
+  "head_sha": "16597805aa74836672d0ebad378b6863694f8e16",
+  "author": "antigravity",
+  "platform": {
+    "os": "Windows 11 build 10.0.26300",
+    "arch": "x86_64",
+    "runtime": "native",
+    "device": "AMD Ryzen 5 5600X 6-Core Processor"
+  },
+  "commands": [
+    "pwsh -NoProfile -ExecutionPolicy Bypass -File src/platform/win32/build-windows-app.ps1",
+    "cargo run --release (in src/services/javascript/v8_host, RUSTY_V8_ARCHIVE set)",
+    "uv run --no-project python tools/check_module_boundaries.py",
+    "uv run --no-project python tools/foundation_baseline.py compare docs/evidence/issue-277/baseline-windows-x86_64.json build/f7-candidate/baseline-windows-x86_64.json",
+    "uv run --no-project python tests/judges/evidence_contract.py docs/evidence/issue-283/manifest.json"
+  ],
+  "gate": {
+    "inputs": [
+      {
+        "path": "tools/check_module_boundaries.py",
+        "sha256": "ed27112c6a9fce29350364eb26d8793fd4171b830ed7906044a46a5ce9d130d8"
+      },
+      {
+        "path": "tools/foundation_baseline.py",
+        "sha256": "b9dacdf51ef85e9f078fd852d1c603f4dac1ae20ad62e6b55adc76f5687191ed"
+      },
+      {
+        "path": "tests/judges/evidence_contract.py",
+        "sha256": "6009e1725159d8490fc12c8d7a038c65d51bf49fb34ddc01cd37fd8ea16f7bb5"
+      },
+      {
+        "path": "Makefile",
+        "sha256": "cc0d76a0813e2a4b5219920b7a1e2e294ebf0a9985009be8a9285ac0a4409274"
+      },
+      {
+        "path": "src/platform/win32/build-windows-app.ps1",
+        "sha256": "a9ec9bfe0551ce7892deb5138f11b9e2b93283d9980d24a36efaed8c945032d4"
+      }
+    ],
+    "hash": "0dada1b8d3c2a90c83ccca7ddf3f05ef152dc6c670575cbfdceb3eb6261eae81"
+  },
+  "artifacts": [
+    {
+      "path": "RESULTS.md",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "c66547b8a05930962fbea603d48a45f8191affc034bf1892b6e86396d6ad2130",
+      "bytes": 4036
+    },
+    {
+      "path": "raw/v8judge-after.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "824a140e554ce69b826b5048839ea37e59403de3078cb5075d95378f9c4360f4",
+      "bytes": 1346
+    },
+    {
+      "path": "raw/boundaries.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "4bbb23bdaf9336047f015339cab6ae055342cf08172a18dea89e09f0f8473298",
+      "bytes": 3680
+    },
+    {
+      "path": "raw/f1-compare-final.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "92aafd408b76fcd1a2103a036373df9b248d1997853c98357f6e95b8c6d2ddee",
+      "bytes": 61
+    },
+    {
+      "path": "raw/line-counts.log",
+      "kind": "data",
+      "role": "log",
+      "stage": "candidate",
+      "sha256": "6c875b4157738f1c6133cd9660ac610dd84086eb985d4510757dd3c1ff325608",
+      "bytes": 917
+    }
+  ],
+  "tests": {
+    "changed": false
+  },
+  "review": {
+    "verdict": "PASS",
+    "reviewer": "muse-ember-independent-reviewer",
+    "reviewer_session": "f7-283-muse-ember-1.1-readonly-1659780",
+    "independent_of_author": true,
+    "permissions": "read-only",
+    "base_sha": "956529375063d16852b2eddc193fb0c14eb45fd0",
+    "head_sha": "16597805aa74836672d0ebad378b6863694f8e16",
+    "gate_hash": "0dada1b8d3c2a90c83ccca7ddf3f05ef152dc6c670575cbfdceb3eb6261eae81",
+    "evidence_sha256": "99ab2d6c2980fa1ae486d424edbf91c38cffb92876cb4db1c41f5b298ab19f3c",
+    "vision_read": [],
+    "reviewed_at": "2026-12-29T13:04:00Z"
+  }
+}

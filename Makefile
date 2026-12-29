@@ -169,7 +169,7 @@ v8-lib: $(V8_LIB)
 
 # No dependency on libhokka_core.a: the staticlib links it with -bundle off, so cargo can
 # build in parallel with the Goose core under `make -j`.
-$(V8_LIB): src/services/javascript/v8_host/src/lib.rs src/services/javascript/v8_host/src/dom_api.js src/services/javascript/v8_host/src/url_api.rs src/services/javascript/primitives.c src/services/javascript/primitives.h src/services/javascript/v8_abi.c src/services/javascript/js_abi.h src/services/javascript/v8_runtime.h src/services/javascript/v8_host/build.rs src/services/javascript/v8_host/Cargo.toml toolchain/v8-version.txt
+$(V8_LIB): src/services/javascript/v8_host/src/lib.rs src/services/javascript/v8_host/src/dom_api_core.js src/services/javascript/v8_host/src/dom_api_exceptions_events.js src/services/javascript/v8_host/src/dom_api_observers.js src/services/javascript/v8_host/src/dom_api_tree.js src/services/javascript/v8_host/src/dom_api_nodes.js src/services/javascript/v8_host/src/dom_api_element.js src/services/javascript/v8_host/src/dom_api_selection.js src/services/javascript/v8_host/src/dom_api_document.js src/services/javascript/v8_host/src/dom_api_cssom.js src/services/javascript/v8_host/src/dom_api_globals.js src/services/javascript/v8_host/src/url_api.rs src/services/javascript/primitives.c src/services/javascript/primitives.h src/services/javascript/v8_abi.c src/services/javascript/js_abi.h src/services/javascript/v8_runtime.h src/services/javascript/v8_host/build.rs src/services/javascript/v8_host/Cargo.toml toolchain/v8-version.txt
 	@mkdir -p $(BUILD_DIR)
 	@if [ -n "$$HOKKA_V8_PREBUILT_LIB" ]; then \
 	  ./tools/install-v8.sh >/dev/null; \

@@ -1,0 +1,21 @@
+   Compiling ada-url v4.0.0
+   Compiling v8 v136.0.0
+   Compiling hokka-v8-host v0.2.0 (C:\Users\lgtm\Documents\src\hokka-browser\src\services\javascript\v8_host)
+warning: linker stdout: LINK : warning LNK4098: defaultlib 'LIBCMT' conflicts with use of other libs; use /NODEFAULTLIB:library
+  |
+  = note: `#[warn(linker_messages)]` on by default
+
+warning: `hokka-v8-host` (bin "hokka-v8-host") generated 1 warning
+    Finished `release` profile [optimized] target(s) in 10.55s
+     Running `target\release\hokka-v8-host.exe`
+[PASS] V0-1: intent-driven step, real V8 eval, and one-way JS->Goose export
+[PASS] V0-2: nested dispatch, live remove/add, real JS throw, capture/target/bubble
+[PASS] V0-3: real TerminateExecution in nested dispatch (60.7 ms, depth=0, isolate recovered)
+[PASS] V0-4: generational handles unlink/destroy + compaction
+[PASS] V0-5: memory reclamation with V8 alive (RSS KiB: start=0, peak=0, after_trim=0)
+[PASS] V0-6: wrapper identity, UTF-8/astral strings, and GC finalization (finalized=51)
+[PASS] V0-7: Promise & microtask checkpoint ordering (sync,p1:1,p2:2)
+[PASS] V0-8: real V8 ES Modules with cyclic dependency (result=42)
+[PASS] V0-9: real V8 WebAssembly sync + async compile smoke (42:42)
+[PASS] V0-10: multi-isolate lifecycle & arbitrary-order disposal (4 isolates, order 2->0->3->1)
+ALL V0 REAL-V8 JUDGES PASSED
