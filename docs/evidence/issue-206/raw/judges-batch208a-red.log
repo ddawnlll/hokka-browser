@@ -1,0 +1,2 @@
+FAIL page idx2 bg failed img77: op 330 page 1 (failed bg record with img_id weighs here; op 312 counts 1, op 227 counts 2), partition 1+1==2
+RESULT FAIL
