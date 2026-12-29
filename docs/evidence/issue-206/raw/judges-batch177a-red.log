@@ -1,0 +1,19 @@
+FAIL page idx0 owned adopted img7 nat20x10 dec5x8: op 299 page 160, op 281 pinned 160, partition 160+0==160
+FAIL page idx1 owned failed img9 nat5x5 dec3x7: op 299 page 244 (failed record still weighs here), op 281 pinned 244, op 211 pinned 1
+FAIL page idx2 bg failed img0 nat9x1 dec2x3: op 299 page 244 still (ownerless record never weighs here), op 281 pinned 268, partition 244+24==268
+FAIL page idx1 restamped img0: op 299 page 244 still (img_id stamps move nothing here), partition 244+24==268
+FAIL page idx2 bg adopted img77 not-failed: op 299 page 244 still (adopted bg record still never weighs here), partition 244+24==268
+FAIL page idx2 bg failed img0 nat9x1 dec0x3: op 299 page 244 still (bg dec gate drops only op 296), op 288 pinned 1, partition 244+0==244
+FAIL page idx2 bg failed img0 nat9x1 dec2x0: op 299 page 244 still (bg dec_h gate moves only op 296), partition 244+0==244
+FAIL page idx2 bg failed img0 nat0x1 dec2x3: op 299 page 244 still (bg nat stamps move nothing here), partition 244+24==268
+FAIL page idx2 bg restored nat9x1 dec2x3: op 299 page 244 still, op 289 pinned 36
+FAIL page idx0 owned img7 nat0x10 dec5x8: op 299 page 244 still (no nat term here; op 298 falls to 100 beside it)
+FAIL page idx0 owned img7 nat20x10 dec0x8: op 299 page 84 (dec gate drops the owned record's 160 here), partition 84+24==108
+FAIL page idx0 owned img7 nat20x10 dec5x0: op 299 page 84 still (dec_h gate drops beside op 281)
+FAIL page idx0 owned restored nat20x10 dec5x8: op 299 page 244 restored, op 292/293 pinned 900/244
+FAIL chrome idx0 failed img11 nat4x4 dec2x6 + idx1 bg not-failed img0 nat6x3 dec2x1: op 299 chrome 48 / page 244 still, partition 48+8==56 chrome / 244+24==268 page
+FAIL chrome stamps: op 281 pinned 56, op 118 NONE_U32 on chrome idx1 still
+FAIL out-of-range stamp moves nothing; op 299 ignores arg1/arg2/arg_bytes (244/48); unknown doc answers 0
+FAIL page reset: op 299 page 0 (records cleared outright), chrome 48 still; closed-document op 118 answers 0 not NONE_U32
+FAIL page reload: op 299 page 0 restored (records re-registered unstamped at load), partition 0+0==0
+RESULT FAIL
