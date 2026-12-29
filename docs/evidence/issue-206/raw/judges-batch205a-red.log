@@ -1,0 +1,21 @@
+FAIL page idx0 owned adopted img7 nat20x10 dec5x8: op 327 page 1 (unfailed owned record with img_id counts here; op 324 holds at 0, op 318 counts 1), op 253 pinned 1, partition 1+0==1
+FAIL page idx1 owned failed img9 nat5x5 dec3x7: op 327 page 1 still (failed owned record never counts here; op 318 holds at 1, op 277 holds at 1, op 227 counts 1), op 253 pinned 2, op 211 pinned 1, partition 1+0==1
+FAIL page idx2 bg failed img0 nat9x1 dec2x3: op 327 page 1 still (owner gate drops the failed bg record here; op 312 counts 1), op 253 pinned 3, partition 1+0==1
+FAIL page idx2 bg adopted img77 not-failed: op 327 page 1 still (owner gate holds the bg record out here; op 312 falls to 0, op 324 counts 1, op 277 climbs to 2), partition 1+1==2
+FAIL page idx2 bg adopted img0 not-failed: op 327 page 1 still (owner gate holds the bg record out here while op 321 still counts 1; op 324 falls to 0, op 277 falls to 1), partition 1+0==1
+FAIL page idx2 bg adopted img77 again: op 327 page 1 still (bg img_id restored weighs in op 324 again; op 318 counts 1, op 277 climbs to 2), partition 1+1==2
+FAIL page idx2 bg failed img77: op 327 page 1 still (failed gate drops the bg record from op 324 here; op 312 counts 1, op 227 counts 2, op 277 holds at 1), partition 1+0==1
+FAIL page idx2 bg failed img0 nat9x1 dec0x3: op 327 page 1 still (bg zero-decl stamp moves nothing here; op 306 falls to 0)
+FAIL page idx2 bg failed img0 nat9x1 dec2x0: op 327 page 1 still (bg dec_h zero stamp moves nothing here)
+FAIL page idx2 bg failed img0 nat0x1 dec2x3: op 327 page 1 still (bg nat zero stamp moves nothing here)
+FAIL page idx2 bg failed img0 nat9x0 dec2x3: op 327 page 1 still (bg nat_h zero stamp moves nothing here)
+FAIL page idx2 bg restored-failed nat9x1 dec2x3: op 327 page 1 still (bg restored-failed moves nothing here; op 312 back to 1, op 289 pinned 36), partition 1+0==1
+FAIL page idx0 owned restored nat20x10 dec5x8: op 327 page 1 (owned restored counts here again), op 253 pinned 3
+FAIL page idx0 owned restored2 nat20x10 dec5x8: op 327 page 1 still, op 253 pinned 3
+FAIL page idx1 owned failed img9 nat5x5 dec0x7: op 327 page 1 still (owned failed record never counts here; op 227 falls to 0 beside it)
+FAIL page idx1 owned failed restored nat5x5 dec3x7: op 327 page 1 still, partition 1+0==1
+FAIL page idx1 owned failed img9 nat0x5 dec3x7: op 327 page 1 still (owned failed record never counts here; op 227 falls to 0 beside it)
+FAIL page idx1 owned failed restored2 nat5x5 dec3x7: op 327 page 1 still, partition 1+0==1
+FAIL chrome idx0 failed img11 nat4x4 dec2x6 + idx1 bg not-failed img5 nat6x3 dec2x1: op 327 chrome 0 (owner gate holds the bg record out here; op 277 chrome 1 bg-side, op 324 counts 1, op 318 chrome 0), op 327 page 1 still, partition 0+1==1 chrome
+FAIL out-of-range stamp moves nothing; op 327 ignores arg1/arg2/arg_bytes (1/0); unknown doc answers 0
+RESULT FAIL
