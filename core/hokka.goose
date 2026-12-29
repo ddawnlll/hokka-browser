@@ -10857,6 +10857,70 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     // pinned, with the legacy ledger).
     // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
     if op == 301 { return background_natural_natural_image_bytes(eng); }
+// Background-image natural-gated DECODED BYTES (batch 180, #206):
+    // the per-document ownerless decoded bytes at natural dims,
+    // keyed by nothing (arg1/arg2/arg_bytes unused — the
+    // op-92/op-190 precedent). Op 302 sums dec_w*dec_h*4 over
+    // records with `dom_dense == NONE_U32` AND `nat_w != 0` AND
+    // `nat_h != 0` — the CSS background-image resources
+    // `css_compute_styles` (core/css.goose) registers with no
+    // owning `<img>` node, behind the natural gate — NO failed
+    // term, NO img_id term, NO dec-nonzero terms: the
+    // decoded-charge twin of `background_natural_natural_image_bytes`
+    // op 301 (batch 179) on the ownerless nat gate, exactly as
+    // `background_decoded_image_bytes` op 290 (batch 168) twins
+    // `background_natural_image_bytes` op 289 on the charge
+    // inside the ungated family. This sum and the owned records'
+    // natural-gated decoded bytes (op-113/114/115/116/118 scan)
+    // partition op 283 on every stamp (pinned 0+160==160 on the
+    // adopted-owned stamp, 24+244==268 with the background
+    // record itself stamp-failed at img_id 0 nat 9x1 dec 2x3,
+    // 8+48==56 in chrome with the background record at nat 6x3
+    // dec 2x1).
+    // Until op 302 a host auditing background resources could
+    // count the ownerless records (op 288 — the same stamps
+    // count 1 there while weighing 0 here at nat_w 0), weigh
+    // the ownerless records by natural pixels ungated (op 289
+    // — the same stamps weigh 36 there while weighing 24 here),
+    // weigh the ownerless records by decoded pixels ungated
+    // (op 290 — the same stamps weigh 24 there while weighing
+    // 0 here at nat_w 0, and weigh its 24 here while its zero
+    // term rides the product at dec_w 0 on the ungated twin),
+    // weigh the ownerless records at natural dims by natural
+    // pixels (op 301 — the same stamps weigh 36 there while
+    // weighing 24 here), weigh every record at natural dims by
+    // decoded pixels (op 283 — the same stamps weigh 268 there
+    // while weighing 24 here), count the failed records
+    // (op 211 — a failed background record raises it while this
+    // sum stands at 24 with no failed term), and read one
+    // record's raw `dom_dense` word (op 118 — the per-record
+    // parent) yet never how many OWNERLESS decoded bytes stand
+    // AT NATURAL DIMS in the document without an op-118 scan.
+    // The read is PURE (never a decode, restamp, format, or
+    // dirty stamp — op 302 sums the records whose
+    // `dom_dense` word op 118 reports as NONE_U32 and whose
+    // nat words ops 113/114 report as nonzero; values
+    // probe-verified, probe-batch180.c/.log): a fresh
+    // background record weighs 0 here (page 0 / chrome 0 at
+    // load, behind zero natural dims), a failed background
+    // record still weighs here at natural dims while op 256
+    // drops it (the failed separation pinned below), and an
+    // adopted background record at natural dims still weighs
+    // here (the img_id separation pinned below).
+    // Lifecycle (probe-verified): a routed
+    // `hokka_image_set_meta_decoded` stamp (image op 4) moves
+    // op 302 in the stamped document only by the restamped
+    // record's decoded dims when that record stands
+    // ownerless at natural dims — the ownerless gate reads the
+    // parse-time `dom_dense` stamp only; `dom_reset` clears
+    // `images` outright, so a closed document answers gated 0
+    // (with op 118 answering 0 at the at-length index, never
+    // NONE_U32) and only an explicit reload re-registers the
+    // background record in that document.
+    // Ops 0-301 keep exact semantics (op 301 keeps its gate —
+    // pinned, with the legacy ledger).
+    // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
+    if op == 302 { return background_natural_decoded_image_bytes(eng); }
     0
 }
 
