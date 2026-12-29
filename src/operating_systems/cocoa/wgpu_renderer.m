@@ -37,12 +37,12 @@
 #include <time.h>
 
 #include "engine/text/shaper.h"
-#include "rasterization/cpu/scene_painter.h"
+#include "render/rasterization/cpu/scene_painter.h"
 #include "hokka_core.h"
-#include "compositing/ar_scc.h"
-#include "compositing/damage.h"
-#include "gpu/backend.h"
-#include "gpu/wgpu_present.h"
+#include "render/compositing/ar_scc.h"
+#include "render/compositing/damage.h"
+#include "render/gpu/backend.h"
+#include "render/gpu/wgpu_present.h"
 #include "wgpu_renderer.h"
 #include "engine/images/decoder.h"
 

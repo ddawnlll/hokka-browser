@@ -1,5 +1,5 @@
 // ============================================================================
-// src/gpu/wgpu_present.c — Portable webgpu.h bounded-staging surface presenter
+// src/render/gpu/wgpu_present.c — Portable webgpu.h bounded-staging surface presenter
 // ============================================================================
 //
 // WHY
@@ -36,7 +36,7 @@
 
 #include "webgpu/webgpu.h"
 #include "webgpu/wgpu.h"
-#include "gpu/wgpu_present.h"
+#include "render/gpu/wgpu_present.h"
 
 #define STAGING_SLOTS 2
 

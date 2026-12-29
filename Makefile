@@ -192,7 +192,7 @@ $(BUILD_DIR)/cli/cli.o: src/cli.c $(BUILD_DIR)/hokka_core.h $(BUILD_DIR)/hokka_v
 $(BUILD_DIR)/cli/net_broker.o: src/networking/broker.c $(BUILD_DIR)/hokka_core.h $(BUILD_DIR)/hokka_version.h
 	@mkdir -p $(BUILD_DIR)/cli
 	$(CC) $(CFLAGS) -MMD -MP $(SHAPER_CFLAGS) -DHOKKA_WITH_V8 -c $< -o $@
-$(BUILD_DIR)/cli/scene_painter.o: src/rasterization/cpu/scene_painter.c $(BUILD_DIR)/hokka_core.h
+$(BUILD_DIR)/cli/scene_painter.o: src/render/rasterization/cpu/scene_painter.c $(BUILD_DIR)/hokka_core.h
 	@mkdir -p $(BUILD_DIR)/cli
 	$(CC) $(CFLAGS) -MMD -MP $(SHAPER_CFLAGS) -DHOKKA_WITH_V8 -c $< -o $@
 $(BUILD_DIR)/cli/devtools_core.o: src/developer_tools/core.c $(BUILD_DIR)/hokka_core.h

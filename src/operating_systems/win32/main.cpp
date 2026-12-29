@@ -88,7 +88,7 @@
 #include "devtools_win.h"
 #include "engine/images/decoder.h"
 #include "networking/broker.h"
-#include "rasterization/cpu/scene_painter.h"
+#include "render/rasterization/cpu/scene_painter.h"
 #include "input/page_pointer.h"
 #include "developer_tools/host.h"
 #include "engine/text/shaper.h"

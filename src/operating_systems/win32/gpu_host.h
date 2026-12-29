@@ -38,7 +38,7 @@
 #include <stdint.h>
 #include <windows.h>
 
-#include "gpu/backend.h"
+#include "render/gpu/backend.h"
 
 #ifdef __cplusplus
 extern "C" {

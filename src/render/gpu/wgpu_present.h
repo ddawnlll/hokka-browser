@@ -1,5 +1,5 @@
 // ============================================================================
-// src/gpu/wgpu_present.h — Portable webgpu.h bounded-staging surface presenter
+// src/render/gpu/wgpu_present.h — Portable webgpu.h bounded-staging surface presenter
 // ============================================================================
 //
 // WHY
@@ -30,8 +30,8 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "webgpu/webgpu.h"
-#include "compositing/ar_scc.h"
-#include "compositing/damage.h"
+#include "render/compositing/ar_scc.h"
+#include "render/compositing/damage.h"
 
 #ifdef __cplusplus
 extern "C" {

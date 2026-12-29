@@ -60,8 +60,8 @@
 #include "hokka_core.h"
 #include "engine/text/shaper.h"
 #include "engine/images/decoder.h"
-#include "rasterization/cpu/scene_painter.h"
-#include "gpu/backend.h"
+#include "render/rasterization/cpu/scene_painter.h"
+#include "render/gpu/backend.h"
 #include "wgpu_renderer.h"
 
 struct HokkaWinRenderer {

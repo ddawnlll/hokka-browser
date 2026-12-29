@@ -26,7 +26,7 @@
 #import <QuartzCore/CAMetalLayer.h>
 #include <stdint.h>
 
-#include "gpu/backend.h"
+#include "render/gpu/backend.h"
 
 typedef struct HokkaRenderer HokkaRenderer;
 

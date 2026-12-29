@@ -1,5 +1,5 @@
 // ============================================================================
-// src/gpu/backend.h — Single-binary presentation backend vtable (tiers)
+// src/render/gpu/backend.h — Single-binary presentation backend vtable (tiers)
 // ============================================================================
 //
 // WHY

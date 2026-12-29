@@ -10,7 +10,7 @@
 #
 # WHAT
 #   1. Downloads pinned wgpu-native v29.0.1.1 for the host macOS arch.
-#   2. Compiles src/operating_systems/cocoa/wgpu_renderer.m, src/gpu/backend.c and src/operating_systems/cocoa/main.m, linking build/libhokka_core.a
+#   2. Compiles src/operating_systems/cocoa/wgpu_renderer.m, src/render/gpu/backend.c and src/operating_systems/cocoa/main.m, linking build/libhokka_core.a
 #      and libwgpu_native.a.
 #   3. Assembles build/Hokka.app with Info.plist and Resources/welcome.html.
 #   4. Ad-hoc signs Hokka.app (non-notarized) and verifies codesign + Mach-O.
@@ -74,9 +74,9 @@ xcrun clang -isysroot "$SDK_PATH" -fobjc-arc -O2 -Wall -Wextra \
     -I"$ROOT_DIR/src/operating_systems/cocoa" \
     -I"$WGPU_DIR/include" \
     "$ROOT_DIR/src/operating_systems/cocoa/wgpu_renderer.m" \
-    "$ROOT_DIR/src/gpu/wgpu_present.c" \
-    "$ROOT_DIR/src/gpu/backend.c" \
-    "$ROOT_DIR/src/rasterization/cpu/scene_painter.c" \
+    "$ROOT_DIR/src/render/gpu/wgpu_present.c" \
+    "$ROOT_DIR/src/render/gpu/backend.c" \
+    "$ROOT_DIR/src/render/rasterization/cpu/scene_painter.c" \
     "$ROOT_DIR/src/developer_tools/core.c" \
     "$ROOT_DIR/src/developer_tools/ui.c" \
     "$ROOT_DIR/src/developer_tools/html_view.c" \
@@ -84,8 +84,8 @@ xcrun clang -isysroot "$SDK_PATH" -fobjc-arc -O2 -Wall -Wextra \
     "$ROOT_DIR/src/browser/ui/ui_shell.c" \
     "$ROOT_DIR/src/developer_tools/host.c" \
     "$ROOT_DIR/src/browser/ui/page_menu.c" \
-    "$ROOT_DIR/src/compositing/ar_scc.c" \
-    "$ROOT_DIR/src/compositing/damage.c" \
+    "$ROOT_DIR/src/render/compositing/ar_scc.c" \
+    "$ROOT_DIR/src/render/compositing/damage.c" \
     "$ROOT_DIR/src/input/page_pointer.c" \
     "$ROOT_DIR/src/base/localization/settings.c" \
     "$ROOT_DIR/src/operating_systems/posix/locale_detect.c" \

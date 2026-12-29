@@ -57,9 +57,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DIRECTORY_CLASSES = {
     "base": "base",
     "engine": "engine",
-    "rasterization": "render",
-    "compositing": "render",
-    "gpu": "render",
+    "render": "render",
     "browser": "browser",
     "input": "browser",
     "operating_systems": "platform",

@@ -1,5 +1,5 @@
 // ============================================================================
-// src/compositing/ar_scc.h — Algebraically Reduced Spatial Compositing Compiler (AR-SCC)
+// src/render/compositing/ar_scc.h — Algebraically Reduced Spatial Compositing Compiler (AR-SCC)
 // ============================================================================
 //
 // WHY

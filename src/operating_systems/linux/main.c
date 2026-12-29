@@ -4,7 +4,7 @@
 //
 // WHY
 //   Provides a lean native Linux desktop browser shell over X11 and Cairo
-//   that renders Goose Scene IR via src/rasterization/cpu/scene_painter.c, executes JS via V8,
+//   that renders Goose Scene IR via src/render/rasterization/cpu/scene_painter.c, executes JS via V8,
 //   and embeds the full 9-panel HokkaDevTools UI without Electron or WebKit
 //   [M:Y1] [M:Y2] [M:Y5].
 //
@@ -32,7 +32,7 @@
 //
 // WHERE
 //   src/operating_systems/linux/main.c ──calls──▶ hokka_* (Goose core)
-//                       ──calls──▶ host/net_broker.c, src/rasterization/cpu/scene_painter.c
+//                       ──calls──▶ host/net_broker.c, src/render/rasterization/cpu/scene_painter.c
 //                       ──calls──▶ src/developer_tools/core.c, src/developer_tools/ui.c
 //                       ──calls──▶ host/devtools_html.c, src/browser/ui/ui_shell.c
 //                       ──calls──▶ host/hokka_js_abi.h (libhokka_v8.a; none with --no-js)
@@ -76,7 +76,7 @@
 #include "javascript/js_abi.h"
 #include "engine/images/decoder.h"
 #include "networking/broker.h"
-#include "rasterization/cpu/scene_painter.h"
+#include "render/rasterization/cpu/scene_painter.h"
 #include "base/localization/localization.h"
 #include "base/localization/tables.h"
 #include "base/localization/settings.h"

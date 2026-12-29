@@ -53,7 +53,7 @@
 #include "developer_tools/host.h"
 #include "engine/text/shaper.h"
 #include "engine/images/decoder.h"
-#include "rasterization/cpu/scene_painter.h"
+#include "render/rasterization/cpu/scene_painter.h"
 #include "developer_tools/core.h"
 #include "developer_tools/ui.h"
 #include "browser/ui/page_menu.h"

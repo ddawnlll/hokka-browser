@@ -1,5 +1,5 @@
 // ============================================================================
-// src/compositing/ar_scc.c — Algebraically Reduced Spatial Compositing Compiler (AR-SCC)
+// src/render/compositing/ar_scc.c — Algebraically Reduced Spatial Compositing Compiler (AR-SCC)
 // ============================================================================
 //
 // WHY
@@ -23,7 +23,7 @@
 #include <string.h>
 #include <time.h>
 
-#include "compositing/ar_scc.h"
+#include "render/compositing/ar_scc.h"
 #include "hokka_core.h"
 
 static double now_wall_us(void) {

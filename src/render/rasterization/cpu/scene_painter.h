@@ -1,5 +1,5 @@
 // ============================================================================
-// src/rasterization/cpu/scene_painter.h — Portable Scene IR -> platform rasterizer translator
+// src/render/rasterization/cpu/scene_painter.h — Portable Scene IR -> platform rasterizer translator
 // ============================================================================
 //
 // WHY

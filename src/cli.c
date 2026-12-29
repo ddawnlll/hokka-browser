@@ -64,7 +64,7 @@
 #include "hokka_core.h"
 #include "hokka_version.h"  // generated from VERSION by tools/gen_version.py (#278)
 #include "networking/broker.h"
-#include "rasterization/cpu/scene_painter.h"
+#include "render/rasterization/cpu/scene_painter.h"
 #include "developer_tools/core.h"
 #include "engine/images/decoder.h"
 #include "engine/text/shaper.h"

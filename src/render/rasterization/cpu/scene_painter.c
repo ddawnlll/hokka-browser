@@ -1,5 +1,5 @@
 // ============================================================================
-// src/rasterization/cpu/scene_painter.c — Portable Scene IR -> platform rasterizer translator
+// src/render/rasterization/cpu/scene_painter.c — Portable Scene IR -> platform rasterizer translator
 // ============================================================================
 //
 // WHY
@@ -29,7 +29,7 @@
 
 #include "hokka_core.h"
 #include "engine/images/decoder.h"
-#include "rasterization/cpu/scene_painter.h"
+#include "render/rasterization/cpu/scene_painter.h"
 
 #define SCENE_RECT        1
 #define SCENE_TEXT        2

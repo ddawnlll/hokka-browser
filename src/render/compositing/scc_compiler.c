@@ -1,5 +1,5 @@
 // ============================================================================
-// src/compositing/scc_compiler.c — Transient Spatial Compositing Compiler implementation
+// src/render/compositing/scc_compiler.c — Transient Spatial Compositing Compiler implementation
 // ============================================================================
 //
 // WHY
@@ -21,7 +21,7 @@
 #include <string.h>
 
 #include "hokka_core.h"
-#include "compositing/scc_compiler.h"
+#include "render/compositing/scc_compiler.h"
 
 #define SCENE_RECT        1
 #define SCENE_TEXT        2

@@ -1,5 +1,5 @@
 // ============================================================================
-// src/compositing/damage.h — Backend-independent conservative incremental damage analysis
+// src/render/compositing/damage.h — Backend-independent conservative incremental damage analysis
 // ============================================================================
 //
 // WHY

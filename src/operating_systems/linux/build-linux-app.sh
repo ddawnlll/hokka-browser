@@ -57,7 +57,7 @@ CC="${CC:-cc}"
     $X11_CAIRO_CFLAGS \
     "$ROOT_DIR/src/operating_systems/linux/main.c" \
     "$ROOT_DIR/src/networking/broker.c" \
-    "$ROOT_DIR/src/rasterization/cpu/scene_painter.c" \
+    "$ROOT_DIR/src/render/rasterization/cpu/scene_painter.c" \
     "$ROOT_DIR/src/developer_tools/core.c" \
     "$ROOT_DIR/src/developer_tools/ui.c" \
     "$ROOT_DIR/src/developer_tools/html_view.c" \

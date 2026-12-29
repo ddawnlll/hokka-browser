@@ -1,5 +1,5 @@
 // ============================================================================
-// src/gpu/backend.c — Startup probe, tier waterfall, Tiers 1 (wgpu), 2 (GL), 3 (GDI)
+// src/render/gpu/backend.c — Startup probe, tier waterfall, Tiers 1 (wgpu), 2 (GL), 3 (GDI)
 // ============================================================================
 //
 // WHY
@@ -51,12 +51,12 @@
 #include <time.h>
 #endif
 
-#include "gpu/backend.h"
+#include "render/gpu/backend.h"
 
 #ifndef HOKKA_NO_WGPU
 #include "webgpu/webgpu.h"
 #include "webgpu/wgpu.h"
-#include "gpu/wgpu_present.h"
+#include "render/gpu/wgpu_present.h"
 #endif
 
 struct HokkaBackend {

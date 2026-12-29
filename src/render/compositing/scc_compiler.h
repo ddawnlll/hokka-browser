@@ -1,5 +1,5 @@
 // ============================================================================
-// src/compositing/scc_compiler.h — Transient Spatial Compositing Compiler over Scene IR
+// src/render/compositing/scc_compiler.h — Transient Spatial Compositing Compiler over Scene IR
 // ============================================================================
 //
 // WHY
