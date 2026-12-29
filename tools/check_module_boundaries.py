@@ -12,7 +12,7 @@
 #   layout so new forbidden edges are rejected as they appear.
 #
 # WHAT
-#   Scans Goose imports, C-family #include lines (with #if guard context)
+#   Scans Goose imports, C-family #include/#import lines (with #if guards)
 #   and a semantic-only target descriptor under src/. Reports each
 #   forbidden edge with its offending path and, for Goose imports, the
 #   import chain from src/app.goose. Known violations live in EXCEPTIONS
@@ -35,6 +35,8 @@
 #     include; it is an allowlist entry, not an exception.
 #   - Guarded platform includes in engine/base code still require an
 #     exception entry: conditional backends must be documented, not hidden.
+#   - Unknown directories/root files are unclassified and fail closed;
+#     exception matching is exact, never substring.
 #
 # MONOGRAPH   [M:I9] [M:Y8] [M:0.5.2§10b]
 # ============================================================================
@@ -151,6 +153,27 @@ EXCEPTIONS = [
     ),
     (
         "C1",
+        "text/shaper.c",
+        "CoreFoundation/CoreFoundation.h",
+        "macOS CoreFoundation is part of the __APPLE__ CoreText backend (excluded on _WIN32)",
+        "move the macOS text backend behind the platform adapter in F6",
+    ),
+    (
+        "C1",
+        "images/decoder.c",
+        "Foundation/Foundation.h",
+        "macOS ImageIO/CoreGraphics decode backend under __APPLE__; Windows uses image_win.cpp (WIC)",
+        "move the OS image backend behind the platform adapter in F6",
+    ),
+    (
+        "C1",
+        "images/decoder.c",
+        "AppKit/AppKit.h",
+        "macOS ImageIO/CoreGraphics decode backend under __APPLE__; Windows uses image_win.cpp (WIC)",
+        "move the OS image backend behind the platform adapter in F6",
+    ),
+    (
+        "C1",
         "images/decoder.c",
         "ImageIO/ImageIO.h",
         "macOS ImageIO/CoreGraphics decode backend under __APPLE__; Windows uses image_win.cpp (WIC)",
@@ -160,7 +183,7 @@ EXCEPTIONS = [
 
 PLATFORM_INCLUDE_PATTERN = re.compile(
     r"^(windows\.h|winsock2?\.h|winsock\.h|Cocoa/|AppKit/|UIKit/|X11/|dispatch/|"
-    r"CoreText/|CoreGraphics/|ImageIO/|Foundation/|Metal/|QuartzCore/|IOKit/)"
+    r"CoreText/|CoreGraphics/|CoreFoundation/|ImageIO/|Foundation/|Metal/|QuartzCore/|IOKit/)"
 )
 GPU_INCLUDE_PATTERN = re.compile(r"(^|/)(wgpu\.h|webgpu\.h)$|^(GL/|EGL/|GLES|vulkan/)")
 OPERATING_SYSTEMS_INCLUDE = "operating_systems/"
@@ -180,11 +203,8 @@ SEMANTIC_SOURCES = [
 def class_of_relative_path(relative_path: Path) -> str:
     """Maps a src-relative path to its Foundation ownership class."""
     if len(relative_path.parts) == 1:
-        known = ROOT_FILE_CLASSES.get(relative_path.name)
-        if known:
-            return known
-        return "apps"
-    return DIRECTORY_CLASSES.get(relative_path.parts[0], "engine")
+        return ROOT_FILE_CLASSES.get(relative_path.name, "unclassified")
+    return DIRECTORY_CLASSES.get(relative_path.parts[0], "unclassified")
 
 
 def class_of_dotted_module(dotted_name: str) -> str:
@@ -192,7 +212,7 @@ def class_of_dotted_module(dotted_name: str) -> str:
     first_component = dotted_name.split(".")[0]
     if first_component in ("url", "limits"):
         return "base"
-    return DIRECTORY_CLASSES.get(first_component, "engine")
+    return DIRECTORY_CLASSES.get(first_component, "unclassified")
 
 
 def resolve_dotted_module(source_root: Path, dotted_name: str) -> Path | None:
@@ -202,12 +222,11 @@ def resolve_dotted_module(source_root: Path, dotted_name: str) -> Path | None:
 
 
 def parse_goose_imports(goose_file: Path) -> list[str]:
-    """Returns dotted module names imported by one Goose file."""
+    """Returns every dotted module imported by one Goose file, per line."""
     imports = []
     for line in goose_file.read_text(encoding="utf-8", errors="replace").splitlines():
-        match = re.match(r"\s*import\s+([A-Za-z0-9_.]+)\s*;", line)
-        if match:
-            imports.append(match.group(1))
+        code_part = line.split("//", 1)[0]
+        imports.extend(re.findall(r"import\s+([A-Za-z0-9_.]+)\s*;", code_part))
     return imports
 
 
@@ -249,25 +268,45 @@ def find_import_chain(graph: dict[Path, list[Path]], entry: Path, target: Path) 
     return [target]
 
 
-INCLUDE_LINE = re.compile(r'\s*#\s*include\s*([<"])([^>"]+)[>"]')
-GUARD_OPEN = re.compile(r"\s*#\s*(if|ifdef|ifndef)\b")
+INCLUDE_LINE = re.compile(r'\s*#\s*(?:include|import)\s*([<"])([^>"]+)[>"]')
+GUARD_OPEN = re.compile(r"\s*#\s*(if|ifdef|ifndef)\b(.*)")
+GUARD_ELIF = re.compile(r"\s*#\s*elif\b(.*)")
+GUARD_ELSE = re.compile(r"\s*#\s*else\b")
 GUARD_CLOSE = re.compile(r"\s*#\s*endif\b")
+PLATFORM_GUARD_PATTERN = re.compile(r"_WIN32|_WIN64|__APPLE__|__linux__|__unix__|__MACH__|unix")
 
 
 def parse_includes(source_file: Path) -> list[tuple[str, bool]]:
-    """Returns (header, guarded) pairs for every #include in a C-family file."""
+    """Returns (header, guarded) pairs for every #include/#import line.
+
+    Guarded means an enclosing #if/#ifdef/#elif frame names a platform
+    macro and the line is not in that frame's #else branch.
+    """
     includes = []
-    guard_depth = 0
+    guard_frames: list[dict] = []
     for line in source_file.read_text(encoding="utf-8", errors="replace").splitlines():
-        if GUARD_OPEN.match(line):
-            guard_depth += 1
+        guard_open = GUARD_OPEN.match(line)
+        if guard_open:
+            guard_frames.append({"condition": guard_open.group(2), "in_else": False})
+            continue
+        guard_elif = GUARD_ELIF.match(line)
+        if guard_elif and guard_frames:
+            guard_frames[-1] = {"condition": guard_elif.group(1), "in_else": False}
+            continue
+        if GUARD_ELSE.match(line) and guard_frames:
+            guard_frames[-1]["in_else"] = True
             continue
         if GUARD_CLOSE.match(line):
-            guard_depth = max(0, guard_depth - 1)
+            if guard_frames:
+                guard_frames.pop()
             continue
         match = INCLUDE_LINE.match(line)
         if match:
-            includes.append((match.group(2), guard_depth > 0))
+            guarded = any(
+                not frame["in_else"] and PLATFORM_GUARD_PATTERN.search(frame["condition"])
+                for frame in guard_frames
+            )
+            includes.append((match.group(2), guarded))
     return includes
 
 
@@ -290,7 +329,7 @@ def exception_for(rule: str, relative_source: str, target_description: str):
     for entry in EXCEPTIONS:
         entry_rule, entry_source, entry_target, _rationale, _removal = entry
         if entry_rule == rule and entry_source == relative_source:
-            if entry_target in target_description:
+            if entry_target == target_description:
                 return entry
     return None
 
@@ -302,6 +341,11 @@ def check_goose_boundaries(source_root: Path, findings: list[str]) -> None:
     for goose_file in sorted(graph):
         relative_source = goose_file.relative_to(source_root).as_posix()
         source_class = class_of_relative_path(goose_file.relative_to(source_root))
+        if source_class == "unclassified":
+            findings.append(
+                f"VIOLATION [CLASS] src/{relative_source} is unclassified; "
+                "add its directory to DIRECTORY_CLASSES in tools/check_module_boundaries.py"
+            )
         for dotted_name in parse_goose_imports(goose_file):
             first_component = dotted_name.split(".")[0]
             if first_component in EXTERNAL_GOOSE_MODULES:
@@ -347,6 +391,11 @@ def check_c_boundaries(source_root: Path, findings: list[str]) -> None:
     for source_file in source_files:
         relative_source = source_file.relative_to(source_root).as_posix()
         source_class = class_of_relative_path(source_file.relative_to(source_root))
+        if source_class == "unclassified":
+            findings.append(
+                f"VIOLATION [CLASS] src/{relative_source} is unclassified; "
+                "add its directory to DIRECTORY_CLASSES in tools/check_module_boundaries.py"
+            )
         for header, guarded in parse_includes(source_file):
             if is_gpu_header(header) and source_class not in ("render", "platform"):
                 findings.append(
@@ -355,7 +404,7 @@ def check_c_boundaries(source_root: Path, findings: list[str]) -> None:
                 continue
             if not is_platform_header(header):
                 continue
-            if source_class in ("engine", "base"):
+            if source_class in ("engine", "base", "unclassified"):
                 matched_exception = exception_for("C1", relative_source, header)
                 guard_note = "guarded" if guarded else "unguarded"
                 if matched_exception:
@@ -411,6 +460,16 @@ def check_builtin_semantic_descriptor(repository_root: Path, findings: list[str]
         source_file = repository_root / relative_source
         if not source_file.is_file():
             findings.append(f"VIOLATION [L1] semantic source missing: {relative_source}")
+    # Fail closed when the descriptor drifts from the Makefile CORE_OBJS rules.
+    makefile_path = repository_root / "Makefile"
+    if makefile_path.is_file():
+        makefile_text = makefile_path.read_text(encoding="utf-8", errors="replace")
+        for relative_source in SEMANTIC_SOURCES:
+            if relative_source not in makefile_text:
+                findings.append(
+                    f"VIOLATION [L1] semantic source {relative_source} not found in Makefile; "
+                    "sync SEMANTIC_SOURCES with CORE_OBJS"
+                )
 
 
 def run_checks(repository_root: Path, target_descriptors: list[dict], include_builtin_semantic: bool = True) -> list[str]:
@@ -509,6 +568,46 @@ def run_self_test() -> int:
         },
         [],
         rejected=False,
+    )
+
+    expect(
+        "engine C importing windows.h via #import rejected",
+        {
+            "src/app.goose": "// entry fixture\n",
+            "src/layout/evil.c": "#import <windows.h>\nint evil_anchor;\n",
+        },
+        [],
+        rejected=True,
+    )
+    expect(
+        "exception lookalike module document.types_evil rejected",
+        {
+            "src/app.goose": "import character_encoding.bad;\n",
+            "src/character_encoding/bad.goose": "import document.types_evil;\n",
+            "src/document/types_evil.goose": "// engine fixture\n",
+        },
+        [],
+        rejected=True,
+    )
+    expect(
+        "second same-line Goose platform import rejected",
+        {
+            "src/app.goose": "import html.evil;\n",
+            "src/html/evil.goose": "import html.other; import operating_systems.win32.evil;\n",
+            "src/html/other.goose": "// engine fixture\n",
+            "src/operating_systems/win32/evil.goose": "// platform fixture\n",
+        },
+        [],
+        rejected=True,
+    )
+    expect(
+        "unclassified new directory rejected",
+        {
+            "src/app.goose": "// entry fixture\n",
+            "src/mysterydir/thing.goose": "// unclassified fixture\n",
+        },
+        [],
+        rejected=True,
     )
 
     failures = 0
