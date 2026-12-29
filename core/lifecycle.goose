@@ -3593,7 +3593,7 @@ fn owned_image_count(eng: Engine&) -> u64 {
 // (an owned record restamped at nat_w 0 charges a zero term
 // here at 100 while op 291 holds at 2 — the nat separation
 // rides the product, not the gate); NO dec terms separate it
-// from op 299 (a record restamped at dec_w 0 still weighs its
+// from op 293 (a record restamped at dec_w 0 still weighs its
 // natural bytes here in full at 900 while a decoded charge
 // would fall — the dec separation); the owned gate separates
 // it from op 249's ungated charge (the pinned stamps weigh
@@ -3604,6 +3604,52 @@ fn owned_natural_image_bytes(eng: Engine&) -> u64 {
         let im .= eng.images[i];
         if im.dom_dense != NONE_U32 {
             b += ((im.nat_w as u64) * (im.nat_h as u64)) * 4;
+        }
+    }
+    b
+}
+// Owned image-record DECODED BYTES (RGBA8 per decoded pixel):
+// every record whose `dom_dense` is NOT NONE_U32 (4294967295)
+// — the parse-time owner word for `<img>`-owned records
+// (`css_compute_styles` in core/css.goose stamps NONE_U32 only
+// on CSS background-image resources, which no `<img>` node
+// owns) — NO failed term, NO img_id term, NO nat terms, NO
+// dec-nonzero terms, each charging dec_w*dec_h*4. The owned
+// decoded-charge twin of `owned_natural_image_bytes` op 292
+// (batch 170, #206) on the owned gate, exactly as
+// `background_decoded_image_bytes` op 290 (batch 168) twins
+// `background_natural_image_bytes` op 289 on the ownerless
+// gate and this sum twins op 290 on the owned gate — the
+// owned twin of `total_decoded_image_bytes` op 250. This sum
+// and op 290 partition op 250 itself — pinned equality of
+// the partition on every stamp (160+0==160 with one owned
+// record adopted, 244+24==268 with the background record
+// itself stamp-failed at img_id 0 dec 2x3, 48+8==56 in
+// chrome with the background record at dec 2x1). The owned
+// separation from op 290 (an adopted background record
+// weighs its 24 decoded bytes there while this sum stands
+// at 244 — the img_id stamps move nothing here); NO failed
+// term separates it from op 258 (a failed owned record
+// still weighs here at 244 while op 258 holds at 160 — the
+// failed separation, inverted); NO nat terms separate it
+// from op 292 (an owned record restamped at nat_w 0 still
+// weighs its decoded bytes here in full at 244 while
+// op 292 falls to 100 — the nat separation); NO
+// dec-nonzero terms separate it from op 291 (an owned
+// record restamped at dec_w 0 charges a zero term here at
+// 84 while op 291 holds at 2 — the dec separation rides
+// the product, not the gate); the decoded charge separates
+// it from op 292's natural charge on the owned gate (the
+// pinned stamps weigh 900 there while weighing 244 here —
+// the charge separation); the owned gate separates it
+// from op 250's ungated charge (the pinned stamps weigh
+// 244 here while weighing 268 there — the gate separation).
+fn owned_decoded_image_bytes(eng: Engine&) -> u64 {
+    var b: u64 = 0;
+    for i in eng.images.len {
+        let im .= eng.images[i];
+        if im.dom_dense != NONE_U32 {
+            b += ((im.dec_w as u64) * (im.dec_h as u64)) * 4;
         }
     }
     b

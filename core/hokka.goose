@@ -10330,6 +10330,56 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     // pinned, with the legacy ledger).
     // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
     if op == 292 { return owned_natural_image_bytes(eng); }
+// Owned decoded image BYTES (batch 171, #206): the
+    // per-document owned decoded image bytes, keyed by nothing
+    // (arg1/arg2/arg_bytes unused — the op-92/op-190 precedent).
+    // Op 293 sums dec_w*dec_h*4 over records with
+    // `dom_dense != NONE_U32` — the `<img>`-owned records
+    // (`css_compute_styles`, core/css.goose, stamps NONE_U32
+    // only on CSS background-image resources) — NO failed term,
+    // NO img_id term, NO nat terms, NO dec-nonzero terms: the
+    // owned decoded-charge twin of `owned_natural_image_bytes`
+    // op 292 (batch 170) on the owned gate. This sum and op 290
+    // partition op 250 on every stamp (pinned 160+0==160 on the
+    // adopted-owned stamp, 244+24==268 with the background
+    // record itself stamp-failed at img_id 0 dec 2x3,
+    // 48+8==56 in chrome with the background record at dec
+    // 2x1).
+    // Until op 293 a host auditing image ownership could weigh
+    // the ownerless records' decoded bytes (op 290 — the same
+    // stamps weigh 24 there while weighing 244 here), weigh
+    // every record by decoded pixels (op 250 — the same stamps
+    // weigh 268 there while weighing 244 here), weigh the
+    // unfailed records by decoded pixels (op 258 — a failed
+    // owned record weighs 84 here while standing at 160
+    // there), weigh the owned records by natural pixels
+    // (op 292 — the same stamps weigh 900 there while
+    // weighing 244 here), and read one record's raw
+    // `dom_dense` word (op 118 — the per-record parent) yet
+    // never how many DECODED bytes the OWNED records hold in
+    // the document without an op-118 scan.
+    // The read is PURE (never a decode, restamp, format, or
+    // dirty stamp — op 293 sums the decoded dims of the records
+    // whose `dom_dense` word op 118 reports as not NONE_U32;
+    // values probe-verified, probe-batch171.c/.log): a fresh
+    // document weighs 0 here (page 0 / chrome 0 at load), a
+    // failed owned record still weighs its decoded bytes in
+    // full while op 258 drops it (the failed separation pinned
+    // below), and an adopted background record never joins
+    // this sum (the img_id separation pinned below).
+    // Lifecycle (probe-verified): a routed
+    // `hokka_image_set_meta_decoded` stamp (image op 4) moves
+    // op 293 in the stamped document only by the restamped
+    // record's decoded dims when that record stands owned —
+    // the owned gate reads the parse-time `dom_dense` stamp
+    // only; `dom_reset` clears `images` outright, so a closed
+    // document answers gated 0 (with op 118 answering 0 at the
+    // at-length index, never NONE_U32) and only an explicit
+    // reload re-registers the owned records in that document.
+    // Ops 0-292 keep exact semantics (op 292 keeps its gate —
+    // pinned, with the legacy ledger).
+    // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
+    if op == 293 { return owned_decoded_image_bytes(eng); }
     0
 }
 
