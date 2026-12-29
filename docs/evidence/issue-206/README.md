@@ -10569,3 +10569,94 @@ raw/judges-batch166-wpt.html, raw/run-batch166.log,
 raw/probe-batch166.c/log, raw/run-batch166.py,
 raw/gen-batch166.py.
 raw/judges-batch166-<family>.log (74 prior-family re-runs).
+
+
+## Batch 167 (#206): op 289 — background-image ownerless natural bytes
+
+Numeric op 289 on `hokka_doc_state_op` sums `nat_w*nat_h*4`
+over records with `dom_dense == NONE_U32` (4294967295) —
+CSS background-image resources `css_compute_styles`
+(core/css.goose) registers with no owning `<img>` node —
+NO failed term, NO img_id term, NO nat-nonzero terms, NO
+dec-nonzero terms (the natural-charge twin of
+`background_image_count` op 288 inside the ungated family;
+this sum and the owned records' natural bytes partition
+op 249 itself).
+Until op 289 a host auditing image adoption could count the
+ownerless records (op 288 — the same stamps count 1 here
+while weighing 36), weigh every record by natural pixels
+(op 249 — the same stamps weigh 936 there while weighing
+36 here), weigh the with-img_id natural-gated records
+(op 287 — an adopted background record weighs 36 here while
+standing at 900 there before adoption), and read one
+record's raw `dom_dense` word (op 118 — the per-record
+parent) yet never how many natural bytes the OWNERLESS
+records hold in the document.
+This sum resolves op 289 + owned(op-113/114/118 scan) ==
+op 249 on EVERY stamp (pinned 0+900==900 on the
+adopted-owned stamp, 0+900==900 with one owned record
+failed, 36+900==936 with the background record itself
+stamp-failed at img_id 0 nat 9x1 dec 2x3 — the failed/
+img_id separations: the failed background record weighs 36
+here while op 256 falls to 1 and op 287 stands at 900 —
+36+900==936 again with the background record adopted img 77
+not-failed beside op 287 at 836 and op 211 falling to 1,
+0+900==900 at nat_w 0 (zero term beside op 288 holding at
+1), 36+900==936 at dec_w 0 (NO dec term gates this sum)
+beside op 250 falling to 244, and 72+64==136==op 249 in
+chrome with the background record at nat 6x3 beside op 287
+at 64; the count separates it from op 288 (the same stamps
+count 1 there while weighing 36 here)).
+Probe-verified (probe-batch167.c/.log): fresh page 3 records
+(idx0/idx1 owned dom_dense 11/12, idx2 ownerless NONE_U32),
+chrome 2 records (idx0 owned 11, idx1 ownerless); op 289
+answers 36 page / 72 chrome on the pinned stamps as 0
+(fallback) pre-fix; companion ops pinned per record
+(112-118) and in aggregate (249=0/800/900/936/136,
+250=0/160/244/268/56, 287=0/800/900/836/64, 288=1/1,
+211=0/1/2, 256=3/2/1/0); reset answers 0 with op 118
+at-length 0 (never NONE_U32); reload re-registers the
+background record at load.
+Fresh cores with the bg289 titles: page 1589 / chrome 1494
+(probe-batch167).
+Note: the fix is built on RED `d3c6a14`. The 72-cell
+failed/img/nat/dec aggregate matrix was verified complete
+after batch 165 (enum-batch165 + hand audit of
+lifecycle.goose gates) — op 289 opens the ownerless
+natural-charge twin, not a duplicate ungated cell; the
+ownerless axis now carries count (288) + natural charge
+(289), with decoded charge as the next natural twin.
+Ops 0-288 untouched. No `__hk_*` prim (#19, grep-verified: 0
+matches for hokka_doc_state_op in host/js_prims.c). Wired into
+multidoc-test (RED judge d3c6a14).
+
+Verified (Linux, base d3c6a14 RED): RED pre-fix
+RESULT FAIL exit 1 (8 legs, judges-batch167a-red.log);
+bgnatb RESULT PASS (targeted + final bytes);
+multidoc-test PASS (152 RESULT PASS legs incl.
+bgnatb + core_snapshot, 0 FAIL);
+prior image-family judges re-run PASS (75, incl. bgimgcnt);
+v8-judge ALL V0 REAL-V8 JUDGES PASSED (deps reused from
+build/cargo127; core changed, V8 deps unchanged);
+page-click exit 0; form-input ALL PASS; pointer-selection
+RESULT: all checks passed; citations PASS (2279 verified);
+regression_gate --help exit 0 + --self-test PASS;
+WPT url (--hokka-only) 912/915, 3 failed, 0 crashed/timed_out
+(identical to batch165/batch166 modulo duration/time).
+Full regression_gate not re-run (pre-existing m2_net denial
+failure since batch 51, unrelated). Evidence:
+docs/evidence/issue-206/raw/judges-batch167*.log. #206 stays OPEN.
+Not pushed to main.
+
+Raw logs: raw/judges-batch167a-red.log,
+raw/judges-batch167-bgnatb.log,
+raw/judges-batch167-multidoc.log,
+raw/judges-batch167-v8.log,
+raw/judges-batch167-pageclick.log, raw/judges-batch167-forminput.log,
+raw/judges-batch167-pointersel.log, raw/judges-batch167-citations.log,
+raw/judges-batch167-rg-help.log, raw/judges-batch167-rg-selftest.log,
+raw/judges-batch167-wpt.log, raw/judges-batch167-wpt.json,
+raw/judges-batch167-wpt.html, raw/run-batch167.log,
+raw/probe-batch167.c/log, raw/run-batch167.py,
+raw/gen-batch167.py, raw/cmp-batch167.py/.log.
+raw/judges-batch167-<family>.log (75 prior-family re-runs).
