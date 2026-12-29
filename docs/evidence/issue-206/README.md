@@ -13214,3 +13214,94 @@ WPT url (--hokka-only) 912/915, 3 failed, 0 crashed/timed_out
 Evidence files: raw/probe-batch191.c/log, raw/run-family-batch191.py,
 raw/gen-batch191.py, raw/buildprobe-batch191.py.
 raw/judges-batch191-<family>.log (27 prior-family re-runs).
+
+
+## Batch 192 (#206): op 314 — failed background both-gated decoded bytes
+
+Numeric op 314 on `hokka_doc_state_op` sums dec_w*dec_h*4 over
+records with `failed != 0` (op 117 word) AND
+`dom_dense == NONE_U32` (ownerless only, op 118 word) AND
+`nat_w != 0` AND `nat_h != 0` AND `dec_w != 0` AND
+`dec_h != 0` — the failed `<style>` background records behind
+the both gate weighed by decoded pixels — NO img_id term (the
+decoded-bytes twin of `failed_background_both_natural_image_bytes`
+op 313 on the charge, exactly as op 308 twins op 306 on the
+charge; this sum twins op 234 on the ownerless gate).
+Until op 314 a host auditing failed background resources
+could weigh the ownerless records at both dims by decoded
+bytes (op 308 — weigh 24 there while weighing 0 here at the
+adopted-not-failed stamp), weigh the failed records at both
+dims by decoded bytes (op 234 — weigh 108 there while
+weighing 24 here), weigh the failed records (op 211), weigh
+every record at both dims (op 255), weigh the failed
+ownerless records at both dims by natural bytes (op 313 —
+weigh 36 there), and read one record's raw
+`failed`/`dom_dense` words (ops 117/118 — the per-record
+parents) yet never how many DECODED BYTES the FAILED
+ownerless records stand at BOTH DIMS in the document without
+an op-117/118 scan. This sum resolves
+op 314 + unfailedBgBothDec == op 308 and op 314 +
+failedOwnedBothDec == op 234 on EVERY stamp (pinned
+24+0==24 / 24+84==108 at the bg stamp-failed stamp img_id 0
+nat 9x1 dec 2x3 (ops 289/290/294/295/296/300 climb beside
+it), 0+24==24 / 0+84==84 at the bg adopted img 77 not-failed
+stamp beside op 308 holding 24 — the failed separation,
+0+0==0 / 0+84==84 at bg dec_w 0 / dec_h 0 / nat_w 0 / nat_h 0
+beside op 302 holding 24, 0+8==8 / 0+48==48 in chrome with
+the owned record failed img 11 nat 4x4 dec 2x6 and the
+background record not-failed at nat 6x3 dec 2x1 beside op 308
+holding 8; the ownerless separation — a failed owned record
+weighs under op 234 at 84 while this sum stands at 0).
+Probe-verified (probe-batch192.c/.log, 0 MISMATCH): fresh page
+3 records (idx0/idx1 owned dom_dense 11/12, idx2 ownerless
+NONE_U32), chrome 2 records (idx0 owned 11, idx1 ownerless);
+op 314 answers 0 (fallback) pre-fix and would answer 0/0 fresh,
+24 page / 0 chrome on the pinned stamps; companion ops
+pinned per record (112-118) and in aggregate (308=0/0/24/24/0/0/8/8,
+234=0/0/84/108/84/84/108/48, 307=0/0/36/36/0/0/0/72,
+313=0/0/36/36/0/0/36/0, 306=0/0/1/1/0/0/1/1,
+312=0/0/1/1/0/0/1/0, 255=0/160/244/268/244/244/108/56,
+253=0/1/2/3/3/2/2/3, 302=24/24/0/0/24/24/24/24,
+296=0/24/24/24/24/24/24/8, 288=1/1, 289=0/0/36/36/36/0/0/36,
+291=2/2/1, 211=0/1/2/1/1/2/2, 256=3/2/1/2);
+reset answers 0 with op 118 at-length 0 (never NONE_U32);
+reload re-registers the background records unstamped at load.
+Fresh cores with the bg314 titles: page 1589 /
+chrome 1494 (probe-batch192).
+Note: the fix is built on RED `2be00df`. Op 314 is the
+failed-ownerless both-gated decoded-bytes sum after batch 191
+(op 313 failed background both-gated natural bytes) — this sum
+partitioning op 308 with the unfailed-ownerless scan and
+op 234 with the failed-owned scan; the both-gated owner-split
+family (ownerless 306/307/308, owned 309/310/311) is now cut
+by the failed word on the ownerless side (312 count, 313
+natural bytes, 314 decoded bytes). The judge is the new
+`fbgbothdb` binary and Makefile rule (batch 191 fixture
+pattern, transposed from `fbgbothnb` on the charge) —
+`make multidoc-test` wiring included in the RED commit.
+Ops 0-313 untouched. No `__hk_*` prim (#19, grep-verified:
+0 matches for hokka_doc_state_op in host/js_prims.c).
+Wired into multidoc-test via the new rule (RED judge
+2be00df).
+
+Verified (Linux, base 2be00df RED): RED pre-fix
+RESULT FAIL exit 1 (11 legs, judges-batch192a-red.log);
+fbgbothdb RESULT PASS (targeted);
+multidoc-test PASS (175 RESULT PASS legs incl.
+fbgbothdb + core_snapshot, 0 FAIL);
+prior family re-runs PASS (bgbothc/bgbothdb/bgbothnb/bgdecb/
+bgdecc/bgdecdec/bgdecnat/bgimgcnt/bgnatb/bgnatc/ownbothc/
+ownbothdb/ownbothnb/owndecb/owndecc/owndecdec/owndecnat/
+ownimgcnt/ownnatb/ownnatb2/ownnatc/ownnatdecb/totaldecb/
+totaldecc/totaldecnatb/totalnatnatb/fbgbothc/fbgbothnb);
+v8-judge ALL V0 REAL-V8 JUDGES PASSED;
+page-click exit 0; form-input ALL PASS;
+pointer-selection RESULT: all checks passed;
+citations PASS (2440 verified);
+regression_gate --help exit 0 + --self-test PASS;
+WPT url (--hokka-only) 912/915, 3 failed, 0 crashed/timed_out
+(identical to batch191 modulo duration/time).
+
+Evidence files: raw/probe-batch192.c/log, raw/run-family-batch192.py,
+raw/gen-batch192.py, raw/buildprobe-batch192.py.
+raw/judges-batch192-<family>.log (28 prior-family re-runs).

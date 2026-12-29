@@ -11622,6 +11622,72 @@ fn hokka_doc_state_op__doc(eng: Engine&, op: u32, arg1: u32, arg2: u32, arg_byte
     // pinned, with the legacy ledger).
     // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
     if op == 313 { return failed_background_both_natural_image_bytes(eng); }
+// Failed background-image BOTH-GATED DECODED BYTES (batch 192, #206):
+    // the per-document failed ownerless decoded bytes at both
+    // dims, keyed by nothing (arg1/arg2/arg_bytes unused — the
+    // op-92/op-190 precedent). Op 314 sums dec_w*dec_h*4 over
+    // records with `failed != 0` AND `dom_dense == NONE_U32`
+    // AND `nat_w != 0` AND `nat_h != 0` AND `dec_w != 0` AND
+    // `dec_h != 0` — the failed ownerless records behind the
+    // both gate weighed by decoded pixels — NO img_id term:
+    // the decoded-bytes twin of
+    // `failed_background_both_natural_image_bytes` op 313 on
+    // the charge, exactly as
+    // `background_both_decoded_image_bytes` op 308 twins
+    // `background_both_image_count` op 306 on the charge and
+    // this sum twins `failed_nat_dec_decoded_image_bytes`
+    // op 234 on the ownerless gate — the failed-ownerless
+    // twin of op 308. This sum and the unfailed ownerless
+    // records at both dims (summed by
+    // op-113/114/115/116/117/118 scan in the judge) partition
+    // op 308 on every stamp (pinned 24+0==24 with the
+    // background record itself stamp-failed at img_id 0 nat
+    // 9x1 dec 2x3, 0+24==24 with the background record
+    // adopted not-failed at img 77, 0+8==8 in chrome with
+    // the background record at nat 6x3 dec 2x1 not failed),
+    // and this sum and the failed owned records at both dims
+    // partition op 234 on every stamp (pinned 24+84==108 at
+    // the background stamp, 0+84==84 at the adopted stamp,
+    // 0+48==48 in chrome).
+    // Until op 314 a host auditing failed background resources
+    // could weigh the ownerless records at both dims by
+    // decoded bytes (op 308 — the same stamps weigh 24 there
+    // while weighing 0 here at the adopted-not-failed stamp),
+    // weigh the failed records at both dims by decoded bytes
+    // (op 234 — the same stamps weigh 108 there while
+    // weighing 24 here), weigh the failed records (op 211),
+    // weigh every record at both dims (op 255), weigh the
+    // failed ownerless records at both dims by natural bytes
+    // (op 313), and read one record's raw `failed`/`dom_dense`
+    // words (ops 117/118 — the per-record parents) yet never
+    // how many DECODED BYTES the FAILED ownerless records
+    // stand at BOTH DIMS in the document without an
+    // op-117/118 scan.
+    // The read is PURE (never a decode, restamp, format, or
+    // dirty stamp — op 314 sums the records whose `failed`
+    // word op 117 reports as nonzero, whose `dom_dense` word
+    // op 118 reports as NONE_U32, and whose nat/dec words
+    // ops 113/114/115/116 report as nonzero; values
+    // probe-verified, probe-batch192.c/.log): a fresh
+    // background record weighs 0 here (page 0 / chrome 0 at
+    // load, behind zero dims and the unfailed word), a failed
+    // owned record never weighs here (the ownerless gate —
+    // pinned at the owned-failed stamp below), and an adopted
+    // background record weighs here only while its failed
+    // stamp stands (the failed separation pinned below).
+    // Lifecycle (probe-verified): a routed
+    // `hokka_image_set_meta_decoded` stamp (image op 4) moves
+    // op 314 in the stamped document only when the restamped
+    // record stands failed, ownerless, and at both dims;
+    // `dom_reset` clears `images` outright, so a closed
+    // document answers gated 0 (with op 118 answering 0 at
+    // the at-length index, never NONE_U32) and only an
+    // explicit reload re-registers the background records in
+    // that document.
+    // Ops 0-313 keep exact semantics (op 313 keeps its natural
+    // charge — pinned, with the legacy ledger).
+    // No `__hk_*` prim exposes `hokka_doc_state_op` (#19).
+    if op == 314 { return failed_background_both_decoded_image_bytes(eng); }
     0
 }
 

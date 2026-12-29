@@ -1,0 +1,4 @@
+cc -O2 -Wall -Wextra -Ibuild -Ihost -Icore judges/multidoc/ownnatb2_route_doc_test.c build/libhokka_core.a -lharfbuzz -lfreetype  -lpng16  -ljpeg  -lm -o build/ownnatb2_route_doc_test
+judges/multidoc/ownnatb2_route_doc_test.c:211:17: warning: ‘bg_nat_nat_bytes_scan’ defined but not used [-Wunused-function]
+  211 | static uint64_t bg_nat_nat_bytes_scan(uint32_t doc_id) {
+      |                 ^~~~~~~~~~~~~~~~~~~~~
